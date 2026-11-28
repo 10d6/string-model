@@ -1,0 +1,22 @@
+{
+ "patch": "init",
+ "length": 5,
+ "params": {
+  "room.mix": 0,
+  "vib.depth": 0,
+  "sk.transpose": 12
+ },
+ "events": [
+  { "t": 0, "on": 33, "vel": 100 },
+  { "t": 0.05, "off": 33 },
+  { "t": 0.5, "on": 58, "vel": 100 },
+  { "t": 2.5, "off": 58 }
+ ],
+ "expect": {
+  "levelAt": [
+   { "t": 0.3, "below": -80 },
+   { "t": 0.7, "above": -45 }
+  ],
+  "silentAfter": 4.8
+ }
+}

@@ -66,7 +66,7 @@ details: [MODEL.md](MODEL.md).
 | — | The cello's attacks and sustains measured by register against the Philharmonia cello and bigcat (`tools/attack_sustain.py`, EVALUATION.md): the attack opens like a filter (treble 170–180 ms late on the low strings) and is too clean, the held tone too clean, the C string's fundamental strong and its stopped notes flat, the top slow; the junction's sampling ruled out (192 kHz changes nothing). No change to the sound | done (#35) |
 | — | Recorded onsets on the cello (Bow Catch): each stroke adds bigcat's onset (CC0) with the note taken out, equalised into bridge force, following the synth's own build-up (the recording's noise-to-tone ratio); the C string's treble arrives 141 → 56 ms late (Philharmonia, soft), C3–B3 58 → 10; then the cello's swell made shallower (×0.35/0.75, by ear): the treble's lag gone on every string; the violin unchanged | done (#36) |
 | — | The C string: its stopped notes in tune (the finger corrects the bow's flattening, +8.5 cents while bowed; 6-12 cents flat → within ±2.5, F#2 still wolf-pulled from mf; the G string left for the wolf) and its fundamentals 6 dB lower below 85 Hz (against Iowa +5.6 → +2.9 dB; D#2-F#2 don't follow: the A0 mode's skirt) | done (#37) |
-| — | The held tone's noise (Bow Noise): the measured missing part (125 Hz-2 kHz, 10-25 dB) added as octave-band noise in bursts at each slip, re the note's own level; against Iowa and bigcat −10.3 → −0.1 dB median | this PR |
+| — | The held tone's noise (Bow Noise): the measured missing part (125 Hz-2 kHz, 10-25 dB) added as octave-band noise in bursts at each slip, re the note's own level; against Iowa and bigcat −10.3 → −0.1 dB median | done (#38) |
 | 7c | On hold (the owner's choice, after 7b): close mics: the near field (equivalent sources) and the bow-noise source, mic types with proximity effect, presets. (Swapped with the old 7b: at 1.5 m a cardioid's proximity boost starts ~20 Hz, so mic types only matter close.) | |
 | 7 | Mic placement and room: close / studio / overhead / room positions (KB §12.3–12.4), near-field sources and bow noise for close mics, the room fed by the body's power response (darker, smoother), the room's level per output | |
 | 8 | Cello: Kaplan string data, body with a strong ~175 Hz mode (the wolf note should appear by itself, plus a "wolf eliminator"), heavier bow. Then viola/bass. Seven PRs, below ("Phase 8: the cello") | in progress |
@@ -74,49 +74,36 @@ details: [MODEL.md](MODEL.md).
 | 8.2 | Strings and the bowing window: losses fitted to the Iowa pizzicato; the stick test (KB §7.3) in `instrument_lab` and `calibrate_force.py`; checks against the published cello data (Galluzzo's D window, flattening, ALFs); the measured cello rosin tried and not kept; force ∝ Z₀, per-string contact limits from the coupled windows, a slower pp bow; the wolf on F3 and a **Wolf Eliminator**; open strings; `iowa.py`, `wolf_check.py`, `window_map.py`, `schelleng_check.py`; the violin bit-identical | done (#28) |
 | 8.3 | Body and wolf: the measured cello modes (A0 100, T1 140, the wolf mode 185, 209, 281, 433 Hz; hill 1.35 kHz); **per-string mode strengths** (a 4×4 bridge solve; the violin keeps the scalar one); `wolf_check.py` with the six acceptance tests (five pass); a gentler body-force term so the G string's wolf shows; losses, playability, open strings rechecked; the violin bit-identical | done (#29) |
 | 8.4 | Pizzicato: `pizz_decay.py --iowa` measures the cello against the Iowa pizzicato; the violin's second-polarisation values kept (the best compromise with the per-partial losses); no change to the sound; a Windows VST3 milestone build from this branch (**this PR**) | |
+| — | synthkit sync (5c5ffd5 → 195ed02, #37–#46), multis off: renders bit-identical; the voice strip replaces the Output panel; keyswitches stay put under its Transpose; preset categories (Violin, Cello) | this PR |
+| 9 | Several players (synthkit multis): duets, quartets, small sections. Researched; waits on synthkit (`docs/SYNTHKIT-PROPOSALS.md`, the shared effects bus first). Plan: `docs/PLAN-multi.md` | 9.1 done (the sync) |
 
 ## Next
 
 1. **Phase 8: the cello**, PR by PR (below). Then viola and bass.
-2. Phase 7c (close mics: near field, bow-noise source, mic types and
+2. **Phase 9: several players** (`docs/PLAN-multi.md`), once synthkit has
+   the changes in `docs/SYNTHKIT-PROPOSALS.md` (the shared effects bus
+   first, the owner's next kit step).
+3. Phase 7c (close mics: near field, bow-noise source, mic types and
    proximity, presets) when the owner asks for it.
 
 ## Waiting on synthkit
 
-The owner is finishing larger synthkit changes before String Model moves
-its submodule. Kit work that came out of the stuck-note hunt (#39) waits for
-that sync, by the owner's choice; String Model's own fix (model/Keys.h, the
-key check) doesn't depend on any of it.
+The synthkit sync (5c5ffd5 → 195ed02) is done, with multis off. What the
+stuck-note hunt (#39) asked of the kit:
 
-1. **Diagnostics and logging, as a kit feature.** The question #39 couldn't
-   answer was whether a lost note-off ever reached the page. Proposed:
-   - the page keeps the last ~2,000 incoming MIDI messages with their
-     timestamps (~50 KB), and the engine the last few hundred key events,
-     each a fixed buffer, set up at startup (a few writes per event, nothing
-     when idle);
-   - **Stop all sound is the trigger:** pressing it means something went
-     wrong, so the moment is captured (recent MIDI, keys down, what the
-     instrument plays); a "copy diagnostics" option beside it, copying to
-     the clipboard (a download may not work in the plugin's window);
-   - off by default, a page setting rather than a parameter (a parameter
-     would be saved in presets and projects, and automated).
-   When it lands: send the key check's reports (`keys.check`) into it and
-   retire `ui/custom.js`'s widget.
-2. **The kit's voices and a lost note-off.** API.md §4: a note-off ends the
-   oldest held voice of its note and channel. So in any kit synth, when a
-   note-off is lost, pressing the key again ends the stuck voice and leaves
-   the new one stuck. Fix in the kit: a note-on of a note+channel already
-   held lets the old voice go first (String Model's Keys does this for its
-   own instrument and voices).
-3. **The page's lit keys.** A stuck note cleared by pressing its key on the
-   on-screen keyboard stays lit until a MIDI release for that key arrives
-   (the page's own record of incoming MIDI). Cosmetic.
-4. **The workflow template.** String Model's `ci.yml` has the Node 24
-   actions, job timeouts and a preview push that can't be cancelled (#39):
-   the template in synthkit needs the same.
+1. **Diagnostics and logging**: in the kit (#43, API.md §10a; a report at
+   *Stop all sound*). A synth can't add its own findings to the report yet,
+   so the key check keeps its widget (`ui/custom.js`) until it can
+   (`docs/SYNTHKIT-PROPOSALS.md` S5).
+2. **The kit's voices and a lost note-off**: in the kit (#43, API.md §4). A
+   re-pressed held key lets its earlier voice go. `Keys` still does the same
+   first, so voices and instrument agree as before.
+3. **The page's lit keys** after a stuck note: not mentioned as fixed
+   (S8).
+4. **The workflow template**: in the kit (#43); String Model's `ci.yml`
+   already had it.
 
-After the sync: `key_tests`, the strict stress test (CI's "Key check under
-random playing"), and `--check` renders' hashes against the pre-sync build.
+Kit work for the multi is listed in `docs/SYNTHKIT-PROPOSALS.md`.
 
 ## Phase 8: the cello
 

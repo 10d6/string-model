@@ -78,7 +78,7 @@ struct StringModel : Synth {
   Param micAngle, micElevation, micDistance;
   Param attackSwell;
   Param avoidOpen;
-  Param bendRange, a4;
+  Param bendRange, a4, transpose, scale;
   Param wolf;
   Param bowCatch;
   Param bowNoise;
@@ -160,6 +160,8 @@ struct StringModel : Synth {
     sr_ = info.sampleRate;
     bendRange = info.param("bendRange");
     a4 = info.param("sk.a4");
+    transpose = info.param("sk.transpose");
+    scale = info.param("sk.scale");
     // Every instrument is prepared here, so the Instrument switch needs no
     // allocation: it fades one out and the other in (processGlobal).
     for (int k = 0; k < sm::kInstrumentCount; ++k) {
@@ -218,18 +220,25 @@ struct StringModel : Synth {
     for (int i = 0; i < queued_; ++i) queue_[i].sample = 0;
     blockPos_ = 0;
     const bool keyswitchesOn = ctx.on(keyswitches);
+    // The voice strip's Transpose (sk.transpose) moves every key before it
+    // gets here (API.md §4); keyswitches stay on the keys as played.
+    const int keyShift = static_cast<int>(std::lround(ctx.get(transpose)));
+    // With a Scale, two keys can land on one note: the kit retriggers it
+    // (API.md §4), which looks like a key pressed again while down. Handled
+    // the same, but not reported: it's the Scale, not a lost release.
+    const bool snapping = ctx.choice(scale) != 0;
     transport_ = ctx.transport();
     for (auto& e : ctx.in()) {
       if (e.isNoteOn() || e.isNoteOff()) {
         const double t = static_cast<double>(clock_ + e.sample) / sr_;
         int replaced = -1;
-        const auto route = e.isNoteOn() ? keys_.press(e.note, e.channel, t, keyswitchesOn, &replaced) : keys_.release(e.note, e.channel);
+        const auto route = e.isNoteOn() ? keys_.press(e.note, e.channel, t, keyswitchesOn, &replaced, keyShift) : keys_.release(e.note, e.channel);
         if (route == sm::Keys::Route::Keyswitch) {
           // Keyswitches set a parameter (the page and host follow) and don't sound:
           // C1 Auto, C#1 G, D1 D, D#1 A, E1 E (String);
           // F1 Arco, F#1 Martelé, G1 Spiccato, G#1 Tremolo, A1 Pizzicato, A#1 Harmonics, B1 Sautillé.
           if (e.isNoteOn()) {
-            const int k = e.note - sm::Keys::kKeyswitchLow;
+            const int k = e.note - keyShift - sm::Keys::kKeyswitchLow;
             if (k < 5) ctx.setParam(stringSel, static_cast<float>(k));
             else ctx.setParam(artic, static_cast<float>(k - 5));
           }
@@ -243,7 +252,7 @@ struct StringModel : Synth {
           MidiEvent off = NoteOff{e.note, replaced};
           off.sample = e.sample;
           ctx.out(off);
-          repressed_ = e.note;
+          if (!snapping) repressed_ = e.note;
         }
         enqueue(e);
         ctx.out(e);  // the silent voices follow the keys

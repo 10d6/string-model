@@ -3,6 +3,7 @@
   "synth": "string-model",
   "patchVersion": 1,
   "name": "Cremonese, Dark & Vocal",
+  "category": "Violin",
   "params": {
     "body.voice": -4,
     "body.a0": 3,

@@ -51,7 +51,7 @@ early when it hears a key come up that another press still holds.
 | Note-off matching such a doubled note-on | nothing | nothing |
 | Note-on of a key already down, later than that (its release never arrived, as when the page's lit key stays on; or two sources overlap the same note, a sequencer) | `noteOn` again: a restrike. Reported by the key check | the earlier press's voice is released (a note-off on its channel), then the new one starts: one voice per key |
 | Note-off of the press a re-press ended | nothing | nothing |
-| Note-on / note-off in C1–B1 with `Keyswitches` on (a key not already down as a note) | nothing: sets `String` or `Articulation` | nothing |
+| Note-on / note-off in C1–B1 with `Keyswitches` on (a key not already down as a note), judged by the key as played: the voice strip's Transpose (`sk.transpose`) moves keys before the synth sees them, so `Keys` undoes it for this test | nothing: sets `String` or `Articulation` | nothing |
 | The release of a key pressed as a keyswitch | nothing, even if `Keyswitches` was turned off meanwhile | nothing |
 | The release of a key pressed as a note | `noteOff`, even if `Keyswitches` was turned on meanwhile | released |
 | Note-on with velocity 0 | a note-off (key-up velocity 64) | |
@@ -97,7 +97,7 @@ rules hold however the keys are played, and are checked:
 | The note, or every chord note, being bowed is a key down; no key is held twice | `Performer::audit` |
 | Every key the instrument holds is really down (once the queue has caught up: Keys hears an event at the start of a host block, the performer at its sample) | `Keys::strayHeld` |
 | The page shows no more voices than presses routed to it (for longer than 0.25 s) | `checkKeys` (`ctx.activeVoices()`) |
-| A key isn't pressed while it's down: if it is, its release never arrived (reported; handled by the re-press above) | `Keys` (`Repress`), `checkKeys` |
+| A key isn't pressed while it's down: if it is, its release never arrived (reported; handled by the re-press above). Not reported while the voice strip's Scale is on: two keys snapped onto one note retrigger it on purpose (API.md §4) | `Keys` (`Repress`), `checkKeys` |
 
 `key_tests` and `performer_fuzz` check the performer's rules every
 millisecond, and `key_tests`' router fuzz checks all but the last on random
@@ -1023,7 +1023,9 @@ v = |dx/dt| with x = L(1 − 2^(−p/12)) and L = 0.328 m, does two things:
 every note from its open note up two octaves; others fall back to Auto.
 **Keyswitches** (`String Keyswitches`, on): C1 Auto, C#1 G, D1 D, D#1 A,
 E1 E. They set the `String` parameter (`ctx.setParam`, so the page and host
-follow) and don't sound. Checked with `LAB_STRING`: G-string notes up to
+follow) and don't sound. They stay on C1–B1 whatever the voice strip's
+Transpose; a Scale other than Chromatic snaps them like any key (a known
+gap until the kit routes keyswitches itself, docs/PLAN-multi.md S3). Checked with `LAB_STRING`: G-string notes up to
 G5 and D-string notes up to G5 keep clean Helmholtz motion at soft and loud
 dynamics, except G5 on the G at p and mf (already so before the loss
 shelves). High on the E, G6 at ff and C7 at mf now hold; A6 at ff does not

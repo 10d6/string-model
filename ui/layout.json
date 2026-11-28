@@ -214,10 +214,6 @@
     {
       "kit": "voices",
       "controls": []
-    },
-    {
-      "kit": "master",
-      "controls": []
     }
   ],
   "paramInfo": {

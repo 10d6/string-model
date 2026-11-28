@@ -6,6 +6,7 @@
   "pluginCode": "Stmd",
   "vendorCode": "Tend",
   "patchVersion": 1,
+  "categories": ["Violin", "Cello"],
   "features": {
     "voices": 16,
     "voiceModes": ["poly"],
