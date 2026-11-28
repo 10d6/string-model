@@ -144,7 +144,14 @@ to its own widget instead.
 part's diagnostics ring, e.g. `ctx.diag(code, note, a, b)` with the synth's
 own codes and a name table declared in `defineMessages`-style setup, shown
 in `engine.parts[i].events` as `["synth", code, …]`, and a count in
-`counts`. String Model would then retire its widget (its PLAN.md "Waiting
+`counts`.
+
+A real case (the owner's report, 2026-11-28, a Keystation Mini 32 MK3 in
+Chrome): E5's note-off never reached the page, the note bowed on until the
+key was pressed again, and the re-press cleared it. String Model's `Keys`
+dealt with the re-press first (a note-off to the voices, then the note-on),
+so the kit's report said `represses: 0` and nothing in it marked the event.
+The finding was only in String Model's own widget. String Model would then retire its widget (its PLAN.md "Waiting
 on synthkit" item 1).
 
 ## S7. Idle parts (optional, after measuring)
