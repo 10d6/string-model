@@ -3,6 +3,7 @@
   "synth": "string-model",
   "patchVersion": 1,
   "name": "Even Tone",
+  "category": "Violin",
   "params": {
     "body.resonance": 0,
     "vib.depth": 14

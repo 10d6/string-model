@@ -3,6 +3,7 @@
   "synth": "string-model",
   "patchVersion": 1,
   "name": "Con Sordino",
+  "category": "Violin",
   "params": {
     "body.mute": 1,
     "vib.depth": 12,

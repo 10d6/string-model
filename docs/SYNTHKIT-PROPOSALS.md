@@ -1,0 +1,175 @@
+# Proposed synthkit changes for String Model's multis
+
+A brief for a session working in **10d6/synthkit**. It stands on its own:
+read this, then synthkit's `API.md` and `CLAUDE.md`. Each item is one
+synthkit PR (API.md updated with the code, as always). Afterwards String
+Model moves its submodule in its own PR (String Model's
+`docs/PLAN-multi.md` is the plan on that side).
+
+## Background: String Model
+
+[10d6/string-model](https://github.com/10d6/string-model) is a physically
+modelled violin and cello on synthkit (submodule now at 195ed02, #46, with
+`features.multi` still off). It works unlike the kit's other synths:
+
+- **The whole instrument runs in `processGlobal`**: four strings coupled
+  through one bridge, a bow, a left hand, a body (modal radiation with a mic
+  pair, or a convolved library-mic IR), then the kit's `dsp::Reverb` as the
+  room. The kit's voices are **silent key trackers** (for the page's lit
+  keys and voice count). `processEvents` routes every key through its own
+  `Keys` class and queues events for the instrument at their samples.
+- **Bowing is chaotic**: tiny differences (block splitting, smoothing)
+  change the notes, so its renders are compared bit for bit.
+- **Keyswitches** C1–B1 (24–35) pick the string (C1–E1) and the
+  articulation (F1–B1) by `ctx.setParam`. They make no sound.
+- **The room is part of the model**: in the Modelled output it's fed by the
+  radiation's power response (the sound radiated every way), not by the
+  stereo mic signal. A distance trim re-gains direct + room with each
+  space's measured wet/direct power and the room level.
+- **A key check** (the synth's own diagnostics) posts `keys.check` messages
+  to a widget in the page when a rule about keys breaks.
+
+The owner wants String Model as a multi for **duets, quartets and fuller
+unison sounds like a small section**. These are the gaps found, in the
+order suggested. The owner wants **S6 (a shared effects bus) before String
+Model converts**, keeping separate rooms as an option.
+
+## S6. A shared effects bus (first: the owner's next kit step)
+
+**Today:** each part has its own effects; §5b lists "a shared effects bus" as
+not here yet. In a quartet, four parts mean four reverbs (four times the
+cost) and possibly four different rooms.
+
+**Wanted:**
+- The multi has **one shared bus** with its own effects (at least the kit's
+  `dsp::Reverb`, `kReverbSpaces`), its own settings (Space, level, …) saved
+  in the multi, shown once on the page (e.g. at the top of the rack beside
+  *Layers and splits*), and host parameters (`mix.bus.*`).
+- **Each part sends to it.** For kit synths, a send level per part
+  (post-fader) is enough. **A synth that sounds in `processGlobal` needs to
+  write its own send signal**: String Model's room feed isn't its output.
+  For example `GlobalContext::send(L, R)` (or a send buffer in `io`) that
+  the part fills each block; when the synth doesn't write one, the kit sends
+  the part's output at the part's send level.
+- **The synth can read the shared bus's settings** (the space and level
+  that apply to it) in `processGlobal`, for things like String Model's
+  distance trim. Read-only.
+- **Separate rooms stay possible:** per part, "shared bus" or "own effects"
+  (the default: shared bus). With own effects the part keeps today's
+  behaviour exactly (String Model runs its own reverb). A synth needs to
+  know which applies (a flag in the context), so it either writes the send
+  or runs its own room, never both.
+- A plain engine (not a multi), and a multi of one part, sound exactly as
+  today: the `--check` "one part equals the engine" comparison must still
+  hold sample for sample.
+- Real-time rules as everywhere (§4a): the bus is prepared up front, with
+  no allocation when parts are added.
+
+**Tests:** a factory multi in `examples/basic` using the bus; `--check`
+loudness at block sizes 512 and 37; the bus's tail ends in silence (with
+`delay.mix=0`-style controls for stress); state round-trip in the plugin
+with automation of the bus's level.
+
+## S3. Keyswitches in multis
+
+**Today:** keyswitches are plain notes to the kit, so in a multi they only
+reach parts whose zone covers them, and the voice strip's Transpose and
+Scale move them before `processEvents` (§4). String Model undoes
+`sk.transpose` itself (§4 allows it), but a Scale other than Chromatic snaps
+keyswitch keys to scale notes (C♯1, the G-string switch, plays C1 in C
+major), and *Set up… → split* puts the switches in the lowest zone only.
+§5b lists keyswitches as not here yet.
+
+**Wanted (the owner chose this):** a synth declares its keyswitch range,
+e.g. in `synth.json` `"keyswitches": { "lo": 24, "hi": 35 }` (or per-key
+names, so the page's keyboard can label and colour them). Then:
+- keys in the range skip zones, `sk.transpose` and `sk.scale`, and reach
+  **every part listening on the event's channel** (as CCs do in §5b), with
+  their note-offs following the note-on as other notes do;
+- in a plain engine they skip Transpose and Scale too;
+- the arpeggiator and sequencer don't take them as notes;
+- `MidiEvent` marks them (`e.keyswitch`, say), so a synth needn't re-check
+  the range.
+- Optional: the page's keyboard draws the range differently.
+
+**Tests:** a multi with a split where a keyswitch below the split changes a
+parameter in both parts; Transpose ±12 and a Scale leave the switch keys
+alone; a held switch survives a layout change.
+
+## S1. `MidiEvent::gain` for synths that sound in `processGlobal`
+
+**Today:** §5b says the engine applies a zone's gain "to the whole voice".
+A synth whose voices are silent gets no fade at all, so a crossfaded zone
+plays at full level.
+
+**Wanted:** at least document it in §5b: "A synth that makes its sound in
+`processGlobal` reads `e.gain` in `processEvents` and applies it itself (a
+level, not a velocity: keep the timbre)." Consider a `--check` multi test
+that fails when a zone fade has no effect on loudness, so a synth that
+forgets is caught. (String Model will scale its strings' output by the
+playing note's gain: the owner chose plain volume.)
+
+## S2. The part's index
+
+**Today:** a synth isn't told which part it is (`PrepareInfo`, the
+contexts). Two parts with the same patch and the same notes make identical
+samples, and a deterministic synth can't decorrelate them.
+
+**Wanted:** `PrepareInfo::part` (0…7; 0 in a plain engine), or a per-part
+seed, stable across save/load and kept when a part moves down a place
+(which may mean it's the *place*, as with the host parameters, §5b; say
+which in API.md). String Model will use it as the default for a "Player"
+parameter, so *Add voice* with the same preset gives a second player rather
+than a copy.
+
+## S4. Messages from parts
+
+**Today:** §9b doesn't say what happens to `ctx.post` in a multi: whether the
+page hears every part's messages or only the selected part's, or how it
+tells them apart, and whether `sk.send` goes to the selected part or all.
+
+**Wanted:** documented behaviour, and a way to know the part:
+`sk.onMessage(id, (…values, part) => …)` or a `part` field, with `sk.send`
+going to the selected part (and an option for all). String Model's key-check
+widget would then say "part 2: …".
+
+## S5. A synth's own entries in the diagnostics report
+
+**Today:** §10a's report has the page's MIDI and each part's events, but a
+synth can't add its own findings. String Model's key check (bow on with no
+key down, a stray held key, more voices shown than presses) posts messages
+to its own widget instead.
+
+**Wanted:** a real-time-safe way for a synth to log a finding into its
+part's diagnostics ring, e.g. `ctx.diag(code, note, a, b)` with the synth's
+own codes and a name table declared in `defineMessages`-style setup, shown
+in `engine.parts[i].events` as `["synth", code, …]`, and a count in
+`counts`. String Model would then retire its widget (its PLAN.md "Waiting
+on synthkit" item 1).
+
+## S7. Idle parts (optional, after measuring)
+
+**Today:** every part in use runs `processGlobal` every block. For String
+Model each part is a full physical model, whose body and room ring after the
+last note, so idle parts may cost nearly as much as playing ones (to be
+measured in String Model's 9.2).
+
+**Possible:** the synth tells the kit it's silent (`ctx.idle()` from
+`processGlobal`, or a `Synth::silent()` query), and the kit skips its
+`processGlobal` until the next event or parameter change. String Model can
+also do this inside `processGlobal` itself, so this is only worth doing if
+another synth wants it.
+
+## S8. The page's lit keys after a stuck note (cosmetic)
+
+From String Model's stuck-note hunt (its PR #39): a stuck note cleared by
+pressing its key again on the on-screen keyboard stays lit until a MIDI
+release for that key arrives (the page keeps its own record of incoming
+MIDI). Not mentioned in API.md as fixed; check whether it still happens, and
+if so, let a page key press/release clear its lit state.
+
+## Already done in the kit (no action)
+
+From String Model's old "Waiting on synthkit" list: diagnostics on *Stop all
+sound* (#43), a re-pressed held key letting its earlier voice go (#43), and
+the workflow template's Node 24 actions, timeouts and preview push (#43).

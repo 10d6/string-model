@@ -14,7 +14,8 @@
 // A key (MIDI note number, any channel) is down or up: a real key can't go
 // down twice without coming up. The rules:
 // - Keyswitch: a press in the keyswitch range while keyswitches are on (of a
-//   key that isn't down as a note). Neither listener hears it, nor its
+//   key that isn't down as a note), judged by the key as played (before the
+//   kit's Transpose; press()). Neither listener hears it, nor its
 //   release, even if Keyswitches is turned off while the key is down (it was
 //   decided at the press, per channel).
 // - Doubled: a press of a key that is down, within kDoubled of its press, on
@@ -54,13 +55,18 @@ class Keys {
 
   // A note-on at time t (s, any steady clock) on MIDI channel 0..15. For
   // Repress, *replacedChannel is the channel of the press it ends.
-  Route press(int note, int channel, double t, bool keyswitchesOn, int* replacedChannel = nullptr) {
+  // transpose: the semitones the kit moved the key by before it got here
+  // (sk.transpose, API.md §4): keyswitches are judged by the key as played,
+  // note - transpose, so a transposed instrument keeps them on C1-B1. Every
+  // other rule, and the release, go by the note as it arrives (the kit gives
+  // a key's note-off the note its note-on had).
+  Route press(int note, int channel, double t, bool keyswitchesOn, int* replacedChannel = nullptr, int transpose = 0) {
     if (!valid(note)) return Route::Ignore;
     Key& k = key_[note];
     const int ch = channel & 15;
     // A key down as a note stays a note: pressing it again is a re-press
     // (which clears it if it's stuck), even if Keyswitches came on meanwhile.
-    if (!k.down && keyswitchesOn && inKeyswitchRange(note)) {
+    if (!k.down && keyswitchesOn && inKeyswitchRange(note - transpose)) {
       k.switches[ch] = true;  // a doubled keyswitch's second release is ignored anyway
       return Route::Keyswitch;
     }

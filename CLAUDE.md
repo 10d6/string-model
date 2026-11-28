@@ -152,8 +152,15 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   in the synth while the owner plays, quietly (a status line in the Model
   panel, the console, a toast only if "Alert me" is ticked): a report (the
   owner sends the console details) is a path no test reaches: reproduce it,
-  fix it, add the case. Kit-side diagnostics and logging wait for the owner's
-  synthkit sync (docs/PLAN.md "Waiting on synthkit").
+  fix it, add the case. The kit's diagnostics report (API.md §10a, *Stop
+  all sound*) has the MIDI and each part's events; the key check stays in its
+  widget until a synth can add to that report (docs/SYNTHKIT-PROPOSALS.md S5).
+- The voice strip's Transpose and Scale (`sk.transpose`, `sk.scale`) move
+  keys before `processEvents`: `Keys` judges keyswitches by the key as
+  played (it undoes the transpose), and a re-press under a Scale isn't
+  reported (two keys snapped onto one note retrigger it).
+- **Phase 9 (multis)** follows docs/PLAN-multi.md; it waits on the synthkit
+  changes in docs/SYNTHKIT-PROPOSALS.md (the shared effects bus first).
 - After changing friction, string, bridge or the open-string allowance, also
   run `tools/open_strings.py` and `tools/harmonics_tuning.py`; after changing
   the performer's bowing rules, `bowing_lab` (no mid-note rebows); after

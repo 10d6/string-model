@@ -70,6 +70,30 @@ TEST(keys_keyswitch_press_and_release) {
   CHECK(k.release(26, 0) == Route::Both);
 }
 
+// The voice strip's Transpose (sk.transpose) moves keys before the synth
+// sees them: keyswitches are judged by the key as played (note - transpose).
+TEST(keys_keyswitch_under_transpose) {
+  Keys k;
+  // +12: C1 arrives as C2 (36) and is still a keyswitch; its release, which
+  // the kit gives the same note, ends it.
+  CHECK(k.press(36, 0, 0.0, true, nullptr, 12) == Route::Keyswitch);
+  CHECK(k.release(36, 0) == Route::Keyswitch);
+  // +12: B0 (23) arrives as B1 (35): a note, not the Sautillé switch.
+  CHECK(k.press(35, 0, 0.0, true, nullptr, 12) == Route::Both);
+  CHECK(k.release(35, 0) == Route::Both);
+  // -12: the cello's C2 (36) arrives as C1 (24): a note.
+  CHECK(k.press(24, 0, 0.0, true, nullptr, -12) == Route::Both);
+  CHECK(k.release(24, 0) == Route::Both);
+  // -12: E1 (28) arrives as 16: still the E-string keyswitch.
+  CHECK(k.press(16, 0, 0.0, true, nullptr, -12) == Route::Keyswitch);
+  CHECK(k.release(16, 0) == Route::Keyswitch);
+  // Transpose changed while a keyswitch is held: the release still ends it
+  // (decided at the press, stored by the note as it arrived).
+  CHECK(k.press(38, 0, 1.0, true, nullptr, 12) == Route::Keyswitch);
+  CHECK(k.release(38, 0) == Route::Keyswitch);
+  CHECK(k.downCount() == 0);
+}
+
 // The bug: a key pressed with Keyswitches off, released after turning them
 // on, had its release swallowed and its note stuck.
 TEST(keys_keyswitch_toggled_while_a_key_is_down) {

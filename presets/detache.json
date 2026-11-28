@@ -3,6 +3,7 @@
   "synth": "string-model",
   "patchVersion": 1,
   "name": "D\u00e9tach\u00e9",
+  "category": "Violin",
   "params": {
     "bow.legato": 0,
     "bow.change": 0.015,
