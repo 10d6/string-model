@@ -51,7 +51,7 @@ early when it hears a key come up that another press still holds.
 | Note-off matching such a doubled note-on | nothing | nothing |
 | Note-on of a key already down, later than that (its release never arrived, as when the page's lit key stays on; or two sources overlap the same note, a sequencer) | `noteOn` again: a restrike. Reported by the key check | the earlier press's voice is released (a note-off on its channel), then the new one starts: one voice per key |
 | Note-off of the press a re-press ended | nothing | nothing |
-| Note-on / note-off in C1–B1 with `Keyswitches` on (a key not already down as a note), judged by the key as played: the voice strip's Transpose (`sk.transpose`) moves keys before the synth sees them, so `Keys` undoes it for this test | nothing: sets `String` or `Articulation` | nothing |
+| Note-on / note-off in C1–B1 with `Keyswitches` on (a key not already down as a note), as the kit marks them (`MidiEvent::keyswitch`, `synth.json` `keyswitches`: the keys as played, untouched by the voice strip's Transpose and Scale; a key they move into C1–B1 is a note) | nothing: sets `String` or `Articulation` | nothing |
 | The release of a key pressed as a keyswitch | nothing, even if `Keyswitches` was turned off meanwhile | nothing |
 | The release of a key pressed as a note | `noteOff`, even if `Keyswitches` was turned on meanwhile | released |
 | Note-on with velocity 0 | a note-off (key-up velocity 64) | |
@@ -107,7 +107,13 @@ key is let go, a bow left on with no key is lifted; a re-press, above, ends
 the earlier press), always, and a new break is posted to the page
 (`keys.check`). Reporting is quiet: a status line in the collapsed Model
 panel (`ui/custom.js`), the details in the browser's console, and a toast
-only if "Alert me" is ticked there. The checks cost nothing measurable (30 s
+only if "Alert me" is ticked there. Each new break also goes into the kit's
+diagnostics report (API.md §10a), in order with the events that led to it:
+`bow.tooManyStrings`, `bow.countWrong`, `bow.noKey`, `bow.stopTooLong`,
+`bow.notHeld`, `keys.heldTwice`, `keys.stray`, `keys.extraVoices` (value:
+voices shown) and `keys.repress` (logged as it happens; value: keys down).
+The names are part of the report: don't rename them. The widget stays as
+the live alert, since the report is only made when asked for. The checks cost nothing measurable (30 s
 of playing, check on vs compiled out: within run-to-run noise, ±5%).
 Logging, and a capture on Stop all sound, are to come from synthkit (PLAN.md
 "Waiting on synthkit"). A build with `-DSM_KEYCHECK_STRICT=ON` aborts on
@@ -1023,9 +1029,10 @@ v = |dx/dt| with x = L(1 − 2^(−p/12)) and L = 0.328 m, does two things:
 every note from its open note up two octaves; others fall back to Auto.
 **Keyswitches** (`String Keyswitches`, on): C1 Auto, C#1 G, D1 D, D#1 A,
 E1 E. They set the `String` parameter (`ctx.setParam`, so the page and host
-follow) and don't sound. They stay on C1–B1 whatever the voice strip's
-Transpose; a Scale other than Chromatic snaps them like any key (a known
-gap until the kit routes keyswitches itself, docs/PLAN-multi.md S3). Checked with `LAB_STRING`: G-string notes up to
+follow) and don't sound. The kit marks them (`synth.json` `keyswitches`,
+API.md §4): they stay on C1–B1 whatever the voice strip's Transpose and
+Scale, the page's keyboard tints and names them, and in a multi they'll
+reach every voice on the channel. Checked with `LAB_STRING`: G-string notes up to
 G5 and D-string notes up to G5 keep clean Helmholtz motion at soft and loud
 dynamics, except G5 on the G at p and mf (already so before the loss
 shelves). High on the E, G6 at ff and C7 at mf now hold; A6 at ff does not

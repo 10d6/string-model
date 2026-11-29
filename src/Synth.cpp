@@ -78,7 +78,7 @@ struct StringModel : Synth {
   Param micAngle, micElevation, micDistance;
   Param attackSwell;
   Param avoidOpen;
-  Param bendRange, a4, transpose, scale;
+  Param bendRange, a4, scale;
   Param wolf;
   Param bowCatch;
   Param bowNoise;
@@ -152,7 +152,21 @@ struct StringModel : Synth {
   // The key check (checkKeys): the engine tells the page when a rule about
   // the keys breaks (ui/custom.js shows it).
   MessageId keyCheck;
-  void defineMessages(MessageBuilder& b) override { keyCheck = b.add("keys.check"); }
+  // Its findings, one per bit of checkKeys' code: Performer::audit's six,
+  // then stray, extra voices, pressed again.
+  static constexpr int kFindings = 9, kFindRepress = 8;
+  static constexpr const char* kFindingNames[kFindings] = {
+      "bow.tooManyStrings", "bow.countWrong", "bow.noKey", "bow.stopTooLong", "bow.notHeld",
+      "keys.heldTwice",     "keys.stray",     "keys.extraVoices", "keys.repress"};
+  DiagId diag_[kFindings];
+  void defineMessages(MessageBuilder& b) override {
+    keyCheck = b.add("keys.check");
+    // The key check's findings, in the kit's diagnostics report too (API.md
+    // §10a), in order with the events that led to them: one per bit of
+    // checkKeys' code (Performer::audit's six, then stray, extra voices,
+    // pressed again). Their names are part of the report: don't rename.
+    for (int i = 0; i < kFindings; ++i) diag_[i] = b.diag(kFindingNames[i]);
+  }
 
   std::unique_ptr<Voice> makeVoice() override { return std::make_unique<SilentVoice>(); }
 
@@ -160,7 +174,6 @@ struct StringModel : Synth {
     sr_ = info.sampleRate;
     bendRange = info.param("bendRange");
     a4 = info.param("sk.a4");
-    transpose = info.param("sk.transpose");
     scale = info.param("sk.scale");
     // Every instrument is prepared here, so the Instrument switch needs no
     // allocation: it fades one out and the other in (processGlobal).
@@ -219,10 +232,9 @@ struct StringModel : Synth {
     // Anything left from the last host block (shouldn't happen) applies now.
     for (int i = 0; i < queued_; ++i) queue_[i].sample = 0;
     blockPos_ = 0;
+    // Keyswitches: the keys the kit marks (synth.json "keyswitches", C1-B1, the
+    // keys as played: Transpose and Scale leave them alone; API.md §4).
     const bool keyswitchesOn = ctx.on(keyswitches);
-    // The voice strip's Transpose (sk.transpose) moves every key before it
-    // gets here (API.md §4); keyswitches stay on the keys as played.
-    const int keyShift = static_cast<int>(std::lround(ctx.get(transpose)));
     // With a Scale, two keys can land on one note: the kit retriggers it
     // (API.md §4), which looks like a key pressed again while down. Handled
     // the same, but not reported: it's the Scale, not a lost release.
@@ -232,13 +244,13 @@ struct StringModel : Synth {
       if (e.isNoteOn() || e.isNoteOff()) {
         const double t = static_cast<double>(clock_ + e.sample) / sr_;
         int replaced = -1;
-        const auto route = e.isNoteOn() ? keys_.press(e.note, e.channel, t, keyswitchesOn, &replaced, keyShift) : keys_.release(e.note, e.channel);
+        const auto route = e.isNoteOn() ? keys_.press(e.note, e.channel, t, keyswitchesOn && e.keyswitch, &replaced) : keys_.release(e.note, e.channel);
         if (route == sm::Keys::Route::Keyswitch) {
           // Keyswitches set a parameter (the page and host follow) and don't sound:
           // C1 Auto, C#1 G, D1 D, D#1 A, E1 E (String);
           // F1 Arco, F#1 Martelé, G1 Spiccato, G#1 Tremolo, A1 Pizzicato, A#1 Harmonics, B1 Sautillé.
           if (e.isNoteOn()) {
-            const int k = e.note - keyShift - sm::Keys::kKeyswitchLow;
+            const int k = e.note - sm::Keys::kKeyswitchLow;
             if (k < 5) ctx.setParam(stringSel, static_cast<float>(k));
             else ctx.setParam(artic, static_cast<float>(k - 5));
           }
@@ -252,7 +264,10 @@ struct StringModel : Synth {
           MidiEvent off = NoteOff{e.note, replaced};
           off.sample = e.sample;
           ctx.out(off);
-          if (!snapping) repressed_ = e.note;
+          if (!snapping) {
+            repressed_ = e.note;
+            ctx.diag(diag_[kFindRepress], e.note, keys_.downCount(), e.channel);
+          }
         }
         enqueue(e);
         ctx.out(e);  // the silent voices follow the keys
@@ -350,6 +365,11 @@ struct StringModel : Synth {
     extraVoices_ = shown > keys_.voices() ? extraVoices_ + frames : 0;
     if (extraVoices_ > static_cast<int>(kExtraVoicesFor * sr_)) bad |= kCheckExtraVoices;
     sinceReport_ += frames;
+    // Each new finding into the kit's report (the repress was logged where it
+    // happened, in processEvents). value: keys down, or voices shown.
+    for (int i = 0; i < kFindRepress; ++i)
+      if ((bad & ~checkBad_ & (1 << i)) != 0)
+        ctx.diag(diag_[i], note, (1 << i) == kCheckExtraVoices ? shown : keys_.downCount(), 0);
     if ((bad & ~checkBad_) != 0 && sinceReport_ > static_cast<int>(sr_)) {
       ctx.post(keyCheck, {static_cast<float>(bad), static_cast<float>(note), static_cast<float>(keys_.downCount()),
                           static_cast<float>(shown)});

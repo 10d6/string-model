@@ -70,27 +70,23 @@ TEST(keys_keyswitch_press_and_release) {
   CHECK(k.release(26, 0) == Route::Both);
 }
 
-// The voice strip's Transpose (sk.transpose) moves keys before the synth
-// sees them: keyswitches are judged by the key as played (note - transpose).
-TEST(keys_keyswitch_under_transpose) {
+// The kit marks keyswitches (MidiEvent::keyswitch, API.md §4): the keys as
+// played in synth.json's range, untouched by Transpose and Scale. The synth
+// passes "Keyswitches on and marked", so a key moved into C1-B1 is a note
+// and a marked key is a switch.
+TEST(keys_keyswitch_as_marked) {
   Keys k;
-  // +12: C1 arrives as C2 (36) and is still a keyswitch; its release, which
-  // the kit gives the same note, ends it.
-  CHECK(k.press(36, 0, 0.0, true, nullptr, 12) == Route::Keyswitch);
-  CHECK(k.release(36, 0) == Route::Keyswitch);
-  // +12: B0 (23) arrives as B1 (35): a note, not the Sautillé switch.
-  CHECK(k.press(35, 0, 0.0, true, nullptr, 12) == Route::Both);
-  CHECK(k.release(35, 0) == Route::Both);
-  // -12: the cello's C2 (36) arrives as C1 (24): a note.
-  CHECK(k.press(24, 0, 0.0, true, nullptr, -12) == Route::Both);
+  // Transpose -12: the cello's C2 (36) arrives as 24, unmarked: a note.
+  CHECK(k.press(24, 0, 0.0, false) == Route::Both);
   CHECK(k.release(24, 0) == Route::Both);
-  // -12: E1 (28) arrives as 16: still the E-string keyswitch.
-  CHECK(k.press(16, 0, 0.0, true, nullptr, -12) == Route::Keyswitch);
-  CHECK(k.release(16, 0) == Route::Keyswitch);
-  // Transpose changed while a keyswitch is held: the release still ends it
-  // (decided at the press, stored by the note as it arrived).
-  CHECK(k.press(38, 0, 1.0, true, nullptr, 12) == Route::Keyswitch);
-  CHECK(k.release(38, 0) == Route::Keyswitch);
+  // A marked C1 (any Transpose): a switch, and its release ends it.
+  CHECK(k.press(24, 0, 1.0, true) == Route::Keyswitch);
+  CHECK(k.release(24, 0) == Route::Keyswitch);
+  // Scale snapping two keys onto one note: the second arrives as a press of
+  // a note already down (the kit retriggers it): handled as a re-press.
+  CHECK(k.press(60, 0, 2.0, false) == Route::Both);
+  CHECK(k.press(60, 0, 2.2, false) == Route::Repress);
+  CHECK(k.release(60, 0) == Route::Both);
   CHECK(k.downCount() == 0);
 }
 
@@ -984,6 +980,7 @@ int main() {
   RUN(keys_plain_press_and_release);
   RUN(keys_unknown_release_is_ignored);
   RUN(keys_keyswitch_press_and_release);
+  RUN(keys_keyswitch_as_marked);
   RUN(keys_keyswitch_toggled_while_a_key_is_down);
   RUN(keys_doubled_input);
   RUN(keys_lost_release_then_pressed_again);

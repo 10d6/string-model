@@ -7,6 +7,24 @@
   "vendorCode": "Tend",
   "patchVersion": 1,
   "categories": ["Violin", "Cello"],
+  "keyswitches": {
+    "lo": 24,
+    "hi": 35,
+    "names": {
+      "24": "Auto string",
+      "25": "G / C string",
+      "26": "D / G string",
+      "27": "A / D string",
+      "28": "E / A string",
+      "29": "Arco",
+      "30": "Martel\u00e9",
+      "31": "Spiccato",
+      "32": "Tremolo",
+      "33": "Pizzicato",
+      "34": "Harmonics",
+      "35": "Sautill\u00e9"
+    }
+  },
   "features": {
     "voices": 16,
     "voiceModes": ["poly"],

@@ -6,6 +6,20 @@ synthkit PR (API.md updated with the code, as always). Afterwards String
 Model moves its submodule in its own PR (String Model's
 `docs/PLAN-multi.md` is the plan on that side).
 
+## Status (synthkit 40e6ea3, String Model PR M1)
+
+| | | |
+|---|---|---|
+| S6 shared effects bus | done | synthkit #48; String Model uses it in PLAN-multi M4 |
+| S3 keyswitches | done | #49; String Model uses it from M1 |
+| S1 zone gain | done | #50; String Model applies it in M3 |
+| S4 messages from parts | done | #51 |
+| S5 the synth's findings | done | #52; String Model logs its key check from M1 |
+| S2 part index | dropped | the owner's call: String Model's Player parameter is set by hand (M5) |
+| S7 idle parts | not needed | String Model does it itself (M2) |
+| S8 lit keys | open | cosmetic |
+| **S9 non-ASCII text in `synth.json`** | **open (new)** | see below |
+
 ## Background: String Model
 
 [10d6/string-model](https://github.com/10d6/string-model) is a physically
@@ -174,6 +188,18 @@ pressing its key again on the on-screen keyboard stays lit until a MIDI
 release for that key arrives (the page keeps its own record of incoming
 MIDI). Not mentioned in API.md as fixed; check whether it still happens, and
 if so, let a page key press/release clear its lit state.
+
+## S9. Non-ASCII text in `synth.json` breaks the build (a bug, found in M1)
+
+At synthkit 40e6ea3, a `synth.json` with any non-ASCII character fails to
+compile: the generated `<name>_embedded.cpp` writes the file's bytes into a
+`char` array as ints, and bytes above 127 are narrowing errors
+(`narrowing conversion of '195' from 'int' to 'char' [-Wnarrowing]`).
+String Model's keyswitch names ("Martelé", "Sautillé") hit it. The
+workaround is JSON escapes (`"Martel\u00e9"`), which the page and the
+engine decode correctly. Fix: write the bytes as `unsigned char` (or cast
+each, or use a string literal with `\x` escapes), and add a non-ASCII name to
+`examples/basic`'s `synth.json` (and a preset) so `--check` covers it.
 
 ## Already done in the kit (no action)
 
