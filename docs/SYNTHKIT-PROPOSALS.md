@@ -19,6 +19,8 @@ Model moves its submodule in its own PR (String Model's
 | S7 idle parts | not needed | String Model does it itself (M2) |
 | S8 lit keys | open | cosmetic |
 | **S9 non-ASCII text in `synth.json`** | **open (new)** | see below |
+| **S10 `dsp::Reverb::prepare` cost, ×9 in a multi** | **open (new, blocks M3)** | see below |
+| S11 widget `ctx.onMessage` options | open (doc) | see below |
 
 ## Background: String Model
 
@@ -200,6 +202,48 @@ workaround is JSON escapes (`"Martel\u00e9"`), which the page and the
 engine decode correctly. Fix: write the bytes as `unsigned char` (or cast
 each, or use a string literal with `\x` escapes), and add a non-ASCII name to
 `examples/basic`'s `synth.json` (and a preset) so `--check` covers it.
+
+## S10. `dsp::Reverb::prepare` builds every space in every instance (blocks M3)
+
+**Found in String Model's M3** (turning `features.multi` on). A multi
+prepares all 8 parts up front, plus the bus. Each part's synth prepares its
+own `dsp::Reverb`, and `Reverb::prepare` builds all five spaces' image-source
+early reflections and levels them. In a String Model multi that is 9 reverbs,
+and callgrind puts `Reverb::prepare` at **~93% of the multi's start-up**
+(after String Model cached its own expensive part, the radiation's
+calibration).
+
+- **Natively**: a String Model multi starts in ~0.57 s against ~0.1 s for one
+  part.
+- **In the page**: from the first click to the first sound, `main` (one
+  part) takes 0.2–0.35 s and the multi 1.0–1.3 s.
+- That makes the kit's `browser-test.cjs` fail ("computer keyboard didn't
+  start voices": the first chord is checked 500 ms after the audio starts,
+  before the parts are ready). It also means a second's silence at the first
+  click.
+
+**Wanted**: the spaces depend only on `(sampleRate, weightHz)` and are
+read-only once built. Build them **once per process** for each pair and
+share them across every `dsp::Reverb` (a static cache, guarded by a mutex
+natively; the page's engine is single-threaded, and wasm32-wasi has no
+`std::mutex`). Each instance keeps only its own delay lines and convolver
+state. Then a multi costs one reverb's build, not nine.
+
+- **Measure**: `examples/basic` as a multi of 8 parts, start-up before and
+  after, native and in the page.
+- **Test**: a reverb's renders bit-identical before and after.
+
+(Building the spaces lazily, at a part's first use, would also work, but it
+would allocate outside `prepare`.)
+
+## S11. A widget's `ctx.onMessage` and `{ parts: "all" }` (doc)
+
+§9b documents `sk.onMessage(id, fn, { parts: "all" })`, and §9 lists a
+widget's `ctx.onMessage(messageId, fn)` without the options. String Model's
+key-check widget (a `sk.widget`) passes `{ parts: "all" }` so it can name
+the voice. Say whether the widget's version takes it too. If it doesn't,
+the widget hears only the selected voice, which still works, but without
+the voice's number.
 
 ## Already done in the kit (no action)
 

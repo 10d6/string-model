@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Student Factory Violin",
   "category": "Violin",
+  "zone": { "key": [55, 103] },
   "params": {
     "body.a0": -6,
     "body.nasal": 7,

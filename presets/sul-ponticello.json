@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Sul Ponticello",
   "category": "Violin",
+  "zone": { "key": [55, 103] },
   "params": {
     "bow.contact": 0.85,
     "vib.depth": 6,

@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Cremonese, Bright & Vocal",
   "category": "Violin",
+  "zone": { "key": [55, 103] },
   "params": {
     "body.voice": 5,
     "body.a0": 6,

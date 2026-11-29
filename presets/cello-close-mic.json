@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Cello, Close Mic",
   "category": "Cello",
+  "zone": { "key": [36, 88] },
   "params": {
     "instrument": 1,
     "mic.distance": 0.45,

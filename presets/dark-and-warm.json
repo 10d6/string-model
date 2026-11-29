@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Dark & Warm",
   "category": "Violin",
+  "zone": { "key": [55, 103] },
   "params": {
     "body.hill": 2000,
     "bow.contact": -0.3,

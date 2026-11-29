@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Raw Pickup",
   "category": "Violin",
+  "zone": { "key": [55, 103] },
   "params": {
     "out.mode": 2,
     "room.mix": 0

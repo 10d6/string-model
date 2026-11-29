@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Cremonese, Dark & Vocal",
   "category": "Violin",
+  "zone": { "key": [55, 103] },
   "params": {
     "body.voice": -4,
     "body.a0": 3,

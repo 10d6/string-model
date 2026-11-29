@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Modern Soloist",
   "category": "Violin",
+  "zone": { "key": [55, 103] },
   "params": {
     "body.a0": 4,
     "body.nasal": -2,

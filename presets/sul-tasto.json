@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Sul Tasto",
   "category": "Violin",
+  "zone": { "key": [55, 103] },
   "params": {
     "bow.contact": -0.8,
     "bow.pressure": -0.35,

@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Even Tone",
   "category": "Violin",
+  "zone": { "key": [55, 103] },
   "params": {
     "body.resonance": 0,
     "vib.depth": 14

@@ -1,0 +1,20 @@
+{
+ "multi": "duo",
+ "length": 4,
+ "params": { "room.mix": 0 },
+ "events": [
+  { "t": 0, "on": 33, "vel": 100 },
+  { "t": 0.05, "off": 33 },
+  { "t": 0.3, "on": 48, "vel": 100 },
+  { "t": 0.35, "on": 72, "vel": 100 },
+  { "t": 2.3, "off": 48 },
+  { "t": 2.35, "off": 72 }
+ ],
+ "expect": {
+  "levelAt": [
+   { "t": 0.5, "above": -40 },
+   { "t": 1.8, "below": -45 }
+  ],
+  "silentAfter": 3.8
+ }
+}
