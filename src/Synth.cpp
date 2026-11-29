@@ -483,7 +483,15 @@ struct StringModel : Synth {
         if (ob) ob->rad.control(rs);
       }
       radTick_ = (radTick_ + 1) & 15;
-      float force = cb.inst.process(pc_, ic_) * gain;
+      // Asleep (below): the instrument runs its performer only, and wakes
+      // itself on the sample anything touches a string.
+      bool awake = !asleep_;
+      float force = cb.inst.process(pc_, ic_, awake) * gain;
+      if (!awake) {
+        feedL_[i & 31] = feedR_[i & 31] = 0.f;
+        continue;
+      }
+      asleep_ = false;
       if (cut_ >= 0) {
         // Stop all sound: a raised-cosine fade of the strings, then a reset.
         force *= 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(cut_) / static_cast<float>(cutLen_));
@@ -523,6 +531,10 @@ struct StringModel : Synth {
     blockPos_ += io.frames;
     clock_ += io.frames;
     checkKeys(ctx, io.frames);
+    // Still asleep at the end of the sub-block: it was silent throughout, and
+    // so is the room's tail (it fell asleep under kSleepLevel), so there's no
+    // room or trim to run.
+    if (asleep_) return;
 
     // Room. The Modelled output feeds it the violin's power response (the
     // radiation's room channels, KB §12.3e: what the room hears is the sound
@@ -565,9 +577,31 @@ struct StringModel : Synth {
     } else {
       trim_ = 0.f;
     }
+    sleepCheck(io);
   }
 
  private:
+  // Sleep (docs/MODEL.md "Sleep"): once the instrument's whole sound (strings,
+  // body, room) has stayed under kSleepLevel for kSleepAfter with no key down,
+  // no bow on a string, no Instrument switch fading and no Stop all sound in
+  // progress, it sleeps: only the performer runs, until something touches a
+  // string. An idle voice of a multi then costs next to nothing, and so does
+  // a silent single instrument.
+  static constexpr float kSleepLevel = 3.2e-6f;  // -110 dBFS
+  static constexpr double kSleepAfter = 0.5;   // s
+  void sleepCheck(const Buffer& io) {
+    float peak = 0.f;
+    for (int i = 0; i < io.frames; ++i) peak = std::max(peak, std::max(std::fabs(io.left[i]), std::fabs(io.right[i])));
+    const bool quiet = peak < kSleepLevel && keys_.downCount() == 0 && old_ < 0 && cut_ < 0 && queued_ == 0 &&
+                       !body_[cur_].inst.performer().bowing();
+    quiet_ = quiet ? quiet_ + io.frames : 0;
+#ifndef SM_NO_SLEEP
+    if (quiet_ >= static_cast<int>(kSleepAfter * sr_)) asleep_ = true;
+#endif
+  }
+  bool asleep_ = false;
+  int quiet_ = 0;
+
   // One instrument with its own body outputs.
   struct Body {
     sm::Instrument inst;
