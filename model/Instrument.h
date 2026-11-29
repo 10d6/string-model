@@ -163,13 +163,36 @@ class Instrument {
 
   // One host sample of summed bridge force (N).
   float process(const PerformerControls& pc, const InstrumentControls& ic) {
+    bool awake = true;
+    return process(pc, ic, awake);
+  }
+  // The same, for an instrument that may be asleep (awake false: its sound
+  // has died away, so the strings, bridge and output filters aren't run; the
+  // synth decides when, docs/MODEL.md "Sleep"). The performer and the control
+  // tick still run every sample, on the same clock, so the next note finds
+  // the bow, the hand and the smoothed controls just where they'd be. The
+  // moment anything touches a string (the bow's force, a pluck, a finger's
+  // tap), this sets awake and runs the sample in full: the strings resume
+  // from where they stopped, a residue far below hearing.
+  float process(const PerformerControls& pc, const InstrumentControls& ic, bool& awake) {
     if (tick_ == 0) controlTick(pc, ic);
     tick_ = (tick_ + 1) % kControl;
     const float vb = perf_.tickSample(pc);
+    bool touched = perf_.bowing();
     for (int s = 0; s < 4; ++s) {
       pluck_[s] = perf_.pluckForce(s);
       tap_[s] = perf_.fingerTap(s);
       pluckV_[s] = perf_.pluckForceVertical(s);
+      touched = touched || pluck_[s] != 0.f || tap_[s] != 0.f || pluckV_[s] != 0.f || target_[s].force > 0.f;
+    }
+    if (!awake) {
+      if (!touched) {
+        // Keep the per-sample generators and glides in step.
+        if (def_->onsets && def_->bowNoise) rngN_ = rngN_ * 1664525u + 1013904223u;
+        harmMix_ += (harmMixTarget_ - harmMix_) * harmGlide_;
+        return 0.f;
+      }
+      awake = true;
     }
     float x[4];
     slipSteps_ = 0;

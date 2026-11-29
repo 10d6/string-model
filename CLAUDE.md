@@ -166,6 +166,11 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
 - **Phase 9 (multis)** follows docs/PLAN-multi.md, PR M1 to M6 (measured
   costs there: each part is a whole instrument, so idle parts must sleep
   before multis go on).
+- **Sleep** (docs/MODEL.md "Sleep"): a silent instrument (under −110 dBFS
+  for 0.5 s, no key, no bow) runs only its performer until a string is
+  touched. Renders' silent tails and notes after a long silence therefore
+  differ in bits (not in sound) from a build without sleep: for
+  bit-identical A/B through silences, build both with `-DSM_NO_SLEEP=ON`.
 - After changing friction, string, bridge or the open-string allowance, also
   run `tools/open_strings.py` and `tools/harmonics_tuning.py`; after changing
   the performer's bowing rules, `bowing_lab` (no mid-note rebows); after

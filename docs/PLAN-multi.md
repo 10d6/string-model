@@ -3,7 +3,8 @@
 The plan for making String Model a multi: duets (violin and cello, split
 or layered), quartets by MIDI channel (once the viola exists), and fuller
 unison sounds like a small section. Re-assessed against synthkit 40e6ea3
-(#52), with measurements. Status: **M1 done (this PR); M2–M6 next**.
+(#52), with measurements. Status: **M1 done (#44); M2 done (this PR);
+M3–M6 next**.
 
 ## The owner's decisions
 
@@ -101,7 +102,24 @@ Multis still off. All 44 `--check` renders are bit-identical to `main`.
 - Found: non-ASCII text in `synth.json` breaks synthkit's embedding, so
   the names use `\u00e9` escapes (SYNTHKIT-PROPOSALS S9).
 
-### M2. Idle sleep (String Model's own S7)
+### M2. Idle sleep (String Model's own S7) (done)
+
+Done as below, except that nothing is reset on sleep (the residue resumes:
+simpler, and no state to get wrong), and the instrument wakes itself on the
+sample a string is touched, instead of on any event. MODEL.md "Sleep" has
+the details. Measured:
+
+- **Cost**: 4 parts with 1 playing, 2.9× → 6.2× real time; 8 parts with 1
+  playing, 1.6× → 5.1×. A sleeping voice costs ~12% of a playing one.
+- **Renders**: with `-DSM_NO_SLEEP=ON`, bit-identical to `main`. With sleep,
+  14 of 44 renders differ only in a tail below −120 dBFS. One
+  (`keys-repeats`) plays after sleeping: its notes are within 0.1 dB, its
+  centroid within ~1%.
+- **Waking**: both instruments × 4 outputs × bowed and plucked, within 0.3
+  dB per note. A sparse random fuzz (60 passages, gaps up to 4 s,
+  keyswitches, strict key check): every note sounds.
+
+What was planned:
 
 Done before multis are turned on, because the browser needs it, and because
 a single violin left silent also stops costing CPU.

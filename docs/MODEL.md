@@ -35,6 +35,51 @@ Per-note voices render separately in 32-sample blocks and couldn't do that.
 The strings run at 2× the host rate below 70 kHz (96 kHz at 48 kHz). A
 49-tap Blackman–Harris FIR decimates them back to the host rate.
 
+### Sleep
+
+A silent instrument stops costing CPU, so an idle voice of a multi is
+nearly free (docs/PLAN-multi.md M2). Once the whole output (strings, body,
+room, after the distance trim) has stayed under −110 dBFS for 0.5 s, with no
+key down, no bow on a string, no Instrument switch fading and no *Stop all
+sound* in progress (`sleepCheck`), the instrument sleeps:
+
+- the strings, bridge, output filters, the body outputs and the room aren't
+  run, and it outputs silence;
+- the performer and the control tick still run every sample, on the same
+  clock, so the next note finds the bow direction, the hand's place, the
+  fingers and the smoothed controls just where they'd have been.
+
+It wakes on the sample anything touches a string (`Instrument::process`
+with `awake`: the bow's force, a pluck, a finger's tap). That covers a note,
+a "stop" release resting the bow and a finger lifting late, with no list of
+the performer's timers to keep in step. Nothing is reset: the strings,
+bodies and room resume from a residue far below hearing.
+
+What changes:
+
+- a render's tail below about −120 dBFS becomes exact silence;
+- a note after a sleep is a different take. Bowing is chaotic, and the
+  residue and the strings' friction-noise sequence differ, so the waveform
+  differs, but not the sound. Measured on both instruments, all four
+  outputs, bowed and plucked: per-note level within 0.3 dB, spectral
+  centroid within 1.5%.
+
+Cost, rendering PLAN-multi.md's 22 s benchmark passage in the workspace,
+with multis on:
+
+| | Without sleep | With sleep |
+|---|---|---|
+| 4 parts, 1 playing | 2.9× real time | 6.2× |
+| 8 parts, 1 playing | 1.6× | 5.1× |
+
+A sleeping voice costs ~12% of a playing one (its performer, the
+radiation's control tick and the kit's own work), down from 60–65%.
+
+For A/B builds that must stay bit-identical through silences (comparing
+with a build before sleep, say), configure with `-DSM_NO_SLEEP=ON`.
+`tests/sleep-wake.json` sleeps between notes and checks the next note and a
+pizzicato sound.
+
 ### Keys: how a note starts and stops
 
 Every key event takes one path (`src/Synth.cpp` `processEvents`,

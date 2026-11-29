@@ -15,6 +15,12 @@ option(SM_KEYCHECK_STRICT "Abort the render when the key check trips (test build
 if(SM_KEYCHECK_STRICT)
   target_compile_definitions(stringmodel_synth PRIVATE SM_KEYCHECK_STRICT=1)
 endif()
+# A/B builds only: -DSM_NO_SLEEP=ON keeps the instrument awake (src/Synth.cpp
+# sleepCheck), to compare renders and costs with sleep.
+option(SM_NO_SLEEP "Never let the instrument sleep (A/B builds)" OFF)
+if(SM_NO_SLEEP)
+  target_compile_definitions(stringmodel_synth PRIVATE SM_NO_SLEEP=1)
+endif()
 # The browser build: WebAssembly SIMD (every current browser has it) lets the
 # radiation's 120 modes and other plain loops run four at a time.
 if(SYNTHKIT_WASM)
