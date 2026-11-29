@@ -4,7 +4,7 @@ The plan for making String Model a multi: duets (violin and cello, split
 or layered), quartets by MIDI channel (once the viola exists), and fuller
 unison sounds like a small section. Re-assessed against synthkit 40e6ea3
 (#52), with measurements. Status: **M1 done (#44); M2 done (#45); M3 in
-this PR; M4–M6 next**.
+this PR, waiting on synthkit S10; M4–M6 next**.
 
 ## The owner's decisions
 
@@ -152,8 +152,10 @@ stresses both a split and a layer; and the radiation built once per process
   9 times, and the kit's browser test failed on it. Fixed in String Model:
   the reverb and the library-mic convolvers are built once and copied into
   each voice, as the radiation is. The first sound now comes 250–330 ms
-  after the audio starts (was 820–970 ms). SYNTHKIT-PROPOSALS S10 asks the
-  kit to document that copies are independent, and to share the spaces.
+  after the audio starts (was 820–970 ms). That passes here but still fails
+  on GitHub's slower runners: what's left is mostly the bus's own reverb
+  build, which only the kit can share (SYNTHKIT-PROPOSALS S10, which also
+  asks the kit to document that the copies are independent).
 
 What was planned:
 

@@ -75,13 +75,13 @@ details: [MODEL.md](MODEL.md).
 | 8.3 | Body and wolf: the measured cello modes (A0 100, T1 140, the wolf mode 185, 209, 281, 433 Hz; hill 1.35 kHz); **per-string mode strengths** (a 4×4 bridge solve; the violin keeps the scalar one); `wolf_check.py` with the six acceptance tests (five pass); a gentler body-force term so the G string's wolf shows; losses, playability, open strings rechecked; the violin bit-identical | done (#29) |
 | 8.4 | Pizzicato: `pizz_decay.py --iowa` measures the cello against the Iowa pizzicato; the violin's second-polarisation values kept (the best compromise with the per-partial losses); no change to the sound; a Windows VST3 milestone build from this branch (**this PR**) | |
 | — | synthkit sync (5c5ffd5 → 195ed02, #37–#46), multis off: renders bit-identical; the voice strip replaces the Output panel; keyswitches stay put under its Transpose; preset categories (Violin, Cello) | #43 |
-| 9 | Several players (synthkit multis): duets, quartets, small sections. Plan and measurements: `docs/PLAN-multi.md` (M1–M6) | M1 #44; M2 #45; M3 (multis on): this PR |
+| 9 | Several players (synthkit multis): duets, quartets, small sections. Plan and measurements: `docs/PLAN-multi.md` (M1–M6) | M1 #44; M2 #45; M3 (multis on): this PR, waiting on synthkit S10 |
 
 ## Next
 
 1. **Phase 8: the cello**, PR by PR (below). Then viola and bass.
-2. **Phase 9: several players** (`docs/PLAN-multi.md`): multis on (M3),
-   then the shared room (M4), Players (M5) and factory multis (M6).
+2. **Phase 9: several players** (`docs/PLAN-multi.md`): multis on (M3,
+   waiting on synthkit S10: the reverb's start-up), then the shared room (M4), Players (M5) and factory multis (M6).
 3. Phase 7c (close mics: near field, bow-noise source, mic types and
    proximity, presets) when the owner asks for it.
 
