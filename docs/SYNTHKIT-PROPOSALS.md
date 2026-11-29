@@ -19,7 +19,7 @@ Model moves its submodule in its own PR (String Model's
 | S7 idle parts | not needed | String Model does it itself (M2) |
 | S8 lit keys | open | cosmetic |
 | **S9 non-ASCII text in `synth.json`** | **open (new)** | see below |
-| S10 `dsp::Reverb::prepare` cost, ×9 in a multi | open; worked around in String Model (M3) | see below: a doc promise is needed for the workaround |
+| **S10 `dsp::Reverb::prepare` cost in a multi** | **open: blocks M3** | String Model halved it on its side; the bus's own build still fails CI |
 | S11 widget `ctx.onMessage` options | open (doc) | see below |
 
 ## Background: String Model
@@ -246,9 +246,17 @@ prepared `dsp::Reverb` or `wa::Convolver` being a deep, independent copy
 with two voices running their rooms and convolvers at once. But API.md
 doesn't say so. **Please document it** (§8a, §8b: "copyable; a copy is
 independent and needs no `prepare`"), or say it isn't safe, and String
-Model will go back to preparing each one. The shared spaces above are still
-worth doing: the bus's reverb is then free too (about half of what's left
-of a multi's start-up).
+Model will go back to preparing each one.
+
+**Why the shared spaces are still needed (M3 still fails CI).** After the
+workaround a String Model multi starts in 1.61G instructions (callgrind),
+against ~1.0G for one voice on `main`. The difference is the bus's own
+`Reverb::prepare` (0.62G), which String Model can't reach. String Model's
+own prototype is another 0.62G, and its radiation 0.25G. This workspace
+passes the browser test at 250–330 ms after the audio starts, but GitHub's
+runners are slower and fail it (CI run 46301050069). With the spaces shared,
+the bus and String Model's room cost one build together, and a multi
+starts in about what one voice does today.
 
 ## S11. A widget's `ctx.onMessage` and `{ parts: "all" }` (doc)
 
