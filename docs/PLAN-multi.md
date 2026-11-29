@@ -1,185 +1,218 @@
 # Phase 9: several players (synthkit multis)
 
-Research and plan. Status: **9.1 (the synthkit sync) done; the rest waits on
-synthkit** (`docs/SYNTHKIT-PROPOSALS.md`, the kit-side list, to be done in
-the synthkit repo first).
+The plan for making String Model a multi: duets (violin and cello, split
+or layered), quartets by MIDI channel (once the viola exists), and fuller
+unison sounds like a small section. Re-assessed against synthkit 40e6ea3
+(#52), with measurements. Status: **M1 done (this PR); M2–M6 next**.
 
-## What it's for (the owner's answers)
+## The owner's decisions
 
-- **Duets and quartets, and fuller unison sounds like a small section**:
-  violin and cello together (a split, a layer, a channel each), a quartet
-  from a DAW (once the viola exists), and two or three of the same
-  instrument that don't sound like one player copied.
-- **Keyswitches** are routed by the kit (proposal S3): a keyswitch reaches
-  every part listening on its channel, whatever the zones, Transpose or Scale.
-- **Zone fades are plain volume** (the kit's `MidiEvent::gain`), not
-  dynamics. Players who should play softer get it from their own settings.
-- **The room**: a shared effects bus comes to the kit before String Model
-  becomes a multi (proposal S6). One shared room is the default; a separate
-  room per part stays possible as an option.
-- **Order**: the sync first (9.1), then the kit changes, then the multi.
+- **Keyswitches**: routed by the kit (proposal S3, now in synthkit).
+- **Zone fades are plain volume**, not dynamics. A player who should play
+  softer is set up that way in their own settings.
+- **The room**: one shared room by default (the kit's bus, now in synthkit),
+  with a separate room per voice as an option (the kit's **Own**).
+- **Players**: synthkit won't tell a part its index (S2 dropped). Telling two
+  players of one instrument apart is String Model's job, with a parameter.
+- **Order**: the sync first, then the rest in small PRs.
+- **Left to Claude** (2026-11-28), decided:
+  - the key check's widget stays as the live alert, and its findings also
+    go into the kit's report;
+  - a shared room at its defaults sounds as wet as a voice's own room at its
+    default (Room 20%);
+  - a small section is three violins. A Player changes playing habits
+    first; a slightly different body waits until two-violin renders show
+    habits alone don't separate them.
 
-## What the kit has
+## What synthkit has now (195ed02 → 40e6ea3)
 
-synthkit `main` at 195ed02 (#37–#46), now String Model's submodule:
+| Proposal | In synthkit | What it gives String Model |
+|---|---|---|
+| S6 shared effects bus | #48 | `ctx.bus()` (`shared`, `space`, `levelDb`, `wetGain`, `decay`, `size`) and `ctx.send()`, a buffer for the room's feed. **Own** per voice; off by default |
+| S3 keyswitches | #49 | `synth.json` `keyswitches` `{lo, hi, names}`: such keys arrive marked `e.keyswitch`, skip Transpose, Scale and zones, and reach every part on the channel. `defaultZone` and a preset's `"zone"` set the keys a new voice covers |
+| S1 zone gain | #50 | Documents that a `processGlobal` synth applies `e.gain` itself, as a level. `--check` fails unless a zone at −12 dB is ≥ 9 dB quieter |
+| S4 messages from parts | #51 | `sk.onMessage(id, fn, { parts: "all" })` gets the part's number; `sk.sendTo` |
+| S5 the synth's findings | #52 | `ctx.diag(finding, note, value, channel)` puts them into the diagnostics report |
+| S2 part index | dropped | — |
+| S7 idle parts, S8 lit keys | not done | S7 is done in String Model (M2) |
 
-- **Multis** (API.md §5b): up to 8 parts, each a whole engine of this synth
-  running its own patch. Zones (key and velocity ranges, fades, a MIDI
-  channel, a transpose, a gain) send notes to parts. Each note-off follows
-  its note-on, a re-pressed key is dealt with by the router before any part
-  sees it, and there's one limiter for the mix. Factory multis live in
-  `multis/*.json`, and `--check` renders every preset as the only part of a
-  multi and requires an exact match with the engine.
-- **The voice strip** (§9): each voice's name, volume, pan, transpose, scale
-  and tune (`master`, `sk.pan`, `sk.transpose`, `sk.scale`, `sk.scaleKey`,
-  `sk.a4`), in the patch. It replaces the Output panel. Transpose and Scale
-  move keys *before* `processEvents` (§4).
-- **A key pressed again while held** lets its earlier voice go, in the engine
-  (§4) and in a multi's router (§5b).
-- **Diagnostics** (§10a): the page's last 1000 MIDI messages and each part's
-  last 512 events, in a report made at *Stop all sound*.
-- **Preset categories** (§5), the plugin with every part's parameters
-  (`p<n>.<id>`, state v2), the sound bar, *Add voice*, *Layers and splits*,
-  *Save as new voice*.
+## Measured (this workspace)
 
-## How String Model fits
+On the latest kit, in a scratch build with `"multi": true` and nothing else
+changed. The passage is 22 s: a 64-note scale melody, every part playing
+every note. The workspace's cloud core is likely slower than the owner's
+computer; the ratios matter more than the absolute numbers.
 
-Each part is a whole `StringModel`, so each part has its own instrument in
-`processGlobal`, its own Keys, performer, key check, body, mic and room.
-Nothing in `model/` needs to know about parts, and each part keeps its own
-Instrument switch. Where it doesn't fit, and what each needs:
+| Native render | Speed (× real time) |
+|---|---|
+| 1 part | 8–10× |
+| 2 parts (violin, cello) | 5.1× |
+| 4 parts (3 violins, cello) | 2.2–2.5× |
+| 4 parts, 1 playing, 3 idle | 2.9× |
+| 4 parts, room off | 3.1× |
+| 4 parts, 1 playing, 3 idle, room off | 4.1× |
+| 8 parts | 1.3× |
 
-1. **Zone gain.** The kit applies `MidiEvent::gain` to voices, and ours are
-   silent, so a crossfaded zone would play every note at full level. Plain
-   volume (the owner's choice) must not touch the bow: bowing is nonlinear,
-   so less bow force would change the tone, which is the "softer" option the
-   owner turned down. Instead `processEvents` keeps each note-on's gain, and
-   the strings' output (the bridge force, before the body) is scaled by the
-   gain of the note being played, smoothed over a few ms. The strings share
-   one bridge, so a double stop takes its louder note's gain. Ringing
-   strings keep the gain of the note they last played until the next one.
-   Proposal S1 asks the kit to document this case.
-2. **Keyswitches and zones.** Keyswitches (C1–B1) are notes to the kit, so
-   only parts whose zone covers C1–B1 hear them, and Transpose and Scale move
-   them. 9.1 keeps them on the keys as played under Transpose (`Keys`
-   undoes `sk.transpose`). Scale still snaps them, and zones still filter
-   them, until the kit routes keyswitches itself (S3).
-3. **Re-presses.** In a multi the router lets a re-pressed key's earlier
-   route go before the part sees it, so `Keys`' `Repress` is no longer
-   reached and the key check's "pressed again" report goes quiet. The kit's
-   diagnostics report counts them instead (`engine.router`). The key check's
-   other rules still work per part. Its widget needs to know which part a
-   report came from (S4), or the reports move into the kit's diagnostics (S5).
-4. **Cost.** Each part runs a full instrument every block, even when idle
-   (the body and room ring): four coupled strings with friction, the
-   radiation filter bank or a convolver. Each part also prepares *both*
-   instruments. Before the multi is turned on (9.2), measure CPU and memory
-   with 1–4 parts, natively and in the browser. If needed, let silent parts
-   sleep (9.3), which is String Model's own change, or the kit's (S7).
-5. **The room** (S6). Our room isn't a plain post-fader send. In the Modelled
-   output it's fed by the radiation's power response (the sound radiated
-   every way), not by the mic signal. The distance trim re-gains direct +
-   room using the space's measured wet/direct power (`kRoomPower`) and the
-   room level. So a shared bus must take a send signal the synth writes, and
-   the synth must be able to read the shared room's Space and level for the
-   trim. A part's "own room" option keeps today's reverb in `processGlobal`.
-6. **Two of the same instrument.** Two violin parts with the same patch and
-   notes produce the same samples, 6 dB louder. A synth isn't told its part
-   index, so the kit needs to provide one (S2). Then a **Player** parameter
-   (9.6) seeds what differs between two players: vibrato rate and phase,
-   intonation error, timing within the chord window, bow changes, the
-   friction noise seed, and perhaps a slightly different body (KB §5.8, the
-   spread between instruments). Player 1 keeps today's sound bit-identical.
-7. **Host parameters.** About 55 of ours plus the kit's, per part: roughly
-   8 × 70, plus mute and solo. pluginval and auval must pass with that many,
-   and a v0.1 project must load into part 1 with its automation.
-8. **Bit-identity.** Bowing is chaotic, so the "one part equals the engine"
-   check would catch any difference in how a part's blocks are split. It
-   should pass. Factory multis must keep "the same loudness at block sizes
-   512 and 37", which chaotic passages may need margin for.
+- **Each part costs the same**, roughly linear in the number of parts.
+- **An idle part costs ~60–65% of a playing one.** Its strings, bodies and
+  room keep computing. In a split, half the parts are idle at any moment.
+- **The room is ~20% of a part.** The shared bus turns four of them into one.
+- **The browser**: one part runs at 6.6× real time (bench-web). Four parts
+  would be about 1.6×, too tight for an AudioWorklet, which wants real
+  headroom (≤ ~50% load). With idle parts sleeping and one shared room, a
+  duet or a quartet where not everyone plays at once becomes comfortable.
+- **Memory**: 32 MB as a single synth, 106 MB as a multi (the kit prepares
+  every part up front, each with both instruments). Fine natively and in
+  the browser.
+- **`--check` with multis on**: the "one part equals the engine" check
+  passes for all 19 presets, sample for sample. That was the worry with
+  chaotic bowing. The only failures are the new zone-gain check (19 of
+  19), as expected.
+- **The sync with multis off** (synthkit 40e6ea3, `features` unchanged):
+  `--check` passes, and every render is bit-identical to `main`.
 
 ## The PRs
 
-### 9.1 Sync synthkit, no multi (done)
+Each one targets `main`, keeps every render bit-identical where the sound
+isn't meant to change, and runs the usual checks (`--check`, `key_tests`,
+`performer_fuzz` ×4, strict stress).
 
-Submodule 5c5ffd5 → 195ed02, `features` unchanged.
+### M1. Sync synthkit to 40e6ea3; keyswitches and findings the kit's way (done)
 
-- All 43 `--check` renders are **bit-identical** to the old pin.
-- The `master` panel is out of `ui/layout.json` (the voice strip has level,
-  pan, transpose, scale and A4).
-- Keyswitches stay on C1–B1 under the strip's Transpose (`Keys::press`
-  takes the transpose; `key_tests` case `keys_keyswitch_under_transpose`;
-  render test `tests/keyswitches-transposed.json`). Under a Scale, a
-  re-press is handled but not reported (two keys snapped onto one note
-  retrigger it on purpose).
-- Presets carry a category (Violin, Cello). `synth.json` lists the
-  categories, and *Start from Init* in Cello falls back to `init.json`
-  (violin) until there's a cello Init.
-- `--check` warns that 1 of 25 random patches peaks above +12 dB before the
-  limiter: the kit's new parameters shift its random draws, so it tries a
-  different set of 25 patches. No real render changed.
-- The kit's diagnostics are on for every synth. The key-check widget stays
-  until the synth can add to the report (S5).
+Multis still off. All 44 `--check` renders are bit-identical to `main`.
 
-### 9.2 Measure the cost (a gate)
+- **Keyswitches** declared in `synth.json` (`lo` 24, `hi` 35, a name per
+  key). The page's keyboard tints C1–B1 and names them. `processEvents`
+  passes `Keyswitches on && e.keyswitch` to `Keys`, and the Transpose undo
+  from #43 is gone. That closes the Scale gap: keyswitches no longer snap.
+  `tests/keyswitches-transposed.json` now passes on the kit's mark alone.
+  - `key_tests`: `keys_keyswitch_as_marked` (an unmarked key in C1–B1 is a
+    note; a marked one is a switch; a Scale's retrigger is a re-press). It
+    is registered in `main()`. #43's transpose case never was, so it never
+    ran.
+- **Findings into the kit's report**: the key check's nine findings, by
+  name (MODEL.md "The key check"), with `ctx.diag`. `keys.repress` is
+  logged where it happens (in `processEvents`); the others when they first
+  break (in `checkKeys`). Checked in Chromium: a lost note-off then a
+  re-press shows `keys.repress` right after the second `on`, and
+  `counts.synth` has it. That's the case the owner's report of 2026-11-28
+  missed.
+- The widget stays (decided above).
+- Found: non-ASCII text in `synth.json` breaks synthkit's embedding, so
+  the names use `\u00e9` escapes (SYNTHKIT-PROPOSALS S9).
 
-In a branch with `multi` on, measure natively and in the browser
-(`bench-web.cjs`):
+### M2. Idle sleep (String Model's own S7)
 
-- one part (violin and cello, each output);
-- 2, 3 and 4 parts playing;
-- an idle part;
-- memory with 1, 4 and 8 parts (the wasm heap too).
+Done before multis are turned on, because the browser needs it, and because
+a single violin left silent also stops costing CPU.
 
-This decides the supported part count, whether 9.3 is needed, and whether a
-part should prepare only its instrument. That would need preparing outside
-the audio thread on an Instrument switch, so it's a kit question.
+- When no key is down, no event is pending, and the output (strings, both
+  bodies, room) has stayed below about −110 dBFS for 0.5 s, `processGlobal`
+  skips the per-sample work and leaves `io` silent. Any event, or a
+  parameter the instrument reads changing, wakes it, and the strings start
+  from rest, as they would have decayed to anyway.
+- The test: renders are unchanged while playing, and `--check` hashes are
+  compared up to the silence. A new test checks that a note after a sleep
+  sounds the same as one from a fresh start (a level and spectrum match,
+  not bit-identity, since tails differ at −110 dB).
+- Measure again: an idle part should cost close to nothing.
 
-### 9.3 Idle parts sleep (if 9.2 says so)
+### M3. Turn multis on: zone gain, zones, the key check per voice
 
-No key down and the output under about −110 dBFS for a while: skip the
-per-sample work and output silence; any event wakes the part. Renders are
-unchanged while playing, and `--check` hashes are compared up to silence.
+- **`"multi": true`.**
+- **Zone gain as a plain level.** `processEvents` keeps each note-on's
+  `e.gain`. The instrument scales **what that note puts out**, ramped over a
+  few ms, never the bow force (the bowing would change: the owner's "plain
+  volume" decision).
+  - Where exactly: each string's contribution to the radiated output if the
+    model keeps that separate from the bridge coupling. Otherwise the summed
+    bridge output, with the gain of the louder note being bowed (a double
+    stop shares a bow; a ringing string keeps the gain of the note it last
+    played).
+  - With gain 1 (everything outside multis), multiplying by 1.0f leaves the
+    renders bit-identical.
+  - `--check`'s −12 dB zone check must pass.
+- **Zones**: `defaultZone` in `synth.json` (the violin's), and a `"zone"` in
+  every preset by its instrument: violin about [55, 103], cello about
+  [36, 88]. The real ranges come from each `InstrumentDef`'s playable notes.
+  *Layers and splits* then knows where a split goes, and splits never cut
+  through the keyswitches.
+- **The key check per voice**: the findings already go to each part's report
+  (M1). If the widget stays, it listens with `{ parts: "all" }` and says
+  which voice spoke.
+- **One factory multi for CI**, a duo (cello up to F♯3, violin above), so
+  that `stress.py --multi` runs in CI on the strict build (room off).
+- **Plugin**: pluginval and auval with every part's parameters (about
+  8 × 70, plus the mixer and the bus), and a project saved before the multi
+  loading into part 1 with its automation.
+- Each voice still has its own room here (the bus is off by default). M4
+  wires the shared room.
 
-### 9.4 Turn on multis (after S1–S4 and S6)
+### M4. The shared room
 
-- `"multi": true`. `--check` must pass the one-part-equals-engine check for
-  every preset.
-- Zone gain as plain volume (issue 1).
-- Keyswitches through the kit's routing (S3). `Keys`' own transpose undo
-  goes once the kit sends keyswitches untransposed.
-- The key check per part (S4/S5). The strict build aborts in any part.
-- The room through the shared bus (S6), with a per-part "own room" option.
-- CI: `stress.py --multi` on a split and a layer (violin + cello), strict
-  build, room off.
-- Plugin: pluginval and auval with every part's parameters, and a v0.1
-  project loading into part 1.
-- `tests/multi-*.json`: split, layer, channels, keyswitches in a split, a
-  crossfaded zone (plain volume), and a part removed while notes are held.
+- **When `ctx.bus().shared`**, String Model skips its own reverb.
+  - The Modelled output writes its room feed (the radiation's power
+    response, KB §12.3e) into `ctx.send()`.
+  - The other outputs don't call `send()`, so the kit sends what they play,
+    as their own room does today.
+- **When not shared** (the bus off, or the voice set to **Own**), nothing
+  changes. That's the owner's separate-rooms option, with String Model's
+  Room panel.
+- **Level**: String Model's own room at its default (Room 20%) is far drier
+  than the bus at 0 dB (a wet gain of 0.024 vs `kBusWet` 0.25, about 20 dB).
+  Scale the feed so that a shared room at its defaults (bus 0 dB, send 0 dB)
+  sounds as wet as a voice's own room at its default (question 2).
+- **The distance trim** uses the shared room's level, `wetGain`, in place of
+  Room %, and the space's measured wet/direct power, `kRoomPower`. That was
+  measured at decay 1 and size 1 with String Model's own settings (damping
+  50, pre-delay 8 ms, high cut 11 kHz), so `tools/room_power.py` measures it
+  again for the bus. The bus has decay and size multipliers; the sound energy
+  grows about in proportion to decay, which is to be verified with a small
+  grid.
+  - The part's send isn't in `BusInfo`, so the trim can't see it. That's
+    fine: a send is meant to move the balance. If it matters, it's a
+    one-field kit addition.
+- The Room panel's controls do nothing while a voice plays into the shared
+  room. Their tooltips say so.
+- **Tests**: a factory multi with the bus on (the kit's `--check` checks
+  it's heard); renders with the bus off are bit-identical; and four parts
+  with the bus cost less than four rooms (measured).
 
-### 9.5 Seating
+### M5. Players, not copies
 
-Place players with the strip's Pan plus Mic Distance; Mic Angle is the
-player's rotation relative to the mics, not their position (KB §12.3).
-Factory multis seat a duet and a quartet the usual way.
+A **Player** parameter (1–8, default 1), added at the end of
+`defineParams`. Player 1 is today's sound, bit-identical. Other numbers seed
+what measurably differs between two players of one instrument (per the KB's
+player-technique and ensemble sections; cite §§ when building):
 
-### 9.6 Players, not copies (after S2)
+- vibrato rate and phase;
+- intonation error (the spread of a section in cents);
+- the attack's timing within the chord window, a few ms;
+- when the bow changes;
+- the friction noise's seed;
+- optionally a body a little different, within the spread between real
+  instruments (KB §5.8): "a different violin".
 
-The **Player** parameter (issue 6), added at the end of `defineParams`.
-Part *n* defaults to player *n* when the kit gives the part index, so *Add
-voice* with the same preset gives a second player, not a copy. Judge by ear
-and with two-violin renders: no comb filtering, and a chorus-like ensemble
-without audible detune.
+The kit won't say which part a voice is, so the Player is set by hand:
 
-### 9.7 Factory multis and docs
+- presets **Violin II** and **Violin III** (Players 2 and 3), and the factory
+  multis, set it;
+- *Add voice* with the same preset gives a copy until its Player is changed
+  (said in the parameter's tooltip and in MODEL.md).
 
-`multis/*.json`:
+Judged by ear and with two- and three-violin unison renders: no comb
+filtering, the two parts' correlation low, and an ensemble sound without
+audible detune.
 
-- **Duo split**: cello up to F♯3, violin from G3.
-- **Octaves**: violin over a cello an octave down.
-- **Small section**: three violins, players 1–3, slightly spread.
-- **By channel**: ch 1 violin I, ch 2 violin II, ch 4 cello. A quartet once
-  the viola exists.
+### M6. Factory multis and docs
 
-Then MODEL.md gets a section on parts, and PLAN.md and CLAUDE.md are
-updated. Each PR sends before/after clips.
+- **Duo split** (from M3): cello up to F♯3, violin from G3.
+- **Octaves**: a violin over a cello an octave down.
+- **Small section**: three violins, Players 1–3, panned slightly apart,
+  one shared room.
+- **By channel**: ch 1 violin I, ch 2 violin II (Player 2), ch 4 cello. A
+  quartet once the viola exists.
+
+Each one goes into CI's `stress.py --multi`. MODEL.md gets a section on
+voices, and PLAN.md and CLAUDE.md the commands. Each PR sends before/after
+clips.

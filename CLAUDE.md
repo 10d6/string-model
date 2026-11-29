@@ -152,15 +152,20 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   in the synth while the owner plays, quietly (a status line in the Model
   panel, the console, a toast only if "Alert me" is ticked): a report (the
   owner sends the console details) is a path no test reaches: reproduce it,
-  fix it, add the case. The kit's diagnostics report (API.md §10a, *Stop
-  all sound*) has the MIDI and each part's events; the key check stays in its
-  widget until a synth can add to that report (docs/SYNTHKIT-PROPOSALS.md S5).
-- The voice strip's Transpose and Scale (`sk.transpose`, `sk.scale`) move
-  keys before `processEvents`: `Keys` judges keyswitches by the key as
-  played (it undoes the transpose), and a re-press under a Scale isn't
-  reported (two keys snapped onto one note retrigger it).
-- **Phase 9 (multis)** follows docs/PLAN-multi.md; it waits on the synthkit
-  changes in docs/SYNTHKIT-PROPOSALS.md (the shared effects bus first).
+  fix it, add the case. The key check's findings also go into the kit's
+  diagnostics report (API.md §10a; `ctx.diag`, names in MODEL.md "The key
+  check"), so a report the owner sends shows them among the events; the
+  widget stays as the live alert. A test in `tests/key_tests.cpp` runs
+  only if `main()` has its `RUN(...)` line.
+- Keyswitches are the kit's (`synth.json` `keyswitches`, API.md §4): check
+  `e.keyswitch`, never the note number (the voice strip's Transpose and Scale
+  move other keys before `processEvents`). A re-press under a Scale isn't
+  reported (two keys snapped onto one note retrigger it). Non-ASCII text in
+  `synth.json` breaks the kit's embedding (synthkit 40e6ea3): write it as
+  `\u00e9`-style escapes.
+- **Phase 9 (multis)** follows docs/PLAN-multi.md, PR M1 to M6 (measured
+  costs there: each part is a whole instrument, so idle parts must sleep
+  before multis go on).
 - After changing friction, string, bridge or the open-string allowance, also
   run `tools/open_strings.py` and `tools/harmonics_tuning.py`; after changing
   the performer's bowing rules, `bowing_lab` (no mid-note rebows); after
