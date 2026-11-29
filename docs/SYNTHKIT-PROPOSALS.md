@@ -6,7 +6,7 @@ synthkit PR (API.md updated with the code, as always). Afterwards String
 Model moves its submodule in its own PR (String Model's
 `docs/PLAN-multi.md` is the plan on that side).
 
-## Status (synthkit 40e6ea3, String Model PR M1)
+## Status (synthkit 237117c, String Model PR M3)
 
 | | | |
 |---|---|---|
@@ -18,9 +18,9 @@ Model moves its submodule in its own PR (String Model's
 | S2 part index | dropped | the owner's call: String Model's Player parameter is set by hand (M5) |
 | S7 idle parts | not needed | String Model does it itself (M2) |
 | S8 lit keys | open | cosmetic |
-| **S9 non-ASCII text in `synth.json`** | **open (new)** | see below |
-| **S10 `dsp::Reverb::prepare` cost in a multi** | **open: blocks M3** | String Model halved it on its side; the bus's own build still fails CI |
-| S11 widget `ctx.onMessage` options | open (doc) | see below |
+| S9 non-ASCII text in `synth.json` | done | synthkit #53 (UTF-8 as written) |
+| S10 `dsp::Reverb::prepare` cost in a multi | done | #53: the spaces built once per process; `wa::Convolver::shareImpulse`. String Model's copy workaround is gone |
+| S11 widget `ctx.onMessage` options | done | #53 |
 
 ## Background: String Model
 

@@ -161,9 +161,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
 - Keyswitches are the kit's (`synth.json` `keyswitches`, API.md §4): check
   `e.keyswitch`, never the note number (the voice strip's Transpose and Scale
   move other keys before `processEvents`). A re-press under a Scale isn't
-  reported (two keys snapped onto one note retrigger it). Non-ASCII text in
-  `synth.json` breaks the kit's embedding (synthkit 40e6ea3): write it as
-  `\u00e9`-style escapes.
+  reported (two keys snapped onto one note retrigger it).
 - **Phase 9 (multis)** follows docs/PLAN-multi.md, PR M1 to M6 (measured
   costs there: each part is a whole instrument, so idle parts must sleep
   before multis go on).
@@ -172,10 +170,11 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   never the bow. New presets need a `"zone"` (violin [55, 103], cello
   [36, 88]). A scenario's `"multi": "duo"` is looked up next to the scenario
   file, so put a multi inline in a scenario outside `tests/`. What every
-  voice builds the same way is built once per process in `prepare` and
-  copied (`preparedRadiation`, `preparedReverb`, `preparedIrs`; wasm32-wasi
-  has no `std::mutex`): a multi prepares 8 voices at once, and the kit's
-  browser test wants sound 500 ms after the audio starts.
+  voice builds the same way is built once per process in `prepare`
+  (`preparedRadiation`, copied; `preparedIrs`, shared with
+  `wa::Convolver::shareImpulse`; the kit shares the reverb's spaces; no
+  `std::mutex` on wasm32-wasi): a multi prepares 8 voices at once, and the
+  kit's browser test wants sound 500 ms after the audio starts.
 - **Sleep** (docs/MODEL.md "Sleep"): a silent instrument (under −110 dBFS
   for 0.5 s, no key, no bow) runs only its performer until a string is
   touched. Renders' silent tails and notes after a long silence therefore

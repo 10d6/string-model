@@ -189,8 +189,8 @@ struct StringModel : Synth {
       // The CC0 library-mic responses (bridge force -> recording): the solo
       // violin, the cello section (KB §12.7). Loaded once per process.
       const LoadedIrs& irs = preparedIrs(k, sr_);
-      b.stereoIr = irs.stereo;
-      b.smoothIr = irs.smooth;
+      b.stereoIr.shareImpulse(irs.stereo);
+      b.smoothIr.shareImpulse(irs.smooth);
     }
     cur_ = 0;
     old_ = -1;
@@ -199,7 +199,7 @@ struct StringModel : Synth {
     tailLen_ = static_cast<int>(kSwitchTail * sr_);
     muteSmooth_ = 0.f;
     radTick_ = 0;
-    reverb_ = preparedReverb(sr_);
+    reverb_.prepare(sr_, 1200);  // the kit builds the spaces once per process (API.md §8b)
     queued_ = 0;
     blockPos_ = 0;
     clock_ = 0;
@@ -628,9 +628,10 @@ struct StringModel : Synth {
     return *built.back().rad;
   }
 
-  // The library-mic convolvers, loaded (IRs resampled, partitions
-  // transformed): the same for every voice, so built once per process and
-  // copied, like the radiation and the reverb.
+  // The library-mic responses, loaded (IRs resampled, partitions
+  // transformed): the same for every voice, so loaded once per process, and
+  // each voice's convolvers share them (wa::Convolver::shareImpulse, API.md
+  // §8a: read-only, with state of their own).
   struct LoadedIrs {
     int k;
     double sr;
@@ -670,27 +671,6 @@ struct StringModel : Synth {
     }
     built.push_back(std::move(made));
     return *built.back();
-  }
-
-  // The room's reverb as prepared (its five spaces built: most of a voice's
-  // start-up, so nine times over in a multi) depends only on the sample
-  // rate, so it's built once per process and copied, like the radiation.
-  static const dsp::Reverb& preparedReverb(double sr) {
-    struct Entry {
-      double sr;
-      std::unique_ptr<dsp::Reverb> rev;
-    };
-#if !defined(__wasi__)
-    static std::mutex lock;
-    std::lock_guard<std::mutex> hold(lock);
-#endif
-    static std::vector<Entry> built;
-    for (const Entry& e : built)
-      if (e.sr == sr) return *e.rev;
-    auto rev = std::make_unique<dsp::Reverb>();
-    rev->prepare(sr, 1200);
-    built.push_back({sr, std::move(rev)});
-    return *built.back().rev;
   }
 
   // Sleep (docs/MODEL.md "Sleep"): once the instrument's whole sound (strings,
