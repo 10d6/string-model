@@ -171,9 +171,11 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   instrument. A zone's gain is plain volume on the output (`noteGain`),
   never the bow. New presets need a `"zone"` (violin [55, 103], cello
   [36, 88]). A scenario's `"multi": "duo"` is looked up next to the scenario
-  file, so put a multi inline in a scenario outside `tests/`. Shared state
-  across voices is built once per process in `prepare` (`preparedRadiation`;
-  wasm32-wasi has no `std::mutex`).
+  file, so put a multi inline in a scenario outside `tests/`. What every
+  voice builds the same way is built once per process in `prepare` and
+  copied (`preparedRadiation`, `preparedReverb`, `preparedIrs`; wasm32-wasi
+  has no `std::mutex`): a multi prepares 8 voices at once, and the kit's
+  browser test wants sound 500 ms after the audio starts.
 - **Sleep** (docs/MODEL.md "Sleep"): a silent instrument (under −110 dBFS
   for 0.5 s, no key, no bow) runs only its performer until a string is
   touched. Renders' silent tails and notes after a long silence therefore

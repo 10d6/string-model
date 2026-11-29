@@ -19,7 +19,7 @@ Model moves its submodule in its own PR (String Model's
 | S7 idle parts | not needed | String Model does it itself (M2) |
 | S8 lit keys | open | cosmetic |
 | **S9 non-ASCII text in `synth.json`** | **open (new)** | see below |
-| **S10 `dsp::Reverb::prepare` cost, ×9 in a multi** | **open (new, blocks M3)** | see below |
+| S10 `dsp::Reverb::prepare` cost, ×9 in a multi | open; worked around in String Model (M3) | see below: a doc promise is needed for the workaround |
 | S11 widget `ctx.onMessage` options | open (doc) | see below |
 
 ## Background: String Model
@@ -203,7 +203,7 @@ engine decode correctly. Fix: write the bytes as `unsigned char` (or cast
 each, or use a string literal with `\x` escapes), and add a non-ASCII name to
 `examples/basic`'s `synth.json` (and a preset) so `--check` covers it.
 
-## S10. `dsp::Reverb::prepare` builds every space in every instance (blocks M3)
+## S10. `dsp::Reverb::prepare` builds every space in every instance
 
 **Found in String Model's M3** (turning `features.multi` on). A multi
 prepares all 8 parts up front, plus the bus. Each part's synth prepares its
@@ -235,6 +235,20 @@ state. Then a multi costs one reverb's build, not nine.
 
 (Building the spaces lazily, at a part's first use, would also work, but it
 would allocate outside `prepare`.)
+
+**The workaround in String Model (M3, #46), and the doc it needs.** String
+Model builds one `dsp::Reverb` (and its library-mic `wa::Convolver`s) per
+process and **copies** the prepared object into each voice. In the page,
+the first sound now comes 250–330 ms after the audio starts, against
+820–970 ms before, so the browser test passes. This relies on a copy of a
+prepared `dsp::Reverb` or `wa::Convolver` being a deep, independent copy
+(no pointers into the original). The renders show it is: bit-identical,
+with two voices running their rooms and convolvers at once. But API.md
+doesn't say so. **Please document it** (§8a, §8b: "copyable; a copy is
+independent and needs no `prepare`"), or say it isn't safe, and String
+Model will go back to preparing each one. The shared spaces above are still
+worth doing: the bus's reverb is then free too (about half of what's left
+of a multi's start-up).
 
 ## S11. A widget's `ctx.onMessage` and `{ parts: "all" }` (doc)
 

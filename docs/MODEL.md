@@ -57,11 +57,15 @@ voice on their channel (§4).
 - **Zones**: a voice added with *Add voice* covers its instrument's range,
   the violin presets G3–G7 (`synth.json` `defaultZone`, each preset's
   `"zone"`) and the cello presets C2–E6.
-- **Start-up**: each voice prepares both instruments. The radiation's modes
-  and calibration (a quarter of a voice's start-up) depend only on the
-  instrument and the sample rate, so they're built once per process and
-  copied (`preparedRadiation`). The kit's reverb is the rest
-  (SYNTHKIT-PROPOSALS S10).
+- **Start-up**: a multi prepares all 8 voices at once. What every voice builds
+  the same way is built once per process and copied: the radiation's modes
+  and calibration (`preparedRadiation`), the room's reverb with its five
+  spaces (`preparedReverb`), and the library-mic convolvers (`preparedIrs`).
+  - Natively, a multi starts in ~0.2 s, against ~0.9 s building each.
+  - In the page, the first sound comes 250–330 ms after the audio starts,
+    against 820–970 ms.
+  - This relies on the kit's copies being independent, which the renders
+    show but API.md doesn't yet say (SYNTHKIT-PROPOSALS S10).
 - **The key check** runs in every voice. The widget hears every voice's
   reports and says which spoke.
 - Factory multis: `multis/duo.json` (cello up to F♯3, violin above) and

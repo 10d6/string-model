@@ -187,23 +187,10 @@ struct StringModel : Synth {
       b.inst.prepare(sr_, d);
       b.rad = preparedRadiation(k, sr_);
       // The CC0 library-mic responses (bridge force -> recording): the solo
-      // violin, the cello section (KB §12.7).
-      const LibraryIr& ir = kLibraryIr[k];
-      auto l = resampleIr(ir.left, ir.leftLen, ir.rate, sr_);
-      auto r = resampleIr(ir.right, ir.rightLen, ir.rate, sr_);
-      auto m = resampleIr(ir.smooth, ir.smoothLen, ir.rate, sr_);
-      // The IRs are peak-normalised; scale so their sum keeps a level that is
-      // independent of the sample rate.
-      const float rateGain = static_cast<float>(48000.0 / sr_);
-      for (auto* v : {&l, &r, &m})
-        for (float& x : *v) x *= rateGain;
-      const std::size_t n = std::max(l.size(), r.size());
-      l.resize(n, 0.f);
-      r.resize(n, 0.f);
-      const float* st[2] = {l.data(), r.data()};
-      b.stereoIr.setImpulse(st, 2, static_cast<int>(n), sr_, false);
-      const float* mo[1] = {m.data()};
-      b.smoothIr.setImpulse(mo, 1, static_cast<int>(m.size()), sr_, false);
+      // violin, the cello section (KB §12.7). Loaded once per process.
+      const LoadedIrs& irs = preparedIrs(k, sr_);
+      b.stereoIr = irs.stereo;
+      b.smoothIr = irs.smooth;
     }
     cur_ = 0;
     old_ = -1;
@@ -212,7 +199,7 @@ struct StringModel : Synth {
     tailLen_ = static_cast<int>(kSwitchTail * sr_);
     muteSmooth_ = 0.f;
     radTick_ = 0;
-    reverb_.prepare(sr_, 1200);
+    reverb_ = preparedReverb(sr_);
     queued_ = 0;
     blockPos_ = 0;
     clock_ = 0;
@@ -639,6 +626,71 @@ struct StringModel : Synth {
                  d.radiationLowCut, d.shape);
     built.push_back({k, sr, std::move(rad)});
     return *built.back().rad;
+  }
+
+  // The library-mic convolvers, loaded (IRs resampled, partitions
+  // transformed): the same for every voice, so built once per process and
+  // copied, like the radiation and the reverb.
+  struct LoadedIrs {
+    int k;
+    double sr;
+    wa::Convolver stereo, smooth;
+  };
+  static const LoadedIrs& preparedIrs(int k, double sr) {
+#if !defined(__wasi__)
+    static std::mutex lock;
+    std::lock_guard<std::mutex> hold(lock);
+#endif
+    static std::vector<std::unique_ptr<LoadedIrs>> built;
+    for (const auto& e : built)
+      if (e->k == k && e->sr == sr) return *e;
+    auto made = std::make_unique<LoadedIrs>();
+    LoadedIrs& e = *made;
+    e.k = k;
+    e.sr = sr;
+    {
+      // The CC0 library-mic responses (bridge force -> recording): the solo
+      // violin, the cello section (KB §12.7).
+      const LibraryIr& ir = kLibraryIr[k];
+      auto l = resampleIr(ir.left, ir.leftLen, ir.rate, sr);
+      auto r = resampleIr(ir.right, ir.rightLen, ir.rate, sr);
+      auto m = resampleIr(ir.smooth, ir.smoothLen, ir.rate, sr);
+      // The IRs are peak-normalised; scale so their sum keeps a level that is
+      // independent of the sample rate.
+      const float rateGain = static_cast<float>(48000.0 / sr);
+      for (auto* v : {&l, &r, &m})
+        for (float& x : *v) x *= rateGain;
+      const std::size_t n = std::max(l.size(), r.size());
+      l.resize(n, 0.f);
+      r.resize(n, 0.f);
+      const float* st[2] = {l.data(), r.data()};
+      e.stereo.setImpulse(st, 2, static_cast<int>(n), sr, false);
+      const float* mo[1] = {m.data()};
+      e.smooth.setImpulse(mo, 1, static_cast<int>(m.size()), sr, false);
+    }
+    built.push_back(std::move(made));
+    return *built.back();
+  }
+
+  // The room's reverb as prepared (its five spaces built: most of a voice's
+  // start-up, so nine times over in a multi) depends only on the sample
+  // rate, so it's built once per process and copied, like the radiation.
+  static const dsp::Reverb& preparedReverb(double sr) {
+    struct Entry {
+      double sr;
+      std::unique_ptr<dsp::Reverb> rev;
+    };
+#if !defined(__wasi__)
+    static std::mutex lock;
+    std::lock_guard<std::mutex> hold(lock);
+#endif
+    static std::vector<Entry> built;
+    for (const Entry& e : built)
+      if (e.sr == sr) return *e.rev;
+    auto rev = std::make_unique<dsp::Reverb>();
+    rev->prepare(sr, 1200);
+    built.push_back({sr, std::move(rev)});
+    return *built.back().rev;
   }
 
   // Sleep (docs/MODEL.md "Sleep"): once the instrument's whole sound (strings,
