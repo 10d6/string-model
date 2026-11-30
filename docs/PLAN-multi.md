@@ -4,7 +4,7 @@ The plan for making String Model a multi: duets (violin and cello, split
 or layered), quartets by MIDI channel (once the viola exists), and fuller
 unison sounds like a small section. Re-assessed against synthkit 40e6ea3
 (#52), with measurements. Status: **M1 done (#44); M2 done (#45); M3 in
-this PR; M4–M6 next**.
+#46; M4 in this PR; M5–M6 next**.
 
 ## The owner's decisions
 
@@ -189,7 +189,23 @@ What was planned:
 - Each voice still has its own room here (the bus is off by default). M4
   wires the shared room.
 
-### M4. The shared room
+### M4. The shared room (this PR)
+
+Done as planned. Measured:
+
+- **Level:** the shared room at its defaults is as wet as Room 20%, within
+  0.02 dB for every Space on both instruments. The bus's default level turned
+  out to be −6 dB, not the 0 dB API.md's wording suggested (S12), and the bus
+  is ~4 dB quieter than String Model's own reverb at the same gain;
+  `tools/room_power.py --bus` measures the correction.
+- **Distance trim:** loudness matches the voice's own room within 0.15 dB
+  from 0.5 m to 6 m.
+- **Own:** bit-identical to the single synth.
+- **Cost:** 4 voices, 9.1 s → 7.2 s for 22 s.
+- **Renders** without the shared room are unchanged. Duo and Octaves now use
+  it; CI's strict stress on both is clean with the room on.
+
+What was planned:
 
 - **When `ctx.bus().shared`**, String Model skips its own reverb.
   - The Modelled output writes its room feed (the radiation's power

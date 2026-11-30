@@ -21,6 +21,7 @@ Model moves its submodule in its own PR (String Model's
 | S9 non-ASCII text in `synth.json` | done | synthkit #53 (UTF-8 as written) |
 | S10 `dsp::Reverb::prepare` cost in a multi | done | #53: the spaces built once per process; `wa::Convolver::shareImpulse`. String Model's copy workaround is gone |
 | S11 widget `ctx.onMessage` options | done | #53 |
+| S12 the bus's defaults in API.md | open (doc) | see below |
 
 ## Background: String Model
 
@@ -266,6 +267,21 @@ key-check widget (a `sk.widget`) passes `{ parts: "all" }` so it can name
 the voice. Say whether the widget's version takes it too. If it doesn't,
 the widget hears only the selected voice, which still works, but without
 the voice's number.
+
+## S12. The shared bus's defaults (doc)
+
+Found in String Model's M4. §5b says what the bus's level means ("0 dB is a
+wet gain of `kBusWet`, 0.25") and lists `BusSettings`, but not their
+defaults. In use, a bus written as `{ "on": true }` reports `levelDb` −6
+(`wetGain` 0.125), and the page shows Damping 50% and Pre-delay 0 ms, where
+the JSON example has `"level": 0`, 55 and 12. A synth calibrating its send
+(String Model matches its own room at the bus's defaults) has to measure
+this. Please list the defaults with `BusSettings`, and say that a saved
+multi leaves out the fields at them.
+
+Nice to have: the part's `sendDb` in `BusInfo`, so a synth's distance trim
+can include it (String Model takes a Send as moving the balance, which is
+fine).
 
 ## Already done in the kit (no action)
 

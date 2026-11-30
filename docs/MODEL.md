@@ -69,9 +69,30 @@ voice on their channel (§4).
   820–970 ms.
 - **The key check** runs in every voice. The widget hears every voice's
   reports and says which spoke.
+- **The shared room** (the multi's bus, API.md §5b). When it's on, a voice
+  plays into it instead of running its own room:
+  - **The feed:** the Modelled output sends its radiation's room channels
+    (the power response, KB §12.3e), the other outputs what they play,
+    through `ctx.send()`. The kit applies the voice's level, pan, mute, solo
+    and Send. The voice's own reverb gets no input and rings out what it had.
+  - **The level:** the shared room at its defaults (Level −6 dB) is as wet as
+    a voice's own room at its default (Room 20%), within 0.02 dB per Space and
+    instrument (`kSend`, `kBusTrimDb`, measured by
+    `tools/room_power.py --bus`). The bus is levelled and damped a little
+    differently from String Model's own reverb (~4 dB apart before the
+    correction), and decays a little faster.
+  - **The distance trim** reads the shared room's level (`BusInfo::wetGain`)
+    and Decay in place of Room %. Loudness from 0.5 m to 6 m matches a
+    voice's own room within 0.15 dB. A voice's Send isn't in `BusInfo`, so
+    the trim takes it as 0 dB: a Send moves the balance.
+  - **Own** keeps a voice in its own room, bit-identical to the single synth.
+    The Room panel's Room and Space then apply; while the voice plays into
+    the shared room they do nothing.
+  - **Cost:** 4 voices all playing render 22 s in 9.1 s with four rooms and
+    7.2 s with the shared one (one room costs ~1.1 s there).
 - Factory multis: `multis/duo.json` (cello up to F♯3, violin above) and
-  `multis/octaves.json` (violin over a cello an octave down). Both are
-  stressed in CI on the strict build.
+  `multis/octaves.json` (violin over a cello an octave down), both in the
+  shared room. Both are stressed in CI on the strict build.
 
 ### Sleep
 

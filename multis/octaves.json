@@ -10,5 +10,6 @@
   "zones": [
     { "part": 0, "key": [55, 100] },
     { "part": 1, "key": [55, 100], "transpose": -12 }
-  ]
+  ],
+  "bus": { "on": true }
 }
