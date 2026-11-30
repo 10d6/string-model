@@ -156,6 +156,30 @@ class Instrument {
     uPrev_ = 0.f;
   }
 
+  // A Player's random generators (docs/MODEL.md "Players"): 0 is Player 1,
+  // today's seeds; others decorrelate the performer's jitters and drifts and
+  // the friction and bow noise, so two players never make the same choices.
+  void seed(uint32_t player) {
+    if (player == 0) {
+      perf_.reseed(0x12345678u);
+      rng_ = 0x9e3779b9u;
+      rngN_ = 0x2545f491u;
+      return;
+    }
+    uint32_t h = player * 0x9e3779b9u;
+    auto next = [&h]() {
+      h ^= h >> 16;
+      h *= 0x7feb352du;
+      h ^= h >> 15;
+      h *= 0x846ca68bu;
+      h ^= h >> 16;
+      return h | 1u;
+    };
+    perf_.reseed(next());
+    rng_ = next();
+    rngN_ = next();
+  }
+
   Performer& performer() { return perf_; }
   const Bridge& bridge() const { return bridge_; }
   BowedString& string(int s) { return str_[s]; }

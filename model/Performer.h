@@ -87,6 +87,10 @@ struct PerformerControls {
   float metric = 0.5f;       // 0..1: metric emphasis and bowing to the meter (§2, §4)
   float portamento = 0.3f;   // 0..1: audible slides on slow slurred leaps (§3.3)
   bool avoidOpen = true;     // notes that would be open strings are stopped on the string below when they can take vibrato  // bow reversals per second (VSCO solo violin median, KB §11.2)
+  // This player's tuning error on the note now starting (cents; stopped
+  // notes only: an open string can't be retuned). The synth's Player
+  // settings (docs/MODEL.md "Players"); 0 for Player 1.
+  float noteCents = 0.f;
 };
 
 enum Articulation { kArco = 0, kMartele, kSpiccato, kTremolo, kPizzicato, kHarmonics, kSautille };
@@ -131,6 +135,13 @@ class Performer {
   // The bridge, for the body's load on each note (see updateForceFactors).
   void setBridge(const Bridge* b) { bridge_ = b; }
 
+  // The random generator's start (a Player's, docs/MODEL.md "Players"):
+  // takes effect now and at every reset.
+  void reseed(uint32_t s) {
+    seed_ = s;
+    rng_ = s;
+  }
+
   void reset() {
     nHeld_ = 0;
     note_ = -1;
@@ -168,7 +179,7 @@ class Performer {
     noteAge_ = 0.f;
     now_ = 0.f;
     accent_ = 0.f;
-    rng_ = 0x12345678u;
+    rng_ = seed_;
     for (float& w : pcWeight_) w = 0.f;
     keyCenter_ = 1;
     meter_ = -1.f;
@@ -837,6 +848,7 @@ class Performer {
     }
     const bool open = static_cast<int>(n) == def_->strings[s].openNote;
     if (!open) n += 0.01f * c.intonStyle * (melodicCents(note) + leadingToneLift(note));  // the sounding note's tuning
+    if (!open && c.noteCents != 0.f) n += 0.01f * c.noteCents;                             // this player's error
     // Finger (KB §11.2, player doc §3.3). Slurred on a sounding string:
     // within the hand's reach (or to/from the open string) a finger lands or
     // lifts; out of reach the hand shifts: the old finger slides with it,
@@ -1115,7 +1127,10 @@ class Performer {
       if (!stopped_[s]) continue;
       const int iv = chordNote_[j] - chordNote_[ref];
       const float cents = refCents + (iv >= 0 ? justCents(iv) : -justCents(-iv));
-      placeFinger(s, static_cast<float>(chordNote_[j]) + 0.01f * c.intonStyle * cents);
+      // The player's error moves the whole chord: its intervals stay pure.
+      float n = static_cast<float>(chordNote_[j]) + 0.01f * c.intonStyle * cents;
+      if (c.noteCents != 0.f) n += 0.01f * c.noteCents;
+      placeFinger(s, n);
     }
   }
 
@@ -1282,6 +1297,7 @@ class Performer {
     float n = static_cast<float>(std::max(note, def_->strings[0].openNote - 7));
     stopped_[s] = note != def_->strings[s].openNote;
     if (stopped_[s]) n += 0.01f * c.intonStyle * melodicCents(note);
+    if (stopped_[s] && c.noteCents != 0.f) n += 0.01f * c.noteCents;
     placeFinger(s, n);
     for (float& q : touchQ_) q = 0.f;
     str_ = s;
@@ -1574,6 +1590,7 @@ class Performer {
   float noteAge_ = 0.f, now_ = 0.f, vibPhase_ = 0.f, vibCents_ = 0.f, vibRateNow_ = 5.5f, vibRateJit_ = 1.f,
         vibDepthJit_ = 1.f;
   uint32_t rng_ = 1;
+  uint32_t seed_ = 0x12345678u;  // rng_ at reset (Player 1's; reseed())
 };
 
 }  // namespace sm

@@ -4,7 +4,7 @@ The plan for making String Model a multi: duets (violin and cello, split
 or layered), quartets by MIDI channel (once the viola exists), and fuller
 unison sounds like a small section. Re-assessed against synthkit 40e6ea3
 (#52), with measurements. Status: **M1 done (#44); M2 done (#45); M3 in
-#46; M4 in this PR; M5–M6 next**.
+#46; M4 #47; M5 in this PR; M6 next**.
 
 ## The owner's decisions
 
@@ -235,7 +235,17 @@ What was planned:
   it's heard); renders with the bus off are bit-identical; and four parts
   with the bus cost less than four rooms (measured).
 
-### M5. Players, not copies
+### M5. Players, not copies (this PR)
+
+Done, with the controls exposed, as the owner asked: **Player** (1–8),
+**Timing Spread** (0–50 ms, default 20), **Tuning Spread** (0–20 cents,
+default 4), **Vibrato Variation** and **Habit Variation** (0–100%, default
+50%). They're greyed out for Player 1. The research went into instrument-
+research's player doc as §4.1 (its PR #7). The body variation (layer 4)
+waits: measured, layers 1–3 already decorrelate the players (MODEL.md
+"Players").
+
+What was planned:
 
 A **Player** parameter (1–8, default 1), added at the end of
 `defineParams`. Player 1 is today's sound, bit-identical. Other numbers seed

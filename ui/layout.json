@@ -188,6 +188,30 @@
       ]
     },
     {
+      "title": "Player",
+      "controls": [
+        {
+          "param": "player.number"
+        },
+        {
+          "param": "player.timing",
+          "label": "Timing"
+        },
+        {
+          "param": "player.tuning",
+          "label": "Tuning"
+        },
+        {
+          "param": "player.vibrato",
+          "label": "Vibrato"
+        },
+        {
+          "param": "player.habits",
+          "label": "Habits"
+        }
+      ]
+    },
+    {
       "title": "Room",
       "controls": [
         {
@@ -250,8 +274,8 @@
     "vib.depth": "Vibrato width in cents (peak to peak) at a medium dynamic. Louder notes vibrate a little wider and faster, as players do. Open strings get none.",
     "vib.rate": "Vibrato speed. Players use about 5 to 7 Hz; it drifts a little from cycle to cycle.",
     "vib.delay": "How long a note sounds straight before the vibrato starts; it then fades in over about a third of a second. Recorded players vibrate from the start of the note, so the default is short (0.1 s).",
-    "room.mix": "How much of the room you hear (with the Modelled output, at the default 1.5 m; further away there's more). The room hears the violin's sound in every direction, not just toward the mics, so it's darker and smoother than the direct sound. 100% in the Hall is about what a real hall gives at 1.5 m.",
-    "room.space": "The kind of room: from a small room to a cathedral, or a plate reverb.",
+    "room.mix": "How much of the room you hear (with the Modelled output, at the default 1.5 m; further away there's more). The room hears the violin's sound in every direction, not just toward the mics, so it's darker and smoother than the direct sound. 100% in the Hall is about what a real hall gives at 1.5 m. In a multi with the shared Room on, this voice plays into that room and this does nothing (unless the voice is set to Own).",
+    "room.space": "The kind of room: from a small room to a cathedral, or a plate reverb. In a multi with the shared Room on, this voice plays into that room and this does nothing (unless the voice is set to Own).",
     "body.a0": "The body's air resonance (the 'A0' mode: around 280 Hz on a violin, 100 Hz on a cello): the depth and warmth of the low strings. Its strength is the one measured trait that goes with violins players rate highly.",
     "body.nasal": "The region that sounds nasal and boxy when strong (0.8–1.5 kHz on a violin, lower on the cello): more gives the tone typical of factory instruments; less sounds sweeter and more open.",
     "body.brilliance": "The level of the bridge hill (around 2–3 kHz): presence and ring that carries in a hall. Bridge Hill sets its frequency.",
@@ -268,12 +292,63 @@
     "mic.distance": "How far the mics are from the violin (Modelled output). Further away, the direct sound falls while the room stays, so you hear more room and a softer edge; the level is re-gained so it stays about as loud. 1.5 m is the default. Closer than 40 cm currently behaves like 40 cm (close-mic sound is coming).",
     "bow.hairNoise": "The bow's noise in a held note (cello): the hair's rasp between the harmonics, from about 100 Hz to 2 kHz, in a burst at every slip, measured from real cellos (the Iowa and bigcat recordings) as the part the friction alone doesn't make. Rosin Noise is the friction's own grain, higher up. 1: as the recordings; 0: none (the old, cleaner tone); 2: twice as much.",
     "bow.catch": "The bow's catch and scratch at the start of each stroke (cello), from a real cellist's recorded onsets (the Karoryfer x bigcat cello, CC0) with the note itself taken out, so the model still plays the note. 1: as the recordings, following each note as it builds up; 0: the model's attack alone; 2: twice as gritty. Bow changes get half, short strokes a short one, slurs, harmonics and pizzicato none.",
-    "bow.swell": "How much a bowed note grows into its level, as players do. Real soft notes start gently and swell over about a fifth of a second; loud ones settle faster. 0: every note starts at full level at once (the old behaviour); 1: as the Philharmonia violinist plays. Slurred notes don't swell, and a new bow in a fast passage only a little."
+    "bow.swell": "How much a bowed note grows into its level, as players do. Real soft notes start gently and swell over about a fifth of a second; loud ones settle faster. 0: every note starts at full level at once (the old behaviour); 1: as the Philharmonia violinist plays. Slurred notes don't swell, and a new bow in a fast passage only a little.",
+    "player.number": "Who plays this voice. Player 1 is the reference player. Players 2–8 are other players of the same instrument, each with their own habits and random choices, so two or three voices of one preset sound like a section rather than a copy. Add voice with the same preset gives a copy until you change this.",
+    "player.timing": "How much later than Player 1 this player may start a note (each note's lateness is random within it, around the player's own tendency). Players in real ensembles differ by tens of milliseconds. When you play live, this player answers that much later.",
+    "player.tuning": "How far out of tune this player's notes may be, in cents: each stopped note gets its own small error (open strings can't be retuned). A chord's intervals stay pure.",
+    "player.vibrato": "How far this player's vibrato rate and width differ from the preset's (up to ±0.6 Hz and ±30% at 100%).",
+    "player.habits": "How far this player's habits differ from the preset's: Intonation Style, Vibrato Shaping and Portamento, each up to ±0.3 at 100%."
   },
   "enabledWhen": {
-    "body.wolf": { "when": { "param": "instrument", "is": "Cello" }, "why": "The violin has no wolf note: choose the Cello." },
-    "bow.catch": { "when": { "param": "instrument", "is": "Cello" }, "why": "Recorded onsets exist for the cello only so far: choose the Cello." },
-    "bow.hairNoise": { "when": { "param": "instrument", "is": "Cello" }, "why": "Measured for the cello only so far: choose the Cello." }
+    "body.wolf": {
+      "when": {
+        "param": "instrument",
+        "is": "Cello"
+      },
+      "why": "The violin has no wolf note: choose the Cello."
+    },
+    "bow.catch": {
+      "when": {
+        "param": "instrument",
+        "is": "Cello"
+      },
+      "why": "Recorded onsets exist for the cello only so far: choose the Cello."
+    },
+    "bow.hairNoise": {
+      "when": {
+        "param": "instrument",
+        "is": "Cello"
+      },
+      "why": "Measured for the cello only so far: choose the Cello."
+    },
+    "player.timing": {
+      "when": {
+        "param": "player.number",
+        "above": 1
+      },
+      "why": "Player 1 is the reference player: choose Player 2–8 for this."
+    },
+    "player.tuning": {
+      "when": {
+        "param": "player.number",
+        "above": 1
+      },
+      "why": "Player 1 is the reference player: choose Player 2–8 for this."
+    },
+    "player.vibrato": {
+      "when": {
+        "param": "player.number",
+        "above": 1
+      },
+      "why": "Player 1 is the reference player: choose Player 2–8 for this."
+    },
+    "player.habits": {
+      "when": {
+        "param": "player.number",
+        "above": 1
+      },
+      "why": "Player 1 is the reference player: choose Player 2–8 for this."
+    }
   },
   "keyboard": true
 }
