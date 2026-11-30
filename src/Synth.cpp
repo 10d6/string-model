@@ -561,18 +561,22 @@ struct StringModel : Synth {
     // Room. The Modelled output feeds it the violin's power response (the
     // radiation's room channels, KB §12.3e: what the room hears is the sound
     // radiated every way, smoother and darker than the mic's view); the other
-    // outputs feed it what they play.
+    // outputs feed it what they play. In a multi playing into the shared
+    // room (API.md §5b, ctx.bus().shared) that feed goes to the kit's bus
+    // instead, and the voice's own reverb only rings out what it had.
+    const BusInfo bus = ctx.bus();
+    const bool shared = bus.shared;
     const Ramp mix = ctx.ramp(roomMix);
     const int n = std::min(io.frames, 32);
-    const int space = ctx.choice(roomSpace);
+    const int space = shared ? std::clamp(bus.space, 0, 4) : ctx.choice(roomSpace);
     bool on = false;
     for (int i = 0; i < n; ++i) {
       dryL_[i] = mode == 3 ? feedL_[i] : io.left[i];
       dryR_[i] = mode == 3 ? feedR_[i] : io.right[i];
       wetL_[i] = wetR_[i] = 0.f;
-      on = on || mix.at(i) > 0;
+      on = on || (!shared && mix.at(i) > 0);
     }
-    dsp::Reverb::Settings st{space, 1.f, 1.f, 50.f, 8.f, 0.f, 90.f, 11000.f, on};
+    dsp::Reverb::Settings st{ctx.choice(roomSpace), 1.f, 1.f, 50.f, 8.f, 0.f, 90.f, 11000.f, on};
     if (reverb_.process(st, dryL_, dryR_, wetL_, wetR_, n))
       for (int i = 0; i < n; ++i) {
         io.left[i] += mix.at(i) * 0.01f * kWet * wetL_[i];
@@ -582,23 +586,48 @@ struct StringModel : Synth {
     // room didn't. Re-gain the total as an engineer would, so the loudness
     // stays about the same and only the balance moves: power (d0^2 + W m^2)
     // / (d^2 + W m^2), d = the direct gain re the reference distance, m the
-    // mix, W the space's wet/direct power at 100% (measured, kRoomPower).
+    // room level as a fraction of Room 100%, W the space's wet/direct power
+    // at 100% (measured, kRoomPower). In the shared room, m is the bus's
+    // level in those terms (kSend: its default is Room 20%) and W scales with
+    // its Decay (the tail's energy goes as its length). The part's send isn't
+    // in BusInfo, so the trim takes it as 0 dB: a send moves the balance.
+    float g0 = 1.f, g1 = 1.f;
     if (mode == 3) {
       const float d = cb.rad.directGain();
-      const float w = kRoomPower[cur_][std::clamp(space, 0, 4)];
-      const float wm0 = w * 0.0001f * mix.at(0) * mix.at(0);
-      const float wm1 = w * 0.0001f * mix.at(n - 1) * mix.at(n - 1);
-      const float t0 = std::sqrt((1.f + wm0) / (d * d + wm0)), t1 = std::sqrt((1.f + wm1) / (d * d + wm1));
-      const float t = trim_ > 0.f ? trim_ : t0;
-      for (int i = 0; i < n; ++i) {
-        const float g = t + (t1 - t) * static_cast<float>(i + 1) / static_cast<float>(n);
-        io.left[i] *= g;
-        io.right[i] *= g;
+      float wm0, wm1;
+      if (shared) {
+        const float m = 0.2f * bus.wetGain / kBusWetDefault;
+        wm0 = wm1 = kRoomPower[cur_][space] * std::max(bus.decay, 0.f) * m * m;
+      } else {
+        const float w = kRoomPower[cur_][space];
+        wm0 = w * 0.0001f * mix.at(0) * mix.at(0);
+        wm1 = w * 0.0001f * mix.at(n - 1) * mix.at(n - 1);
       }
+      const float t0 = std::sqrt((1.f + wm0) / (d * d + wm0)), t1 = std::sqrt((1.f + wm1) / (d * d + wm1));
+      g0 = trim_ > 0.f ? trim_ : t0;
+      g1 = t1;
       trim_ = t1;
     } else {
       trim_ = 0.f;
     }
+    // The shared room's feed: the room's input, at the level that makes the
+    // bus at its default as wet as Room 20% (kSend, kBusTrimDb), trimmed like the
+    // direct sound.
+    // The kit applies the voice's level, pan, mute, solo and send to it.
+    if (shared) {
+      Buffer sb = ctx.send();
+      const float level = kSend * std::pow(10.f, kBusTrimDb[cur_][space] / 20.f);
+      for (int i = 0; i < n; ++i) {
+        const float g = level * (g0 + (g1 - g0) * static_cast<float>(i + 1) / static_cast<float>(n));
+        sb.add(i, g * dryL_[i], g * dryR_[i]);
+      }
+    }
+    if (mode == 3)
+      for (int i = 0; i < n; ++i) {
+        const float g = g0 + (g1 - g0) * static_cast<float>(i + 1) / static_cast<float>(n);
+        io.left[i] *= g;
+        io.right[i] *= g;
+      }
     sleepCheck(io);
   }
 
@@ -731,6 +760,19 @@ struct StringModel : Synth {
   static constexpr float kCutFade = 0.005f;   // s: Stop all sound's fade of the strings
   static constexpr float kExtraVoicesFor = 0.25f;  // s: more voices than presses this long is a report
   static constexpr float kWet = 0.12f;
+  // The shared room (API.md §5b) at its defaults sounds as wet as a voice's
+  // own room at its default (Room 20%). Its wet gain at 0 dB is kBusWet
+  // (0.25) and its default level is -6 dB (BusInfo says so; API.md doesn't:
+  // SYNTHKIT-PROPOSALS S12), so a feed scaled by kSend makes the default bus
+  // as wet as Room 20%: kBusWetDefault * kSend = 0.2 * kWet.
+  static constexpr float kBusWetDefault = 0.25f * 0.501187f;  // -6 dB
+  static constexpr float kSend = 0.2f * kWet / kBusWetDefault;
+  // ...and what the bus's own levelling and damping change from that, per
+  // instrument and Space (measured: tools/room_power.py --bus; rerun after
+  // changing the room or the radiation's room feed).
+  static constexpr float kBusTrimDb[sm::kInstrumentCount][5] = {
+      {-1.47f, -1.35f, -1.49f, -1.46f, -1.68f},   // violin
+      {-2.17f, -1.73f, -2.02f, -2.00f, -2.07f}};  // cello
   // Each space's wet/direct power ratio at Room 100% (Modelled output, the
   // reference distance; tools/room_power.py).
   static constexpr float kRoomPower[sm::kInstrumentCount][5] = {

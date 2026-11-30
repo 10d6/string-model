@@ -72,6 +72,7 @@ python3 tools/partial_q.py --data ~/data/phil/wav         # each partial's decay
 ./build/radiation_lab character                    # body controls per third-octave band
 ./build/radiation_lab directivity                  # radiation patterns: per octave band, semitone to semitone
 python3 tools/room_power.py [--instrument cello]    # each Space's wet/direct power (after changing the room or radiation level)
+python3 tools/room_power.py --bus [--instrument cello]   # the shared room at its defaults vs Room 20% (kBusTrimDb; should print ~0)
 SM_INSTRUMENT=cello ./build/instrument_lab hold 50 4 0.7   # any lab on the cello (default: the violin)
 python3 tools/analyze.py x.wav --fmin 58           # the cello's low notes need the lower pitch floor
 python3 tools/window_map.py                          # the cello's coupled windows: contact point x force, speed pinned
@@ -174,7 +175,10 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   (`preparedRadiation`, copied; `preparedIrs`, shared with
   `wa::Convolver::shareImpulse`; the kit shares the reverb's spaces; no
   `std::mutex` on wasm32-wasi): a multi prepares 8 voices at once, and the
-  kit's browser test wants sound 500 ms after the audio starts.
+  kit's browser test wants sound 500 ms after the audio starts. In the
+  shared room (`ctx.bus().shared`) a voice sends its room feed with
+  `ctx.send()` and its own reverb only rings out; its level is calibrated to
+  the bus's actual default, −6 dB (`kSend`, `kBusTrimDb`).
 - **Sleep** (docs/MODEL.md "Sleep"): a silent instrument (under −110 dBFS
   for 0.5 s, no key, no bow) runs only its performer until a string is
   touched. Renders' silent tails and notes after a long silence therefore

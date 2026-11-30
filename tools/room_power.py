@@ -4,13 +4,23 @@ reference mic distance), for the distance trim (src/Synth.cpp kRoomPower).
 The wet part is the render at 100% minus the render at 0%: the instrument
 is deterministic and the room doesn't feed back into it.
     python3 tools/room_power.py [render] [--instrument cello]
+
+--bus: the shared room (a multi's bus, API.md §5b) at its defaults (its
+level -6 dB) against
+the voice's own room at its default (Room 20%), per Space: the correction
+that makes them as wet as each other (src/Synth.cpp kBusTrimDb). The bus
+is levelled and damped a little differently from String Model's own reverb
+(its weighting frequency and damping), so it's measured, not assumed.
+    python3 tools/room_power.py [render] --bus [--instrument cello]
 """
 import json, os, subprocess, sys, tempfile
 import numpy as np
 from scipy.io import wavfile
 
-args = [a for a in sys.argv[1:] if not a.startswith("--instrument") and a != "cello"]
+flags = {"--bus", "--instrument", "cello"}
+args = [a for a in sys.argv[1:] if a not in flags]
 cello = "cello" in sys.argv[1:]
+bus = "--bus" in sys.argv[1:]
 render = args[0] if args else "build/stringmodel_render"
 spaces = ["Room", "Chamber", "Hall", "Cathedral", "Plate"]
 # A phrase across the range, mf, with rests (the tails count); the cello's
@@ -22,10 +32,21 @@ for n, d in [(55, .6), (62, .6), (69, .6), (76, .6), (81, 1.2), (74, .6), (67, .
     t += d
 
 
-def run(space, mix, tmp):
+def run(space, mix, tmp, shared=None):
     sp, wp = os.path.join(tmp, "s.json"), os.path.join(tmp, "s.wav")
-    json.dump({"patch": "init", "length": t + 6, "params": {"room.space": space, "room.mix": mix, "instrument": 1 if cello else 0},
-               "events": ev}, open(sp, "w"))
+    sc = {"length": t + 6, "params": {"room.space": space, "room.mix": mix, "instrument": 1 if cello else 0}, "events": ev}
+    if shared is None:
+        sc["patch"] = "init"
+    else:
+        # One voice playing into the shared room at its defaults (or with it
+        # off, for the dry render), its own room at mix 0.
+        m = {"format": "sk.multi", "version": 1, "synth": "string-model", "name": "bus",
+             "parts": [{"preset": "init"}], "zones": [{"part": 0, "key": [0, 127]}]}
+        if shared:
+            m["bus"] = {"on": True, "space": spaces[space]}
+        sc["multi"] = m
+        sc["params"]["room.mix"] = 0
+    json.dump(sc, open(sp, "w"))
     subprocess.run([render, sp, "--out", wp], check=True, capture_output=True)
     sr, x = wavfile.read(wp)
     return x.astype(float)
@@ -35,9 +56,19 @@ with tempfile.TemporaryDirectory() as tmp:
     dry = run(0, 0, tmp)
     pd = np.mean(dry ** 2)
     out = []
-    for i, name in enumerate(spaces):
-        wet = run(i, 100, tmp) - dry
-        w = np.mean(wet ** 2) / pd
-        out.append(w)
-        print(f"{name:10s} W = {w:.3f}  ({10 * np.log10(w):+.1f} dB)")
-    print("kRoomPower = {" + ", ".join(f"{w:.3f}f" for w in out) + "}")
+    if bus:
+        busDry = run(0, 0, tmp, shared=False)
+        for i, name in enumerate(spaces):
+            own = np.mean((run(i, 20, tmp) - dry) ** 2)
+            shared = np.mean((run(i, 0, tmp, shared=True) - busDry) ** 2)
+            db = 10 * np.log10(own / shared)
+            out.append(db)
+            print(f"{name:10s} own room 20% / shared room at its default: {db:+.2f} dB")
+        print("kBusTrimDb = {" + ", ".join(f"{d:.2f}f" for d in out) + "}")
+    else:
+        for i, name in enumerate(spaces):
+            wet = run(i, 100, tmp) - dry
+            w = np.mean(wet ** 2) / pd
+            out.append(w)
+            print(f"{name:10s} W = {w:.3f}  ({10 * np.log10(w):+.1f} dB)")
+        print("kRoomPower = {" + ", ".join(f"{w:.3f}f" for w in out) + "}")
