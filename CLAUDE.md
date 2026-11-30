@@ -179,6 +179,13 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   shared room (`ctx.bus().shared`) a voice sends its room feed with
   `ctx.send()` and its own reverb only rings out; its level is calibrated to
   the bus's actual default, −6 dB (`kSend`, `kBusTrimDb`).
+- **Players** (docs/MODEL.md "Players"): Player 1 must stay bit-identical
+  (every Player effect is skipped for it). Others are seeded by their number
+  and may be late: the instrument's queue holds absolute due times (`due_`)
+  and markers for keyswitches, and nothing overtakes. After changing it, run
+  `tests/player-keyswitch-order.json` and the strict stress as a late player
+  (CI does: `player.number=3 player.timing=50`). The player doc's §4.1
+  (instrument-research) has the research.
 - **Sleep** (docs/MODEL.md "Sleep"): a silent instrument (under −110 dBFS
   for 0.5 s, no key, no bow) runs only its performer until a string is
   touched. Renders' silent tails and notes after a long silence therefore

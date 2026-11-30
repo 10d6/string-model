@@ -86,6 +86,7 @@ struct StringModel : Synth {
   Param wolf;
   Param bowCatch;
   Param bowNoise;
+  Param player, timingSpread, tuningSpread, vibVariation, habitVariation;
 
   void defineParams(ParamBuilder& b) override {
     instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello"}).group("Instrument");
@@ -151,6 +152,16 @@ struct StringModel : Synth {
     bowCatch = b.add("bow.catch").name("Bow Catch").range(0, 2).def(1).smoothing(0).group("Bow");
     // The held tone's bow noise (cello): the measured part the friction's own noise lacks.
     bowNoise = b.add("bow.hairNoise").name("Bow Noise").range(0, 2).def(1).smoothing(0).group("Bow");
+    // Phase 9 (M5): who plays this voice (docs/MODEL.md "Players"). Player 1
+    // is the reference player, today's sound; 2-8 are other players of the
+    // same instrument, each with their own random choices and habits, a
+    // little late and a little out of tune by the amounts below, so two or
+    // three voices of one preset sound like a section, not a copy.
+    player = b.add("player.number").name("Player").range(1, 8).integer().def(1).group("Player");
+    timingSpread = b.add("player.timing").name("Timing Spread").range(0, 50).def(20).unit("ms").smoothing(0).group("Player");
+    tuningSpread = b.add("player.tuning").name("Tuning Spread").range(0, 20).def(4).unit("ct").smoothing(0).group("Player");
+    vibVariation = b.add("player.vibrato").name("Vibrato Variation").range(0, 100).def(50).unit("%").smoothing(0).group("Player");
+    habitVariation = b.add("player.habits").name("Habit Variation").range(0, 100).def(50).unit("%").smoothing(0).group("Player");
   }
 
   // The key check (checkKeys): the engine tells the page when a rule about
@@ -201,6 +212,11 @@ struct StringModel : Synth {
     radTick_ = 0;
     reverb_.prepare(sr_, 1200);  // the kit builds the spaces once per process (API.md §8b)
     queued_ = 0;
+    lastDue_ = 0;
+    markers_ = 0;
+    for (auto& d : noteDelay_) d = 0;
+    player_ = 0;  // applied again at the first block
+    pc_.noteCents = 0.f;
     blockPos_ = 0;
     clock_ = 0;
     keys_.clear();
@@ -222,9 +238,14 @@ struct StringModel : Synth {
   // hear it; everything the instrument needs goes on queue_, which
   // processGlobal plays at each event's own sample.
   void processEvents(EventContext& ctx) override {
-    // Anything left from the last host block (shouldn't happen) applies now.
-    for (int i = 0; i < queued_; ++i) queue_[i].sample = 0;
+    // The queue keeps each event's due time in samples since prepare (due_),
+    // so a Player's late notes (below) can wait past this host block; an
+    // undelayed event is due at its own sample, as before.
     blockPos_ = 0;
+    const int pl = std::clamp(static_cast<int>(std::lround(ctx.get(player))), 1, 8);
+    setPlayer(pl);
+    const float spreadMs = ctx.get(timingSpread);
+    const bool late = pl > 1 && spreadMs > 0.f;
     // Keyswitches: the keys the kit marks (synth.json "keyswitches", C1-B1, the
     // keys as played: Transpose and Scale leave them alone; API.md §4).
     const bool keyswitchesOn = ctx.on(keyswitches);
@@ -242,10 +263,18 @@ struct StringModel : Synth {
           // Keyswitches set a parameter (the page and host follow) and don't sound:
           // C1 Auto, C#1 G, D1 D, D#1 A, E1 E (String);
           // F1 Arco, F#1 Martelé, G1 Spiccato, G#1 Tremolo, A1 Pizzicato, A#1 Harmonics, B1 Sautillé.
+          // A late Player's instrument takes the switch in its place among its
+          // late notes (a marker), so a note pressed before it plays as pressed.
           if (e.isNoteOn()) {
             const int k = e.note - sm::Keys::kKeyswitchLow;
             if (k < 5) ctx.setParam(stringSel, static_cast<float>(k));
             else ctx.setParam(artic, static_cast<float>(k - 5));
+            if (late || markers_ > 0) {
+              MidiEvent m = e;
+              m.note = k;
+              enqueue(m, std::max(clock_ + e.sample, lastDue_), k < 5 ? kKindString : kKindArtic);
+              ++markers_;
+            }
           }
           continue;
         }
@@ -262,15 +291,28 @@ struct StringModel : Synth {
             ctx.diag(diag_[kFindRepress], e.note, keys_.downCount(), e.channel);
           }
         }
-        enqueue(e);
+        // A late Player's note starts (and ends) its delay after the key;
+        // the voices follow the key at once. Nothing overtakes: each event is
+        // due no earlier than the one queued before it.
+        int64_t delay = 0;
+        if (e.isNoteOn()) {
+          delay = late ? lateness(spreadMs) : 0;
+          noteDelay_[e.note & 127] = delay;
+        } else {
+          delay = noteDelay_[e.note & 127];
+        }
+        enqueue(e, std::max(clock_ + e.sample + delay, lastDue_));
         ctx.out(e);  // the silent voices follow the keys
         continue;
       }
       // The instrument has no pedals: keep them from the silent voices too, or
       // the page would show keys held that the instrument has let go.
       if (e.isCC(64) || e.isCC(66)) continue;
-      if (e.isCC(120) || e.isCC(123)) keys_.clear();  // the kit lets its voices go too
-      enqueue(e);
+      if (e.isCC(120) || e.isCC(123)) {
+        keys_.clear();  // the kit lets its voices go too
+        dropLateNotes();  // and a late Player's waiting notes go with them
+      }
+      enqueue(e, std::max(clock_ + e.sample, lastDue_));
       ctx.out(e);
     }
   }
@@ -279,30 +321,61 @@ struct StringModel : Synth {
   // same sample keep their order). Full (512 events in one host block, which
   // shouldn't happen): a note-off takes the place of the latest event that
   // isn't one, so no key is left down; anything else is dropped.
-  void enqueue(const MidiEvent& e) {
+  void enqueue(const MidiEvent& e, int64_t due, uint8_t kind = kKindMidi) {
     int at = queued_;
     if (queued_ == kQueue) {
-      if (!e.isNoteOff()) return;
-      for (at = queued_ - 1; at >= 0 && queue_[at].isNoteOff(); --at) {}
+      if (!(kind == kKindMidi && e.isNoteOff())) return;
+      for (at = queued_ - 1; at >= 0 && kind_[at] == kKindMidi && queue_[at].isNoteOff(); --at) {}
       if (at < 0) return;
-      for (int k = at; k + 1 < queued_; ++k) queue_[k] = queue_[k + 1];
+      if (kind_[at] != kKindMidi) --markers_;
+      for (int k = at; k + 1 < queued_; ++k) move(k + 1, k);
       at = --queued_;
     }
-    while (at > 0 && queue_[at - 1].sample > e.sample) {
-      queue_[at] = queue_[at - 1];
+    while (at > 0 && due_[at - 1] > due) {
+      move(at - 1, at);
       --at;
     }
     queue_[at] = e;
+    due_[at] = due;
+    kind_[at] = kind;
     ++queued_;
+    lastDue_ = std::max(lastDue_, due);
+  }
+  void move(int from, int to) {
+    queue_[to] = queue_[from];
+    due_[to] = due_[from];
+    kind_[to] = kind_[from];
+  }
+  // Stop all sound / All notes off: a late Player's waiting notes are
+  // dropped (their keys are already up); switches and controllers stay.
+  void dropLateNotes() {
+    int w = 0;
+    lastDue_ = clock_;
+    for (int k = 0; k < queued_; ++k) {
+      if (kind_[k] == kKindMidi && (queue_[k].isNoteOn() || queue_[k].isNoteOff())) continue;
+      move(k, w);
+      lastDue_ = std::max(lastDue_, due_[w]);
+      ++w;
+    }
+    queued_ = w;
   }
 
-  void handle(const MidiEvent& e) {
+  void handle(const MidiEvent& e, uint8_t kind = kKindMidi) {
+    if (kind != kKindMidi) {  // a late Player's keyswitch, in its place
+      if (kind == kKindString) strView_ = e.note;
+      else articView_ = e.note - 5;
+      pc_.forcedString = strView_ - 1;
+      pc_.articulation = articView_;
+      --markers_;
+      return;
+    }
     auto& p = body_[cur_].inst.performer();
     if (e.isNoteOn()) {
       if (cut_ >= 0) finishCut();  // a note straight after Stop all sound plays
       // The meter only while a transport plays (the kit's clock always runs).
       const auto& t = transport_;
       p.setMeter(t.playing ? sm::metricStrength(e.beat - t.barStart, t.timeSigNum, t.timeSigDen) : -1.f);
+      pc_.noteCents = noteError();
       p.noteOn(e.note, e.vel, pc_);
       noteGain(e.note, e.gain);
     } else if (e.isNoteOff()) {
@@ -439,8 +512,15 @@ struct StringModel : Synth {
     pc_.bowChange = ctx.get(bowChange);
     pc_.autoChange = ctx.on(autoChange);
     pc_.releaseMode = ctx.choice(releaseMode);
-    pc_.forcedString = ctx.choice(stringSel) - 1;
-    pc_.articulation = ctx.choice(artic);
+    // String and Articulation as the instrument has them: a late Player takes
+    // keyswitches in order among its waiting notes (handle()), so its view
+    // follows the parameters only when no switch is waiting.
+    if (markers_ == 0) {
+      strView_ = ctx.choice(stringSel);
+      articView_ = ctx.choice(artic);
+    }
+    pc_.forcedString = strView_ - 1;
+    pc_.articulation = articView_;
     pc_.tremoloRate = ctx.get(tremRate);
     pc_.intonStyle = ctx.get(intonStyle);
     pc_.vibShape = ctx.get(vibShape);
@@ -454,6 +534,7 @@ struct StringModel : Synth {
     pc_.vibDelay = ctx.get(vibDelay);
     pc_.shiftTime = ctx.get(shiftTime);
     pc_.a4 = ctx.get(a4);
+    applyPlayer(ctx);
     static constexpr sm::FrictionModel kModels[3] = {sm::FrictionModel::Thermal, sm::FrictionModel::Classic, sm::FrictionModel::Enhanced};
     ic_.friction = kModels[std::clamp(ctx.choice(friction), 0, 2)];
     ic_.noise = ctx.get(noise);
@@ -491,7 +572,10 @@ struct StringModel : Synth {
     int qi = 0;
     for (int i = 0; i < io.frames; ++i) {
       const int pos = blockPos_ + i;
-      while (qi < queued_ && queue_[qi].sample <= pos) handle(queue_[qi++]);
+      while (qi < queued_ && due_[qi] <= clock_ + i) {
+        handle(queue_[qi], kind_[qi]);
+        ++qi;
+      }
       bendSmooth_ += (pitchBend_ - bendSmooth_) * 0.004f;
       pc_.bend = bendSmooth_ * bendSt;
       if (radTick_ == 0) {
@@ -547,7 +631,7 @@ struct StringModel : Synth {
     }
     // Drop the events handled in this sub-block.
     if (qi > 0) {
-      for (int k = qi; k < queued_; ++k) queue_[k - qi] = queue_[k];
+      for (int k = qi; k < queued_; ++k) move(k, k - qi);
       queued_ -= qi;
     }
     blockPos_ += io.frames;
@@ -632,6 +716,76 @@ struct StringModel : Synth {
   }
 
  private:
+  // Players (docs/MODEL.md "Players"; Phase 9 M5). Player 1 is the reference
+  // player: nothing here touches it. Another player has its own random
+  // generators (Instrument::seed), fixed traits from its number (traits_:
+  // offsets in -1..1 for vibrato rate and width and three habits, and how
+  // late it tends to be), and per-note lateness and tuning error from its own
+  // stream. The settings scale them: Vibrato and Habit Variation, Timing and
+  // Tuning Spread. Spread of onsets between players: tens of ms (Rasch 1979;
+  // 49 ms SD in a string trio, Wing et al. 2014); performers differ mostly in
+  // how strongly each habit is applied (player doc §4, KTH rules).
+  void applyPlayer(GlobalContext& ctx) {
+    setPlayer(std::clamp(static_cast<int>(std::lround(ctx.get(player))), 1, 8));
+    tuningSpread_ = ctx.get(tuningSpread);
+    if (player_ == 1) return;
+    const float vv = 0.01f * ctx.get(vibVariation), hv = 0.01f * ctx.get(habitVariation);
+    pc_.vibRate = std::max(0.5f, pc_.vibRate + 0.6f * vv * traits_[0]);              // ±0.6 Hz at 100%
+    pc_.vibDepth = pc_.vibDepth * std::max(0.f, 1.f + 0.3f * vv * traits_[1]);      // ±30%
+    pc_.intonStyle = std::clamp(pc_.intonStyle + 0.3f * hv * traits_[2], 0.f, 1.f);  // ±0.3 of each habit
+    pc_.vibShape = std::clamp(pc_.vibShape + 0.3f * hv * traits_[3], 0.f, 1.f);
+    pc_.portamento = std::clamp(pc_.portamento + 0.3f * hv * traits_[4], 0.f, 1.f);
+  }
+  // A new Player number: its generators and traits (fixed by the number).
+  void setPlayer(int pl) {
+    if (pl != player_) {
+      player_ = pl;
+      for (auto& b : body_) b.inst.seed(static_cast<uint32_t>(pl - 1));
+      uint32_t h = static_cast<uint32_t>(pl) * 0x85ebca6bu ^ 0xc2b2ae35u;
+      auto uni = [&h]() {
+        h ^= h >> 16;
+        h *= 0x7feb352du;
+        h ^= h >> 15;
+        h *= 0x846ca68bu;
+        h ^= h >> 16;
+        return static_cast<float>(h >> 8) * (1.f / 16777216.f);
+      };
+      for (float& t : traits_) t = 2.f * uni() - 1.f;
+      lean_ = 0.25f + 0.35f * uni();  // how late this player tends to be, 0.25..0.6 of the spread
+      tuneLean_ = 2.f * uni() - 1.f;  // and which way their tuning leans
+      rngP_ = h | 1u;
+    }
+  }
+  float playerUni() {
+    rngP_ = rngP_ * 1664525u + 1013904223u;
+    return static_cast<float>(rngP_ >> 8) * (1.f / 16777216.f);
+  }
+  // How late this note starts, in samples: within 0..Timing Spread, around the
+  // player's own lean (a triangular spread of ±half the range about it).
+  int64_t lateness(float spreadMs) {
+    const float u = playerUni() + playerUni() - 1.f;
+    const float f = std::clamp(lean_ + 0.5f * u, 0.f, 1.f);
+    return static_cast<int64_t>(f * spreadMs * 0.001f * static_cast<float>(sr_) + 0.5f);
+  }
+  // This note's tuning error, cents: within about ±Tuning Spread (triangular)
+  // plus a quarter of it the player's way.
+  float noteError() {
+    if (player_ == 1 || tuningSpread_ <= 0.f) return 0.f;
+    const float u = playerUni() + playerUni() - 1.f;
+    return tuningSpread_ * (u + 0.25f * tuneLean_);
+  }
+  int player_ = 0;  // 0: not yet applied (prepare)
+  float traits_[5] = {};
+  float lean_ = 0.f, tuneLean_ = 0.f, tuningSpread_ = 0.f;
+  uint32_t rngP_ = 1;
+  // The queue's events: due time and kind (a MIDI event, or a late Player's
+  // String or Articulation switch).
+  static constexpr uint8_t kKindMidi = 0, kKindString = 1, kKindArtic = 2;
+  int64_t lastDue_ = 0;
+  int64_t noteDelay_[128] = {};
+  int markers_ = 0;
+  int strView_ = 0, articView_ = 0;
+
   // A radiation as prepared (its modes built and calibrated: a quarter of a
   // part's start-up) depends only on the instrument and the sample rate, so
   // every part of a multi, and every plugin instance, copies one built once.
@@ -789,6 +943,8 @@ struct StringModel : Synth {
   int radTick_ = 0;
   dsp::Reverb reverb_;
   MidiEvent queue_[kQueue];
+  int64_t due_[kQueue] = {};
+  uint8_t kind_[kQueue] = {};
   Transport transport_{};
   int queued_ = 0, blockPos_ = 0;
   float pitchBend_ = 0.f, bendSmooth_ = 0.f, pressureAt_ = 0.f;

@@ -1,0 +1,12 @@
+{
+  "synthkit": 1,
+  "synth": "string-model",
+  "patchVersion": 1,
+  "name": "Cello II",
+  "category": "Cello",
+  "zone": { "key": [36, 88] },
+  "params": {
+    "instrument": 1,
+    "player.number": 2
+  }
+}

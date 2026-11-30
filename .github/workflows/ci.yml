@@ -70,6 +70,8 @@ jobs:
           # Multis (API.md §5b): a split and a layer, each voice with its own key check.
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --multi multis/duo.json room.mix=0
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --mode overlap --multi multis/octaves.json room.mix=0
+          # A late Player (docs/MODEL.md "Players"): notes wait up to 50 ms in the queue.
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap player.number=3 player.timing=50
       - name: Upload renders
         if: always()
         uses: actions/upload-artifact@v6

@@ -94,6 +94,47 @@ voice on their channel (§4).
   `multis/octaves.json` (violin over a cello an octave down), both in the
   shared room. Both are stressed in CI on the strict build.
 
+### Players
+
+Two voices of one preset playing the same notes would be the same samples,
+one violin 6 dB louder. **Player** (1–8, the Player panel) makes them
+different players of the same instrument (player doc §4.1; Phase 9 M5).
+
+- **Player 1** is the reference player: today's sound, bit-identical.
+- **Players 2–8** each get the following, fixed by the number:
+  - **Their own random choices:** seeds for the performer's jitters and
+    drifts, the friction noise and the bow noise (`Instrument::seed`). Bowing
+    is chaotic, so two players' waveforms diverge within a note.
+  - **Their own habits** (`applyPlayer`): vibrato rate up to ±0.6 Hz and
+    width up to ±30% (*Vibrato Variation* at 100%); Intonation Style,
+    Vibrato Shaping and Portamento each up to ±0.3 (*Habit Variation*).
+    Performers differ mostly in how strongly each habit is applied (player
+    doc §4).
+  - **A little late:** each note starts, and ends, within 0..*Timing Spread*
+    after the key, around the player's own tendency (0.25–0.6 of it). Real
+    ensembles spread by tens of ms (player doc §4.1). A late player's notes
+    wait in the queue (`due_`); nothing overtakes. A keyswitch reaches its
+    instrument in its place among the waiting notes (a marker in the queue),
+    so a note pressed before a switch plays as pressed
+    (`tests/player-keyswitch-order.json`). *Stop all sound* drops the waiting
+    notes. The key check compares Keys with the performer only once the
+    queue has emptied, as before.
+  - **A little out of tune:** each stopped note gets an error within about
+    ±*Tuning Spread* (triangular), plus a quarter of it the player's way
+    (`PerformerControls::noteCents`). A chord moves as a whole, so its
+    intervals stay pure. Open strings can't be retuned.
+- **Presets:** Violin II, Violin III and Cello II. *Add voice* with the same
+  preset gives a copy until Player is changed: the kit doesn't tell a voice
+  which part it is.
+- **Measured** (one passage, Players 1–4, defaults):
+  - waveform correlation with Player 1: 0.04–0.08 (0 in the 2–5 kHz band);
+  - summed, two players add as independent sources (+0 dB re incoherent on
+    average; the worst 1/12-octave dip is −2 to −7 dB, from beating);
+  - onset lag (pizzicato): 8–10 ms on average, within the 20 ms spread;
+  - tuning (no vibrato): within ±5 cents of Player 1, SD 1.5–2 cents.
+  - Three copies of Player 1 sum to +9.6 dB (one violin, louder); Players
+    1–3 to +5 dB (three players).
+
 ### Sleep
 
 A silent instrument stops costing CPU, so an idle voice of a multi is
