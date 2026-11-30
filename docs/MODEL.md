@@ -35,6 +35,44 @@ Per-note voices render separately in 32-sample blocks and couldn't do that.
 The strings run at 2× the host rate below 70 kHz (96 kHz at 48 kHz). A
 49-tap Blackman–Harris FIR decimates them back to the host rate.
 
+### Voices (a multi)
+
+String Model is a synthkit multi (API.md §5b): up to 8 voices, each a whole
+instrument with its own patch, Keys, performer, key check, body and room.
+Zones route the keys to them; keyswitches skip the zones and reach every
+voice on their channel (§4).
+
+- **Zone gain is plain volume** (the owner's choice), never the bow, since
+  less bow force would change the tone. Each key down keeps its note-on's
+  `e.gain` (a zone's fade and level). The instrument's output (the bridge
+  force, before the body, so the room follows) is scaled by the loudest key
+  down's gain:
+  - set at once for a note with no other key down;
+  - ramped over ~3 ms between overlapping notes;
+  - held after the last key goes up, so a ringing string stays at its
+    note's level.
+
+  A zone at −12 dB renders as the full-level render × 0.251, to −96 dB
+  (`noteGain`).
+- **Zones**: a voice added with *Add voice* covers its instrument's range,
+  the violin presets G3–G7 (`synth.json` `defaultZone`, each preset's
+  `"zone"`) and the cello presets C2–E6.
+- **Start-up**: a multi prepares all 8 voices at once, so what every voice
+  builds the same way is built once per process:
+  - the radiation's modes and calibration (`preparedRadiation`, copied);
+  - the library-mic responses (`preparedIrs`; each voice's convolvers
+    `shareImpulse` them);
+  - the room's reverb spaces (the kit shares them, API.md §8b).
+
+  Natively, a multi starts in ~0.2 s, against ~0.9 s building each. In the
+  page, the first sound comes ~230–285 ms after the audio starts, against
+  820–970 ms.
+- **The key check** runs in every voice. The widget hears every voice's
+  reports and says which spoke.
+- Factory multis: `multis/duo.json` (cello up to F♯3, violin above) and
+  `multis/octaves.json` (violin over a cello an octave down). Both are
+  stressed in CI on the strict build.
+
 ### Sleep
 
 A silent instrument stops costing CPU, so an idle voice of a multi is

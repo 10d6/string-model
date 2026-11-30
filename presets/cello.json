@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Cello",
   "category": "Cello",
+  "zone": { "key": [36, 88] },
   "params": {
     "instrument": 1
   }

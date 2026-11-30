@@ -55,16 +55,19 @@ export function register(sk) {
     box.addEventListener("change", () => saveAlerts(box.checked));
     label.append(box, " Alert me");
     el.append(status, label);
-    ctx.onMessage("keys.check", (code, note, keysDown, voicesShown) => {
+    // Every voice's reports (API.md §9b): in a multi each voice is a whole
+    // instrument with its own key check, and the report says which spoke.
+    ctx.onMessage("keys.check", (code, note, keysDown, voicesShown, part) => {
       count += 1;
       const what = RULES.filter(([bit]) => code & bit).map(([, text]) => text).join("; ");
       const at = note >= 0 ? ` (${noteName(note)})` : "";
+      const voice = Number.isInteger(part) ? `voice ${part + 1}: ` : "";
       status.classList.add("is-bad");
-      status.textContent = `Key check: ${count} ${count === 1 ? "report" : "reports"}. Last: ${what}${at}`;
-      const details = { time: new Date().toISOString(), code, note, keysDown, voicesShown, what };
+      status.textContent = `Key check: ${count} ${count === 1 ? "report" : "reports"}. Last: ${voice}${what}${at}`;
+      const details = { time: new Date().toISOString(), voice: Number.isInteger(part) ? part + 1 : 1, code, note, keysDown, voicesShown, what };
       status.title = JSON.stringify(details);
       console.warn("[key check]", details);
-      if (box.checked) ctx.toast(`Key check: ${what}${at}. Details in the console (F12) for Claude.`, "error");
-    });
+      if (box.checked) ctx.toast(`Key check: ${voice}${what}${at}. Details in the console (F12) for Claude.`, "error");
+    }, { parts: "all" });
   });
 }

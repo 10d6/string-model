@@ -7,6 +7,7 @@
   "vendorCode": "Tend",
   "patchVersion": 1,
   "categories": ["Violin", "Cello"],
+  "defaultZone": { "key": [55, 103] },
   "keyswitches": {
     "lo": 24,
     "hi": 35,
@@ -17,18 +18,19 @@
       "27": "A / D string",
       "28": "E / A string",
       "29": "Arco",
-      "30": "Martel\u00e9",
+      "30": "Martelé",
       "31": "Spiccato",
       "32": "Tremolo",
       "33": "Pizzicato",
       "34": "Harmonics",
-      "35": "Sautill\u00e9"
+      "35": "Sautillé"
     }
   },
   "features": {
     "voices": 16,
     "voiceModes": ["poly"],
     "standardEnvelopes": 0,
-    "ampEnv": false
+    "ampEnv": false,
+    "multi": true
   }
 }

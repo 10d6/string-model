@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Cello, New & Tight",
   "category": "Cello",
+  "zone": { "key": [36, 88] },
   "params": {
     "instrument": 1,
     "body.voice": -5,

@@ -53,6 +53,7 @@ cmake -S . -B build -G Ninja && cmake --build build
 python3 synthkit/tools/stress.py build/stringmodel_render 300 --tail 5   # random playing: every note must stop (API.md §10); plucked open strings ring > 3 s
 cmake -S . -B build-strict -G Ninja -DSM_KEYCHECK_STRICT=ON && cmake --build build-strict --target stringmodel_render   # the key check aborts on any break (test builds only)
 python3 synthkit/tools/stress.py build-strict/stringmodel_render 40 --tail 5   # stress with the key check as a tripwire (CI; the cello: --tail 8 instrument=1)
+python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --multi multis/duo.json room.mix=0   # a multi (CI: duo and octaves)
 
 # the model, offline (docs/MODEL.md)
 ./build/string_lab sweep 1 62 0.13                 # Schelleng map, open D
@@ -160,12 +161,20 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
 - Keyswitches are the kit's (`synth.json` `keyswitches`, API.md §4): check
   `e.keyswitch`, never the note number (the voice strip's Transpose and Scale
   move other keys before `processEvents`). A re-press under a Scale isn't
-  reported (two keys snapped onto one note retrigger it). Non-ASCII text in
-  `synth.json` breaks the kit's embedding (synthkit 40e6ea3): write it as
-  `\u00e9`-style escapes.
+  reported (two keys snapped onto one note retrigger it).
 - **Phase 9 (multis)** follows docs/PLAN-multi.md, PR M1 to M6 (measured
   costs there: each part is a whole instrument, so idle parts must sleep
   before multis go on).
+- **Multis are on** (docs/MODEL.md "Voices"): each voice is a whole
+  instrument. A zone's gain is plain volume on the output (`noteGain`),
+  never the bow. New presets need a `"zone"` (violin [55, 103], cello
+  [36, 88]). A scenario's `"multi": "duo"` is looked up next to the scenario
+  file, so put a multi inline in a scenario outside `tests/`. What every
+  voice builds the same way is built once per process in `prepare`
+  (`preparedRadiation`, copied; `preparedIrs`, shared with
+  `wa::Convolver::shareImpulse`; the kit shares the reverb's spaces; no
+  `std::mutex` on wasm32-wasi): a multi prepares 8 voices at once, and the
+  kit's browser test wants sound 500 ms after the audio starts.
 - **Sleep** (docs/MODEL.md "Sleep"): a silent instrument (under −110 dBFS
   for 0.5 s, no key, no bow) runs only its performer until a string is
   touched. Renders' silent tails and notes after a long silence therefore

@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Bright Solo",
   "category": "Violin",
+  "zone": { "key": [55, 103] },
   "params": {
     "body.hill": 3200,
     "bow.pressure": 0.15,

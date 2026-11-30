@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Solo Espressivo",
   "category": "Violin",
+  "zone": { "key": [55, 103] },
   "params": {
     "vib.depth": 28,
     "vib.rate": 6.2,

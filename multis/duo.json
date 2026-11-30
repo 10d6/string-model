@@ -1,0 +1,14 @@
+{
+  "format": "sk.multi",
+  "version": 1,
+  "synth": "string-model",
+  "name": "Duo",
+  "parts": [
+    { "preset": "init" },
+    { "preset": "cello" }
+  ],
+  "zones": [
+    { "part": 0, "key": [55, 103] },
+    { "part": 1, "key": [36, 54] }
+  ]
+}

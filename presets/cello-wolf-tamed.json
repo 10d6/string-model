@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Cello, Wolf Tamed",
   "category": "Cello",
+  "zone": { "key": [36, 88] },
   "params": {
     "instrument": 1,
     "body.wolf": 1

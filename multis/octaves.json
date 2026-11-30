@@ -1,0 +1,14 @@
+{
+  "format": "sk.multi",
+  "version": 1,
+  "synth": "string-model",
+  "name": "Octaves",
+  "parts": [
+    { "preset": "init" },
+    { "preset": "cello", "level": -2 }
+  ],
+  "zones": [
+    { "part": 0, "key": [55, 100] },
+    { "part": 1, "key": [55, 100], "transpose": -12 }
+  ]
+}

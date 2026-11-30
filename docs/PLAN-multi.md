@@ -3,8 +3,8 @@
 The plan for making String Model a multi: duets (violin and cello, split
 or layered), quartets by MIDI channel (once the viola exists), and fuller
 unison sounds like a small section. Re-assessed against synthkit 40e6ea3
-(#52), with measurements. Status: **M1 done (#44); M2 done (this PR);
-M3–M6 next**.
+(#52), with measurements. Status: **M1 done (#44); M2 done (#45); M3 in
+this PR; M4–M6 next**.
 
 ## The owner's decisions
 
@@ -135,7 +135,30 @@ a single violin left silent also stops costing CPU.
   not bit-identity, since tails differ at −110 dB).
 - Measure again: an idle part should cost close to nothing.
 
-### M3. Turn multis on: zone gain, zones, the key check per voice
+### M3. Turn multis on: zone gain, zones, the key check per voice (this PR)
+
+Done as planned, plus two additions: `multis/octaves.json`, a layer, so CI
+stresses both a split and a layer; and the radiation built once per process
+(start-up). Measured:
+
+- `--check`: one part equals the engine for every preset, and a −12 dB zone
+  is the same render × 0.251, to −96 dB.
+- A keyswitch below both zones reaches both instruments
+  (`tests/multi-keyswitch-split.json`).
+- Strict stress on both multis: clean.
+- Renders of the existing tests: bit-identical.
+- **Start-up**: at first, the page took 1.0–1.3 s from the first click to
+  the first sound (`main`: 0.2–0.35 s), ~93% of it the kit's reverb built
+  9 times, and the kit's browser test failed on it. Fixed in String Model:
+  the reverb and the library-mic convolvers are built once and copied into
+  each voice, as the radiation is. The first sound now comes 250–330 ms
+  after the audio starts (was 820–970 ms). That passed here but not on
+  GitHub's slower runners, because of the bus's own reverb build. synthkit
+  #53 (S10) then shared the reverb's spaces across instances and added
+  `wa::Convolver::shareImpulse`. String Model now uses those instead of
+  copying, and the first sound comes ~230–285 ms after the audio starts.
+
+What was planned:
 
 - **`"multi": true`.**
 - **Zone gain as a plain level.** `processEvents` keeps each note-on's

@@ -4,6 +4,7 @@
   "patchVersion": 1,
   "name": "Con Sordino",
   "category": "Violin",
+  "zone": { "key": [55, 103] },
   "params": {
     "body.mute": 1,
     "vib.depth": 12,

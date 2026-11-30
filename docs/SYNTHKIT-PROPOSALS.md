@@ -6,7 +6,7 @@ synthkit PR (API.md updated with the code, as always). Afterwards String
 Model moves its submodule in its own PR (String Model's
 `docs/PLAN-multi.md` is the plan on that side).
 
-## Status (synthkit 40e6ea3, String Model PR M1)
+## Status (synthkit 237117c, String Model PR M3)
 
 | | | |
 |---|---|---|
@@ -18,7 +18,9 @@ Model moves its submodule in its own PR (String Model's
 | S2 part index | dropped | the owner's call: String Model's Player parameter is set by hand (M5) |
 | S7 idle parts | not needed | String Model does it itself (M2) |
 | S8 lit keys | open | cosmetic |
-| **S9 non-ASCII text in `synth.json`** | **open (new)** | see below |
+| S9 non-ASCII text in `synth.json` | done | synthkit #53 (UTF-8 as written) |
+| S10 `dsp::Reverb::prepare` cost in a multi | done | #53: the spaces built once per process; `wa::Convolver::shareImpulse`. String Model's copy workaround is gone |
+| S11 widget `ctx.onMessage` options | done | #53 |
 
 ## Background: String Model
 
@@ -200,6 +202,70 @@ workaround is JSON escapes (`"Martel\u00e9"`), which the page and the
 engine decode correctly. Fix: write the bytes as `unsigned char` (or cast
 each, or use a string literal with `\x` escapes), and add a non-ASCII name to
 `examples/basic`'s `synth.json` (and a preset) so `--check` covers it.
+
+## S10. `dsp::Reverb::prepare` builds every space in every instance
+
+**Found in String Model's M3** (turning `features.multi` on). A multi
+prepares all 8 parts up front, plus the bus. Each part's synth prepares its
+own `dsp::Reverb`, and `Reverb::prepare` builds all five spaces' image-source
+early reflections and levels them. In a String Model multi that is 9 reverbs,
+and callgrind puts `Reverb::prepare` at **~93% of the multi's start-up**
+(after String Model cached its own expensive part, the radiation's
+calibration).
+
+- **Natively**: a String Model multi starts in ~0.57 s against ~0.1 s for one
+  part.
+- **In the page**: from the first click to the first sound, `main` (one
+  part) takes 0.2–0.35 s and the multi 1.0–1.3 s.
+- That makes the kit's `browser-test.cjs` fail ("computer keyboard didn't
+  start voices": the first chord is checked 500 ms after the audio starts,
+  before the parts are ready). It also means a second's silence at the first
+  click.
+
+**Wanted**: the spaces depend only on `(sampleRate, weightHz)` and are
+read-only once built. Build them **once per process** for each pair and
+share them across every `dsp::Reverb` (a static cache, guarded by a mutex
+natively; the page's engine is single-threaded, and wasm32-wasi has no
+`std::mutex`). Each instance keeps only its own delay lines and convolver
+state. Then a multi costs one reverb's build, not nine.
+
+- **Measure**: `examples/basic` as a multi of 8 parts, start-up before and
+  after, native and in the page.
+- **Test**: a reverb's renders bit-identical before and after.
+
+(Building the spaces lazily, at a part's first use, would also work, but it
+would allocate outside `prepare`.)
+
+**The workaround in String Model (M3, #46), and the doc it needs.** String
+Model builds one `dsp::Reverb` (and its library-mic `wa::Convolver`s) per
+process and **copies** the prepared object into each voice. In the page,
+the first sound now comes 250–330 ms after the audio starts, against
+820–970 ms before, so the browser test passes. This relies on a copy of a
+prepared `dsp::Reverb` or `wa::Convolver` being a deep, independent copy
+(no pointers into the original). The renders show it is: bit-identical,
+with two voices running their rooms and convolvers at once. But API.md
+doesn't say so. **Please document it** (§8a, §8b: "copyable; a copy is
+independent and needs no `prepare`"), or say it isn't safe, and String
+Model will go back to preparing each one.
+
+**Why the shared spaces are still needed (M3 still fails CI).** After the
+workaround a String Model multi starts in 1.61G instructions (callgrind),
+against ~1.0G for one voice on `main`. The difference is the bus's own
+`Reverb::prepare` (0.62G), which String Model can't reach. String Model's
+own prototype is another 0.62G, and its radiation 0.25G. This workspace
+passes the browser test at 250–330 ms after the audio starts, but GitHub's
+runners are slower and fail it (CI run 46301050069). With the spaces shared,
+the bus and String Model's room cost one build together, and a multi
+starts in about what one voice does today.
+
+## S11. A widget's `ctx.onMessage` and `{ parts: "all" }` (doc)
+
+§9b documents `sk.onMessage(id, fn, { parts: "all" })`, and §9 lists a
+widget's `ctx.onMessage(messageId, fn)` without the options. String Model's
+key-check widget (a `sk.widget`) passes `{ parts: "all" }` so it can name
+the voice. Say whether the widget's version takes it too. If it doesn't,
+the widget hears only the selected voice, which still works, but without
+the voice's number.
 
 ## Already done in the kit (no action)
 

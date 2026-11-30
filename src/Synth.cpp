@@ -7,6 +7,10 @@
 // processEvents hands the notes and controllers to the instrument; the kit's
 // voices are silent placeholders that only track the keys. See docs/MODEL.md
 // and, for how a key event is routed, model/Keys.h and docs/MODEL.md "Keys".
+#include <memory>
+#if !defined(__wasi__)
+#include <mutex>
+#endif
 #include <synthkit/synth.h>
 
 #include <algorithm>
@@ -181,26 +185,12 @@ struct StringModel : Synth {
       Body& b = body_[k];
       const sm::InstrumentDef& d = sm::instrumentDef(k);
       b.inst.prepare(sr_, d);
-      b.rad.prepare(static_cast<float>(sr_), d.radiationHz, d.radiationDb, d.radiationCount, d.bodySeed ^ 0x9e3779b9u, d.hill.hz,
-                    d.radiationLowCut, d.shape);
+      b.rad = preparedRadiation(k, sr_);
       // The CC0 library-mic responses (bridge force -> recording): the solo
-      // violin, the cello section (KB §12.7).
-      const LibraryIr& ir = kLibraryIr[k];
-      auto l = resampleIr(ir.left, ir.leftLen, ir.rate, sr_);
-      auto r = resampleIr(ir.right, ir.rightLen, ir.rate, sr_);
-      auto m = resampleIr(ir.smooth, ir.smoothLen, ir.rate, sr_);
-      // The IRs are peak-normalised; scale so their sum keeps a level that is
-      // independent of the sample rate.
-      const float rateGain = static_cast<float>(48000.0 / sr_);
-      for (auto* v : {&l, &r, &m})
-        for (float& x : *v) x *= rateGain;
-      const std::size_t n = std::max(l.size(), r.size());
-      l.resize(n, 0.f);
-      r.resize(n, 0.f);
-      const float* st[2] = {l.data(), r.data()};
-      b.stereoIr.setImpulse(st, 2, static_cast<int>(n), sr_, false);
-      const float* mo[1] = {m.data()};
-      b.smoothIr.setImpulse(mo, 1, static_cast<int>(m.size()), sr_, false);
+      // violin, the cello section (KB §12.7). Loaded once per process.
+      const LoadedIrs& irs = preparedIrs(k, sr_);
+      b.stereoIr.shareImpulse(irs.stereo);
+      b.smoothIr.shareImpulse(irs.smooth);
     }
     cur_ = 0;
     old_ = -1;
@@ -209,7 +199,7 @@ struct StringModel : Synth {
     tailLen_ = static_cast<int>(kSwitchTail * sr_);
     muteSmooth_ = 0.f;
     radTick_ = 0;
-    reverb_.prepare(sr_, 1200);
+    reverb_.prepare(sr_, 1200);  // the kit builds the spaces once per process (API.md §8b)
     queued_ = 0;
     blockPos_ = 0;
     clock_ = 0;
@@ -222,6 +212,9 @@ struct StringModel : Synth {
     repressed_ = -1;
     pitchBend_ = 0.f;
     pressureAt_ = 0.f;
+    for (float& g : keyGain_) g = -1.f;
+    gainTarget_ = gainNow_ = 1.f;
+    gainRate_ = 1.f - std::exp(-1.f / (0.003f * static_cast<float>(sr_)));
   }
 
   // Every incoming event is routed here: notes through Keys (model/Keys.h),
@@ -311,20 +304,47 @@ struct StringModel : Synth {
       const auto& t = transport_;
       p.setMeter(t.playing ? sm::metricStrength(e.beat - t.barStart, t.timeSigNum, t.timeSigDen) : -1.f);
       p.noteOn(e.note, e.vel, pc_);
+      noteGain(e.note, e.gain);
     } else if (e.isNoteOff()) {
       p.noteOff(e.note, e.type == MidiEvent::Type::NoteOff && e.vel > 0.f ? e.vel : 64.f / 127.f, pc_);
+      noteGain(e.note, -1.f);
     } else if (e.type == MidiEvent::Type::PitchBend) {
       pitchBend_ = e.value;
     } else if (e.type == MidiEvent::Type::ChannelPressure || e.type == MidiEvent::Type::PolyPressure) {
       pressureAt_ = e.value;
     } else if (e.isCC(123)) {
       p.allNotesOff();  // All notes off: the bow lifts, the strings ring on
+      for (float& g : keyGain_) g = -1.f;
     } else if (e.isCC(120)) {
+      for (float& g : keyGain_) g = -1.f;
       // Stop all sound: the strings fade over kCutFade, then are reset (the
       // body and room ring out their short tails).
       p.allNotesOff();
       if (cut_ < 0) cut_ = 0;
     }
+  }
+
+  // A zone's gain (MidiEvent::gain, API.md §5b: a multi's fades and zone
+  // levels): plain volume, the owner's choice, so it never touches the bow
+  // (less force would change the tone). Each key down keeps its note-on's
+  // gain (-1: up), and the instrument's output, the bridge force before the
+  // body (so the room follows), is scaled by the loudest key down's, ramped
+  // over ~3 ms between overlapping notes (gainNow_), set at once for a note
+  // with no other key down. With no key down it keeps the last: a ringing
+  // string stays at its note's level. Outside a multi every gain is 1 and the
+  // ramp stays exactly at 1.
+  void noteGain(int note, float gain) {
+    if (note < 0 || note > 127) return;
+    float before = -1.f;  // the loudest other key down
+    for (int n = 0; n < 128; ++n)
+      if (n != note) before = std::max(before, keyGain_[n]);
+    keyGain_[note] = gain;
+    const float most = std::max(before, gain);
+    if (most < 0.f) return;
+    gainTarget_ = most;
+    // A note with no other key down starts at its own level (no ramp into
+    // its attack); between overlapping notes the level ramps.
+    if (gain >= 0.f && before < 0.f) gainNow_ = gain;
   }
 
   // The end of Stop all sound: the strings (and the performer) start afresh.
@@ -492,6 +512,8 @@ struct StringModel : Synth {
         continue;
       }
       asleep_ = false;
+      gainNow_ += (gainTarget_ - gainNow_) * gainRate_;
+      force *= gainNow_;
       if (cut_ >= 0) {
         // Stop all sound: a raised-cosine fade of the strings, then a reset.
         force *= 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(cut_) / static_cast<float>(cutLen_));
@@ -581,6 +603,76 @@ struct StringModel : Synth {
   }
 
  private:
+  // A radiation as prepared (its modes built and calibrated: a quarter of a
+  // part's start-up) depends only on the instrument and the sample rate, so
+  // every part of a multi, and every plugin instance, copies one built once.
+  // prepare() may lock and allocate (API.md §4a); this is its only lock.
+  static const sm::Radiation& preparedRadiation(int k, double sr) {
+    struct Entry {
+      int k;
+      double sr;
+      std::unique_ptr<sm::Radiation> rad;
+    };
+#if !defined(__wasi__)  // the page's engine is single-threaded (no std::mutex there)
+    static std::mutex lock;
+    std::lock_guard<std::mutex> hold(lock);
+#endif
+    static std::vector<Entry> built;
+    for (const Entry& e : built)
+      if (e.k == k && e.sr == sr) return *e.rad;
+    const sm::InstrumentDef& d = sm::instrumentDef(k);
+    auto rad = std::make_unique<sm::Radiation>();
+    rad->prepare(static_cast<float>(sr), d.radiationHz, d.radiationDb, d.radiationCount, d.bodySeed ^ 0x9e3779b9u, d.hill.hz,
+                 d.radiationLowCut, d.shape);
+    built.push_back({k, sr, std::move(rad)});
+    return *built.back().rad;
+  }
+
+  // The library-mic responses, loaded (IRs resampled, partitions
+  // transformed): the same for every voice, so loaded once per process, and
+  // each voice's convolvers share them (wa::Convolver::shareImpulse, API.md
+  // §8a: read-only, with state of their own).
+  struct LoadedIrs {
+    int k;
+    double sr;
+    wa::Convolver stereo, smooth;
+  };
+  static const LoadedIrs& preparedIrs(int k, double sr) {
+#if !defined(__wasi__)
+    static std::mutex lock;
+    std::lock_guard<std::mutex> hold(lock);
+#endif
+    static std::vector<std::unique_ptr<LoadedIrs>> built;
+    for (const auto& e : built)
+      if (e->k == k && e->sr == sr) return *e;
+    auto made = std::make_unique<LoadedIrs>();
+    LoadedIrs& e = *made;
+    e.k = k;
+    e.sr = sr;
+    {
+      // The CC0 library-mic responses (bridge force -> recording): the solo
+      // violin, the cello section (KB §12.7).
+      const LibraryIr& ir = kLibraryIr[k];
+      auto l = resampleIr(ir.left, ir.leftLen, ir.rate, sr);
+      auto r = resampleIr(ir.right, ir.rightLen, ir.rate, sr);
+      auto m = resampleIr(ir.smooth, ir.smoothLen, ir.rate, sr);
+      // The IRs are peak-normalised; scale so their sum keeps a level that is
+      // independent of the sample rate.
+      const float rateGain = static_cast<float>(48000.0 / sr);
+      for (auto* v : {&l, &r, &m})
+        for (float& x : *v) x *= rateGain;
+      const std::size_t n = std::max(l.size(), r.size());
+      l.resize(n, 0.f);
+      r.resize(n, 0.f);
+      const float* st[2] = {l.data(), r.data()};
+      e.stereo.setImpulse(st, 2, static_cast<int>(n), sr, false);
+      const float* mo[1] = {m.data()};
+      e.smooth.setImpulse(mo, 1, static_cast<int>(m.size()), sr, false);
+    }
+    built.push_back(std::move(made));
+    return *built.back();
+  }
+
   // Sleep (docs/MODEL.md "Sleep"): once the instrument's whole sound (strings,
   // body, room) has stayed under kSleepLevel for kSleepAfter with no key down,
   // no bow on a string, no Instrument switch fading and no Stop all sound in
@@ -658,6 +750,8 @@ struct StringModel : Synth {
   Transport transport_{};
   int queued_ = 0, blockPos_ = 0;
   float pitchBend_ = 0.f, bendSmooth_ = 0.f, pressureAt_ = 0.f;
+  float keyGain_[128];
+  float gainTarget_ = 1.f, gainNow_ = 1.f, gainRate_ = 0.f;
   float dryL_[32]{}, dryR_[32]{}, wetL_[32]{}, wetR_[32]{};
   float feedL_[32]{}, feedR_[32]{};  // the radiation's room feed (Modelled)
   float trim_ = 0.f;                 // the distance trim at the end of the last block
