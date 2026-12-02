@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <vector>
 
 #ifdef SM_KEYCHECK_STRICT
@@ -57,6 +58,39 @@ std::vector<float> resampleIr(const float* x, int n, double from, double to) {
   std::vector<float> y(static_cast<std::size_t>(m), 0.f);
   const double cutoff = std::min(1.0, ratio) * 0.97;  // of the lower Nyquist
   const int half = 32;
+  // Whole-number rates in a small ratio (48 -> 44.1 kHz: 160/147): the output
+  // positions fall on q phases between source samples, so each phase's 64
+  // weights are computed once (the browser prepares every instrument's IRs
+  // when audio starts, and this was most of it at 44.1 kHz). The same sum;
+  // the weights differ from the direct form's only in the last bits.
+  const long long fi = std::llround(from), ti = std::llround(to);
+  if (std::fabs(from - static_cast<double>(fi)) < 1e-9 && std::fabs(to - static_cast<double>(ti)) < 1e-9) {
+    const long long g = std::gcd(fi, ti), p = fi / g, q = ti / g;  // t = i p / q source samples
+    if (q <= 4096) {
+      std::vector<double> wt(static_cast<std::size_t>(q) * 2 * half);
+      for (long long r = 0; r < q; ++r)
+        for (int j = 0; j < 2 * half; ++j) {
+          const double d = static_cast<double>(r) / static_cast<double>(q) + (half - 1 - j);  // t - k, k = c - half + 1 + j
+          const double arg = 3.141592653589793 * d * cutoff;
+          const double sinc = d == 0 ? 1.0 : std::sin(arg) / arg;
+          const double w = 0.5 + 0.5 * std::cos(3.141592653589793 * d / half);
+          wt[static_cast<std::size_t>(r * 2 * half + j)] = sinc * w * cutoff;
+        }
+      for (int i = 0; i < m; ++i) {
+        const long long ip = static_cast<long long>(i) * p;
+        const int c = static_cast<int>(ip / q);
+        const double* wr = &wt[static_cast<std::size_t>((ip % q) * 2 * half)];
+        double acc = 0;
+        for (int j = 0; j < 2 * half; ++j) {
+          const int k = c - half + 1 + j;
+          if (k < 0 || k >= n) continue;
+          acc += x[k] * wr[j];
+        }
+        y[static_cast<std::size_t>(i)] = static_cast<float>(acc);
+      }
+      return y;
+    }
+  }
   for (int i = 0; i < m; ++i) {
     const double t = i / ratio;  // position in source samples
     const int c = static_cast<int>(std::floor(t));
