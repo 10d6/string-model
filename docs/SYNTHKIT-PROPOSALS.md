@@ -283,6 +283,30 @@ Nice to have: the part's `sendDb` in `BusInfo`, so a synth's distance trim
 can include it (String Model takes a Send as moving the balance, which is
 fine).
 
+## S13. The browser test's first chord sits at the edge on CI (the reverb's build)
+
+**Found in String Model's Phase 10** (a third instrument). `browser-test.cjs`
+checks for voices 500 ms after the first keys. Timed on GitHub's runners
+(Chromium at 44.1 kHz, first key to the first voice; a temporary CI step):
+`main` takes **510–525 ms**, so the check already fails some runs on `main`.
+The viola first made it 560–580 ms. String Model then took its own
+start-up down by 40% (the radiation's calibration computed ahead, the
+library-mic IRs resampled by phase, the radiation's sphere loop hoisted;
+all bit-identical). That brought it back to about `main`'s 520–550 ms, but no
+lower: in the page, String Model's share no longer decides it.
+
+Natively at 44.1 kHz (callgrind, one part), `dsp::Reverb::prepare`'s
+`buildReverbSpace` is now **80%** of String Model's start-up (577M of 724M
+instructions). It is built once per process, but that one build is most of
+the page's wait for the first note.
+
+**Wanted** (either):
+- A cheaper first build: build the space in use at `prepare` and the
+  others in the first few blocks after it (or precompute the image sources
+  per rate at build time).
+- A browser test that waits for the engine's first processed block before
+  it starts the 500 ms (or polls up to a second), so it measures the keys,
+  not the reverb's build.
 ## Already done in the kit (no action)
 
 From String Model's old "Waiting on synthkit" list: diagnostics on *Stop all
