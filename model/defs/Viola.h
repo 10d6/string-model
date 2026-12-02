@@ -49,10 +49,19 @@ inline const InstrumentDef& viola() {
         // B1+ 455 Hz (451-463 reported). Effective masses 1.2-1.5x the
         // violin's (no measurement; peak = Q / (m w)). Above them the
         // violin's 660-1150 Hz modes x 0.8 [T].
+        // B1- (10.3): 0.3 s/kg at the C (m_eff ~60 g), weighted C 1 / G 0.9 /
+        // D 0.6 / A 0.5 (a viola's wolf is strongest high on the C and on the
+        // G, weaker on the D, viola doc §5; the order as the cello's wolf
+        // mode, Zhang et al.) [T]. At the violin-like 0.14 no note wolfs at
+        // all; even at 0.9 s/kg the G string only narrows its window (no
+        // beating): the viola's strings are too light (Z0 |Y| ~0.1 at the C,
+        // the cello's G 0.14, its C 0.25). At 0.3 the C's F4 slips more than
+        // once per period at ff, a note that won't speak cleanly, which the
+        // Wolf Eliminator cures (tools/wolf_check.py --instrument viola).
         {
             {230.f, 40.f, 0.025f},
             {320.f, 30.f, 0.025f},
-            {360.f, 40.f, 0.140f},
+            {360.f, 40.f, 0.3f, {1.f, 0.9f, 0.6f, 0.5f}},
             {400.f, 40.f, 0.040f},
             {455.f, 40.f, 0.160f},
             {530.f, 30.f, 0.055f},
@@ -104,6 +113,11 @@ inline const InstrumentDef& viola() {
     v.betaFloorA[0] = 0.045f;
     // The wolf (viola doc §5: E-F#4, on the G and the high C) sits on B1-.
     v.wolfMode = 2;
+    // The body-force term (the assistant presses harder on notes on a body
+    // resonance) at the cello's gentler setting: the violin's 25 counted most
+    // notes of these heavier strings and leaned into B1- (calibrate_force.py
+    // unchanged, mean margin 0.56).
+    v.bodyForceK = 4.f;
     return v;
   }();
   return d;
