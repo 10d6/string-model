@@ -626,6 +626,13 @@ research alone, with the violin's player:
   Directivity: omni to the 500 Hz octave, the beam from 1 kHz (2-4 kHz DI
   ~7 dB). Presets: Small & Bright (Voice +7%, Air −2, Brilliance +2) and
   Large & Dark (Voice −7%, Air +2, Brilliance −2), the viola doc's body sizes.
+- Pizzicato (10.5): the second polarisation longer and weaker than the
+  violin's (4x the string's T60 at 0.3 of its level): the two-stage decay
+  against both Iowa violas scores 0.92 (the violin's values 1.50; the late
+  stage −43 vs −29 dB/s, was −68). As on the cello, fitting the envelope
+  further pulls each partial's decay off the recordings (the 10.2 loss fit
+  leans on the second polarisation): stopped partials now ring ~30% longer
+  than the recordings' below 2 kHz.
 - String balance: at ff the synth's C, G and D are +6.9, +3.2 and +3.1 dB
   over its A; the Iowa 2012 viola's +4.6, +3.4, +3.6 (first octave per
   string), the pre-2012 one's −0.5, −2.1, −0.5. Left as it is.

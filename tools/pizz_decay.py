@@ -11,6 +11,8 @@ python3 tools/pizz_decay.py "<VSCO>/Strings/Solo Violin/Pizz"
 The cello against the Iowa MIS pizzicato (anechoic: the synth without its
 room; each note on the string it was recorded on, tools/iowa.py):
 python3 tools/pizz_decay.py --iowa ~/data/iowa/cello/wav/pizz [--dyn mf,ff] [--param id=value ...]
+The viola against both Iowa violas (folders comma-separated):
+python3 tools/pizz_decay.py --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz
 """
 import glob
 import os
@@ -38,7 +40,8 @@ def rates(sr, x):
 def iowa_main(args):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import iowa
-    d = args[args.index("--iowa") + 1]
+    dirs = [os.path.expanduser(p) for p in args[args.index("--iowa") + 1].split(",") if p]
+    inst_index = {"cello": 1, "viola": 2}
     dyns = args[args.index("--dyn") + 1].split(",") if "--dyn" in args else ["mf", "ff"]
     over = {}
     for i, a in enumerate(args):
@@ -47,7 +50,8 @@ def iowa_main(args):
             over[k] = float(v)
     vel = {"pp": 40, "mf": 80, "ff": 115}
     err, rows = [], []
-    for f in sorted(os.listdir(d)):
+    files = [(d, f) for d in dirs for f in sorted(os.listdir(d))]
+    for d, f in files:
         info = iowa.parse(f)
         if not info or info[2] not in dyns:
             continue
@@ -58,7 +62,7 @@ def iowa_main(args):
             seg = x[int(max(0, t0 - 0.05) * sr):int(t1 * sr)]
             r = rates(sr, seg)
             srs, y = render({"patch": "init", "length": 2.0,
-                             "params": {"instrument": 1, "artic": 4, "room.mix": 0, "string.select": st + 1, **over},
+                             "params": {"instrument": inst_index.get(info[0], 1), "artic": 4, "room.mix": 0, "string.select": st + 1, **over},
                              "events": [{"t": 0.05, "on": n, "vel": vel[dyn]}, {"t": 1.9, "off": n}]})
             sy = rates(srs, y)
             rows.append((dyn, n, st, sy, r))

@@ -112,6 +112,16 @@ inline const InstrumentDef& viola() {
     v.limitBeta = true;
     v.betaFloorA[0] = 0.045f;
     // The wolf (viola doc §5: E-F#4, on the G and the high C) sits on B1-.
+    // Pizzicato's second polarisation (10.5, tools/pizz_decay.py --iowa on
+    // both Iowa violas, mf/ff, 90 notes): the violin's (2.5x the string's
+    // T60, as loud as the horizontal) let the second stage fall at -68 dB/s
+    // (Iowa -29) and score 1.50. A longer, weaker one carries the slow stage:
+    // 4x at 0.3 scores 0.92 (early -118 / -107, late -43 / -29 dB/s, level at
+    // 1 s -55.6 / -51.3 dB). Longer still fits the envelope better (6x at 0.2:
+    // 0.83) but, as on the cello, pulls every partial's decay off the
+    // recordings (partial_q.py, stopped Q 1-2 kHz 409 vs 224; at 4x 289) [T].
+    v.vertT60 = 4.f;
+    v.vertGain = 0.3f;
     v.wolfMode = 2;
     // The body-force term (the assistant presses harder on notes on a body
     // resonance) at the cello's gentler setting: the violin's 25 counted most
