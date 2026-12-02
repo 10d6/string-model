@@ -498,12 +498,14 @@ class Radiation {
     }
     // The overall shape's rms over the sphere, per mode (a 256-point
     // Fibonacci sphere), so each pattern keeps unit mean power.
+    float fib[256][3];
+    for (int i = 0; i < 256; ++i) fibonacci(i, 256, fib[i]);
     for (auto& m : modes_) {
       double p = 0;
+      const EnvTerms et = envTerms(m.hz);
       for (int i = 0; i < 256; ++i) {
-        float d[3];
-        fibonacci(i, 256, d);
-        const float g = envelope(m.hz, d);
+        const float* d = fib[i];
+        const float g = envelope(et, d);
         p += static_cast<double>(g) * g;
       }
       m.envNorm = static_cast<float>(1.0 / std::sqrt(p / 256.0));
@@ -536,19 +538,34 @@ class Radiation {
   // and at 2-6.3 kHz the bottom elevations are considerably weaker. Gain
   // (linear) toward unit direction d in the player's frame (x front, y the
   // player's left, z up) [T: kBeamDb, kFloorDb, the axis].
-  float envelope(float hz, const float d[3]) const {
-    const float w = std::clamp(std::log2(hz / shape_.beamFromHz) / 2.f, 0.f, 1.f);  // violin: 0 at 1 kHz .. 1 at 4 kHz+
-    const float ce = std::cos(shape_.beamEl), se = std::sin(shape_.beamEl);
+  // The envelope's terms that depend only on the frequency (so a loop over
+  // directions computes them once: the same arithmetic as envelope()).
+  struct EnvTerms {
+    float w, ce, se, wf, ws;
+  };
+  EnvTerms envTerms(float hz) const {
+    EnvTerms t;
+    t.w = std::clamp(std::log2(hz / shape_.beamFromHz) / 2.f, 0.f, 1.f);  // violin: 0 at 1 kHz .. 1 at 4 kHz+
+    t.ce = std::cos(shape_.beamEl);
+    t.se = std::sin(shape_.beamEl);
+    t.wf = std::clamp(std::log2(hz / 1500.f) / 0.5f, 0.f, 1.f) * std::clamp(std::log2(9000.f / hz) / 0.5f, 0.f, 1.f);
+    t.ws = std::clamp(std::log2(hz / 700.f) / 1.1f, 0.f, 1.f);
+    return t;
+  }
+  float envelope(float hz, const float d[3]) const { return envelope(envTerms(hz), d); }
+  float envelope(const EnvTerms& t, const float d[3]) const {
+    const float w = t.w;
+    const float ce = t.ce, se = t.se;
     const float cosg = d[0] * ce + d[2] * se;
     float db = w * kBeamDb * (cosg - 1.f);
-    const float wf = std::clamp(std::log2(hz / 1500.f) / 0.5f, 0.f, 1.f) * std::clamp(std::log2(9000.f / hz) / 0.5f, 0.f, 1.f);
+    const float wf = t.wf;
     db -= wf * kFloorDb * std::max(0.f, -d[2]);
     // The player (KB §12.3d; directions per instrument, RadiationShape): the
     // violinist's head and chin above the violin and toward the player's
     // right, the torso behind and below, shade the treble in those
     // directions: up to kHeadDb / torsoDb above ~1.5 kHz, fading in from
     // 700 Hz, over cones of ~40 / ~50 degrees [T].
-    const float ws = std::clamp(std::log2(hz / 700.f) / 1.1f, 0.f, 1.f);
+    const float ws = t.ws;
     auto cone = [&](const float* a, float halfCos) {
       const float c = d[0] * a[0] + d[1] * a[1] + d[2] * a[2];
       return std::clamp((c - halfCos) / (1.f - halfCos), 0.f, 1.f);
