@@ -1,0 +1,21 @@
+const { chromium } = require("playwright");
+(async () => {
+  const url = "file://" + process.argv[2];
+  const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+  const page = await browser.newPage();
+  await page.goto(url);
+  await page.waitForFunction(() => window.synthkit && window.synthkit.model, null, { timeout: 15000 });
+  await page.waitForTimeout(300);
+  const tc = Date.now();
+  await page.mouse.click(5, 5);
+  await page.waitForFunction(() => window.synthkit.app.audio.running, null, { timeout: 10000 });
+  const tr = Date.now() - tc;
+  await page.evaluate(() => window.synthkit.prefs.set({ warnUnsaved: false }));
+  const wait = async () => { const t0 = Date.now(); for (let j = 0; j < 300; j++) { const v = await page.evaluate(() => window.synthkit.app.voices.textContent); if (/^[1-9]/.test(v)) return Date.now() - t0; await page.waitForTimeout(5); } return -1; };
+  const waitOff = async () => { for (let j = 0; j < 300; j++) { const v = await page.evaluate(() => window.synthkit.app.voices.textContent); if (!/^[1-9]/.test(v)) return; await page.waitForTimeout(5); } };
+  await page.keyboard.down("a"); const a = await wait(); await page.keyboard.up("a"); await waitOff();
+  await page.waitForTimeout(1000);
+  await page.keyboard.down("d"); const b = await wait();
+  console.log(`click->running ${tr} ms, first key ${a} ms, later key ${b} ms`);
+  await browser.close();
+})();
