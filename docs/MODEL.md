@@ -573,9 +573,23 @@ research alone, with the violin's player:
   0.325 / 0.226 / 0.181 kg/s (C G D A), Z_R 3.5 Z₀ as the violin's. The A,
   D and G carry the violin's G, D and A impedances; the C is 1.5x the violin
   G, half the cello G.
-- Losses: the measured totals of both Iowa violas' pizzicato as the string's
-  own (σ_L 1.5/s, σ_H 20/s, f_T 1.3 kHz; the finger 5 / 17/s), to be
-  refitted with `partial_q.py` (10.2): the body adds losses.
+- Losses (10.2), fitted to both Iowa violas' pizzicato (mf/ff, 1,064
+  stopped partials; `partial_q.py --instrument viola`): σ_L 2.5/s, σ_H 22/s,
+  f_T 1.3 kHz, the finger 14 / 38/s: the stopped notes' median Q per band
+  within 10% of the recordings' up to 4 kHz. In this model the finger's
+  rates count for less than they say (the measured totals as the string's
+  own decayed 1.5-2x too slowly), so they are fitted, not taken from the
+  viola doc's shelf. Open strings: too few partials to fit (2-17 per band).
+- Playing (10.2, `calibrate_force.py --instrument viola`: every cell
+  straddles Pressure 0, mean margin 0.53): the violin's law on the G, D and
+  A with more force at ff (ffLift 0.9 / 0.6 / 0.6) and a little less on the
+  G at pp; the C's bow is held at or under 0.25 m/s (`InstrumentDef::vbMax`)
+  and no nearer the bridge than beta 0.045, with ffLift 1.0 and ppLift −0.6.
+  At 0.35 m/s the C has no Helmholtz window below beta 0.11, and none at
+  0.5 (`window_map.py --instrument viola`); a contact floor rising with
+  speed (the cello's way) held ff in its window but made it quieter than mf,
+  as the sustain slows the bow and keeps the contact point. With the cap,
+  pp→ff on the C is 8.5 dB (Iowa 9.6).
 - Body (viola doc §3.1, §9): A0 230 Hz, a weak CBR 320, B1− 360 (both Iowa
   violas peak at 361 Hz), a weak A1 400, B1+ 455, then the violin's
   660-1150 Hz modes x 0.8 and its dense band x 0.8 (from 1.05 kHz); the

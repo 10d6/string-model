@@ -77,7 +77,8 @@ details: [MODEL.md](MODEL.md).
 | — | synthkit sync (5c5ffd5 → 195ed02, #37–#46), multis off: renders bit-identical; the voice strip replaces the Output panel; keyswitches stay put under its Transpose; preset categories (Violin, Cello) | #43 |
 | 9 | Several players (synthkit multis): duets, quartets, small sections. Plan and measurements: `docs/PLAN-multi.md` (M1–M6) | M1 #44; M2 #45; M3 #46; M4 #47; M5 (Players): this PR |
 | 10 | Viola: the third `InstrumentDef`, from instrument-research `viola_modelling_data.md` and the two Iowa violas. Six PRs, below ("Phase 10: the viola") | in progress |
-| 10.1 | Plumbing and a first viola from the research: `Viola.h`, the Iowa 2012 library-mic IR (stereo) and a first radiation target from it, the switch, tools and CI; the violin and cello bit-identical | this PR |
+| 10.1 | Plumbing and a first viola from the research: `Viola.h`, the Iowa 2012 library-mic IR (stereo) and a first radiation target from it, the switch, tools and CI; the violin and cello bit-identical | #49 |
+| 10.2 | Strings and the bowing window: losses fitted to both Iowa violas' pizzicato (stopped Q within 10% per band); the playability assistant calibrated (every cell straddles 0); the C's bow speed capped (`vbMax`) so ff is louder than mf; open-string allowance; `iowa.py` reads both viola layouts; `partial_q.py` counts open strings by string | this PR |
 
 ## Next
 

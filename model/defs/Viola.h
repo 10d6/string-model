@@ -35,7 +35,7 @@ inline const InstrumentDef& viola() {
         // their own losses in the model: refitted with tools/partial_q.py in
         // 10.2. (1.2/s left plucked open strings ringing past the stress
         // test's 8 s.)
-        {1.5f, 20.f, 1300.f, 5.f, 17.f, 0.1f},
+        {2.5f, 22.f, 1300.f, 14.f, 38.f, 0.1f},
         0.64f,  // hair length: a viola bow is about a violin bow's length (74-75 cm, viola doc §4.2)
         // The violin's force law (Demoucron, KB §11.5), scaled per string by
         // Z0 (forceZExp): the viola's A, D and G sit in the violin's range.
@@ -67,9 +67,9 @@ inline const InstrumentDef& viola() {
         1050.f, 6000.f, 120.f,  // the violin's dense band x 0.8 [T]
         0x710a5u,
         {1.f, 1.f, 1.f, 1.f},
-        {0.6f, 0.6f, 0.3f, 0.3f},  // ff lift: the violin's G on the C and G, its D/A on the D and A [T]
-        {0.f, 0.f, 0.f, 0.f},
-        {15.f, 15.5f, 10.3f, 11.f},  // open-string allowance: the violin's, a string lower [T]
+        {1.0f, 0.9f, 0.6f, 0.6f},  // ff lift (calibrate_force.py): stopped notes at ff sat at their window's floor
+        {-0.6f, -0.2f, 0.f, 0.f},  // pp lift (calibrate_force.py): the C's pp window lies below the law's force
+        {19.f, 15.5f, 10.3f, 11.f},  // open-string allowance (open_strings.py --instrument viola): the violin's, a string lower; the C more (its heavier bow flattens it most)
         data::kViolaRadiationHz, data::kViolaRadiationDb, data::kViolaRadiationCount,
         195.f,  // the Iowa violas radiate ~20 dB less below ~190 Hz (viola doc §7.3-7.4): the C string's weak fundamental
         1.78f,  // Modelled vs Library Mic (Smooth), 300 Hz-5 kHz: the same +1.5 dB as the violin's [T]
@@ -90,6 +90,18 @@ inline const InstrumentDef& viola() {
     // The hand: the violin's; vibrato widens above the open D, as the
     // violin's does above its open A (a fifth lower) [T].
     v.hand.vibRefNote = 62;
+    // The C string at ff (calibrate_force.py, 10.2): the violin's law puts a
+    // 0.35 m/s bow at beta 0.04, where the C (Z0 1.5x the violin G) has no
+    // Helmholtz window at any force (tools/window_map.py --instrument viola:
+    // none below beta 0.11 at 0.35 m/s, none at all at 0.5; at 0.23 m/s
+    // windows down to beta 0.04, at 3-10 N). A contact floor rising with the
+    // bow's speed (the cello's way) held ff there but left it quieter than mf:
+    // the sustain keeps the contact point and slows the bow, so the level
+    // (v_b / beta) fell. Instead the C's bow stays at or under 0.25 m/s,
+    // nearer the bridge (beta >= 0.045), and its force rises (ffLift) [T].
+    v.vbMax[0] = 0.25f;
+    v.limitBeta = true;
+    v.betaFloorA[0] = 0.045f;
     // The wolf (viola doc §5: E-F#4, on the G and the high C) sits on B1-.
     v.wolfMode = 2;
     return v;
