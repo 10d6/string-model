@@ -7,18 +7,19 @@ motion by the stick test (instrument_lab: stick fraction, slips per period,
 jitter; KB §7.3). A well-placed assistant has the window straddling 0 with
 margin on both sides; '*' marks a window that misses 0.
 
-    python3 tools/calibrate_force.py [build/instrument_lab] [--instrument cello] [-j 2]
+    python3 tools/calibrate_force.py [build/instrument_lab] [--instrument cello|viola] [-j 2]
 """
 import os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
-argv = sys.argv[1:]
-cello = "cello" in argv
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from evalkit import instrument_arg, OPEN_STRINGS
+
+inst, argv = instrument_arg(sys.argv[1:])
 jobs_n = int(argv[argv.index("-j") + 1]) if "-j" in argv else 2
-args = [a for a in argv if a not in ("--instrument", "cello", "-j") and not (argv.index(a) > 0 and argv[argv.index(a) - 1] == "-j")]
+args = [a for i, a in enumerate(argv) if a != "-j" and not (i > 0 and argv[i - 1] == "-j")]
 lab = args[0] if args else "build/instrument_lab"
-strings = {"C": 36, "G": 43, "D": 50, "A": 57} if cello else {"G": 55, "D": 62, "A": 69, "E": 76}
-inst = "cello" if cello else "violin"
+strings = dict(zip(OPEN_STRINGS[inst][1], OPEN_STRINGS[inst][0]))
 pressures = [round(-1.6 + 0.2 * i, 1) for i in range(17)]
 dyns = (0.0, 0.3, 0.6, 0.9)
 

@@ -281,7 +281,7 @@ output must go silent).
 ## Instruments (Phase 8)
 
 Each instrument is an `InstrumentDef` (`model/InstrumentDef.h`; the data in
-`model/defs/Violin.h`, `model/defs/Cello.h`, listed in order of the
+`model/defs/Violin.h`, `model/defs/Cello.h`, `model/defs/Viola.h`, listed in order of the
 Instrument switch in `model/defs/Instruments.h`): its strings, losses,
 bridge modes and dense band, bow and force law, output levels, radiation
 target, and two smaller parts:
@@ -301,7 +301,7 @@ radiation, library-mic IRs) and plays one. Switching stops the notes: the old
 instrument's bridge force fades over 30 ms and its body (radiation or
 library-mic IR) rings out over 0.25 s with no input, then it is reset, so a
 switch needs no allocation. The labs test the violin unless
-`SM_INSTRUMENT=cello` is set (`tools/LabInstrument.h`).
+`SM_INSTRUMENT=cello` or `viola` is set (`tools/LabInstrument.h`).
 
 **The cello** (8.1 the KB alone; 8.2 strings, losses, playability; 8.3 the
 measured body, per-string mode strengths, the wolf's acceptance tests; 8.5
@@ -565,6 +565,32 @@ radiation; 8.6 attacks and the hand):
   Modelled 1.5 dB above it at 300 Hz-5 kHz, as on the violin. The room
   (`room_power.py --instrument cello`): each Space's wet/direct power about
   half what it was, the front now louder than the sphere's mean.
+
+**The viola** (Phase 10; docs/PLAN.md "Phase 10: the viola"; research:
+instrument-research `viola_modelling_data.md`, "viola doc"). 10.1 is the
+research alone, with the violin's player:
+- Strings: Thomastik Dominant medium at 0.37 m (viola doc §2.1): Z₀ 0.496 /
+  0.325 / 0.226 / 0.181 kg/s (C G D A), Z_R 3.5 Z₀ as the violin's. The A,
+  D and G carry the violin's G, D and A impedances; the C is 1.5x the violin
+  G, half the cello G.
+- Losses: the measured totals of both Iowa violas' pizzicato as the string's
+  own (σ_L 1.5/s, σ_H 20/s, f_T 1.3 kHz; the finger 5 / 17/s), to be
+  refitted with `partial_q.py` (10.2): the body adds losses.
+- Body (viola doc §3.1, §9): A0 230 Hz, a weak CBR 320, B1− 360 (both Iowa
+  violas peak at 361 Hz), a weak A1 400, B1+ 455, then the violin's
+  660-1150 Hz modes x 0.8 and its dense band x 0.8 (from 1.05 kHz); the
+  bridge hill at 1.7 kHz (no admittance measured; the radiation points to
+  1.4-1.9 kHz, §3.2). B1− is the wolf mode (`wolfMode`).
+- Output: the library-mic IRs fitted from the Iowa 2012 viola (anechoic,
+  ff, stereo: the left and right mics of a Decca tree; viola doc §7.3) and a
+  first radiation target from the same curve (`combine_target.py … -`), with
+  the low cut at 195 Hz: the C string's fundamentals radiate ~20 dB under
+  the notes above G3, as both Iowa violas do. Radiation omni below 630 Hz
+  (viola doc §8), a 0.23 m body, the violinist's posture.
+- Bow, force law, attacks, swell and hand: the violin's (forceMax 10 N for
+  the C, viola doc §4.2); vibrato widens above the open D.
+- Prepare cost: an 8-part multi prepares in 0.20 s natively (0.18 with two
+  instruments) and takes 102 MB (83).
 
 ## String (KB §6.1, §10)
 

@@ -26,6 +26,7 @@
 #include "../model/Meter.h"
 #include "../model/Radiation.h"
 #include "ir/CelloIR.h"
+#include "ir/ViolaIR.h"
 #include "ir/ViolinIR.h"
 
 using namespace sk;
@@ -89,7 +90,7 @@ struct StringModel : Synth {
   Param player, timingSpread, tuningSpread, vibVariation, habitVariation;
 
   void defineParams(ParamBuilder& b) override {
-    instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello"}).group("Instrument");
+    instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola"}).group("Instrument");
     artic = b.add("artic").name("Articulation").choices({"Arco", "Martelé", "Spiccato", "Tremolo", "Pizzicato", "Harmonics", "Sautillé"}).def(0).group("Instrument");
     tremRate = b.add("artic.tremRate").name("Tremolo Rate").range(6, 18).def(12.2).unit("/s").smoothing(0).group("Bow");
     dynamics = b.add("bow.dynamics").name("Dynamics").range(0, 1).def(0.55).smoothing(0).group("Bow").cc(1).cc(11);
@@ -893,6 +894,8 @@ struct StringModel : Synth {
        sm::ir::kViolinMonoSmoothLen, sm::ir::kViolinRate},
       {sm::ir::kCelloLeft, sm::ir::kCelloRight, sm::ir::kCelloMonoSmooth, sm::ir::kCelloLeftLen, sm::ir::kCelloRightLen,
        sm::ir::kCelloMonoSmoothLen, sm::ir::kCelloRate},
+      {sm::ir::kViolaLeft, sm::ir::kViolaRight, sm::ir::kViolaMonoSmooth, sm::ir::kViolaLeftLen, sm::ir::kViolaRightLen,
+       sm::ir::kViolaMonoSmoothLen, sm::ir::kViolaRate},
   };
 
   // One sample of bridge force through the chosen output.
@@ -926,12 +929,14 @@ struct StringModel : Synth {
   // changing the room or the radiation's room feed).
   static constexpr float kBusTrimDb[sm::kInstrumentCount][5] = {
       {-1.47f, -1.35f, -1.49f, -1.46f, -1.68f},   // violin
-      {-2.17f, -1.73f, -2.02f, -2.00f, -2.07f}};  // cello
+      {-2.17f, -1.73f, -2.02f, -2.00f, -2.07f},   // cello
+      {-1.47f, -1.35f, -1.49f, -1.46f, -1.68f}};  // viola: the violin's (room_power.py --bus --instrument viola: within 0.07 dB)
   // Each space's wet/direct power ratio at Room 100% (Modelled output, the
   // reference distance; tools/room_power.py).
   static constexpr float kRoomPower[sm::kInstrumentCount][5] = {
       {0.326f, 0.160f, 0.200f, 0.192f, 0.200f},  // violin
       {0.191f, 0.200f, 0.226f, 0.171f, 0.160f},  // cello (tools/room_power.py --instrument cello)
+      {0.182f, 0.141f, 0.198f, 0.197f, 0.207f},  // viola (tools/room_power.py --instrument viola)
   };
   double sr_ = 48000;
   Body body_[sm::kInstrumentCount];

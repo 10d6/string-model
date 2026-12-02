@@ -146,7 +146,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   performer's dynamics law, rerun `tools/brightness_spread.py` (f − p within
   ~1 dB of VSCO per band). After changing the key logic (`model/Keys.h`,
   the performer's keys, `processEvents`), run `key_tests`, `performer_fuzz`
-  (single and doubled, violin and cello) and the stress test (both modes),
+  (single and doubled, violin, cello and viola) and the stress test (both modes),
   and add a case to `tests/key_tests.cpp` for each bug found. Every key
   event is routed once, in `Keys`: the instrument and the kit's voices must
   hear the same keys. The key check (`Performer::audit`, `checkKeys`,
@@ -169,7 +169,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
 - **Multis are on** (docs/MODEL.md "Voices"): each voice is a whole
   instrument. A zone's gain is plain volume on the output (`noteGain`),
   never the bow. New presets need a `"zone"` (violin [55, 103], cello
-  [36, 88]). A scenario's `"multi": "duo"` is looked up next to the scenario
+  [36, 88], viola [48, 96]). A scenario's `"multi": "duo"` is looked up next to the scenario
   file, so put a multi inline in a scenario outside `tests/`. What every
   voice builds the same way is built once per process in `prepare`
   (`preparedRadiation`, copied; `preparedIrs`, shared with
@@ -227,6 +227,21 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   the wolf with `tools/wolf_check.py`. The cello's companion research is
   instrument-research `docs/cello_modelling_data.md`; the mdw Vienna
   (Zenodo) datasets are on hold at the owner's request (licence).
+- **Phase 10 (viola)** follows docs/PLAN.md "Phase 10: the viola": six
+  PRs, starting from the violin (the viola's A, D, G carry the violin's
+  impedances; only the C is heavier). Companion research: instrument-research
+  `docs/bowed_strings/viola_modelling_data.md` ("viola doc"). Labs and tools
+  take `SM_INSTRUMENT=viola` / `--instrument viola` (`tools/evalkit.py`
+  `instrument_arg`). The violin and cello stay bit-identical.
+- **Viola data (outside the repo, never commit):** the two Iowa MIS violas,
+  in 10d6/instrument-research `audio/iowa_mis/viola/` (2012: anechoic,
+  stereo single notes, ff only) and `viola_pre2012/` (runs, pp/mf/ff),
+  decoded to `~/data/iowa/viola/wav/{arco,pizz}` and
+  `~/data/iowa/viola-pre2012/wav/{arco,pizz}` (its `audio/README.md` has
+  the loops): free of restrictions, so they may be fitted. The owner's
+  Philharmonia viola zip (974 MP3s; measuring only, never fitted or
+  shared) decoded to `~/data/phil-viola/wav`; a fresh session asks for it
+  again.
 - **Cello data (outside the repo, never commit):** the Iowa MIS cello
   (anechoic; arco and pizzicato pp/mf/ff, a run of notes per file; free of
   restrictions, so it may be fitted for shipped parameters) decoded to

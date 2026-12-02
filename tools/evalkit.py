@@ -66,3 +66,30 @@ def pitch_track(x, sr, t0, t1, want, hop=0.005, win=0.06, span=0.06):
         S = np.abs(np.fft.rfft(x[i:i + w] * np.hanning(w), 1 << 16))
         out.append(f[m][np.argmax(S[m])])
     return np.array(out)
+
+
+# The instruments, in the Instrument switch's order (src/Synth.cpp), with
+# their open strings lowest to highest.
+INSTRUMENTS = {"violin": 0, "cello": 1, "viola": 2}
+OPEN_STRINGS = {"violin": ((55, 62, 69, 76), "GDAE"), "cello": ((36, 43, 50, 57), "CGDA"),
+                "viola": ((48, 55, 62, 69), "CGDA")}
+
+
+def instrument_arg(argv, default="violin"):
+    """The instrument a tool's command line names (--instrument NAME, or the
+    bare name), and argv without it."""
+    name, rest, skip = default, [], False
+    for i, a in enumerate(argv):
+        if skip:
+            skip = False
+            continue
+        if a == "--instrument" and i + 1 < len(argv):
+            name, skip = argv[i + 1], True
+        elif a.startswith("--instrument="):
+            name = a.split("=", 1)[1]
+        elif a in INSTRUMENTS:
+            name = a
+        else:
+            rest.append(a)
+    assert name in INSTRUMENTS, "unknown instrument " + name
+    return name, rest
