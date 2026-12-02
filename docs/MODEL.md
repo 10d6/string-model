@@ -666,8 +666,12 @@ research alone, with the violin's player:
   (`model/data/RadiationCalib.h`, written by `radiation_lab calib`, checked
   to the bit by `radiation_lab calib-check` in CI; other rates calibrate as
   before), and the viola's library-mic IRs are cut at 4096 taps (−44 dB of
-  their energy, faded; `gen_ir.py --max=4096`): a part starts in 70 ms, all
-  three instruments, renders bit-identical. An 8-part multi takes 102 MB
+  their energy, faded; `gen_ir.py --max=4096`), and the library-mic IRs are
+  resampled to 44.1 kHz with each phase's weights computed once (48 → 44.1
+  kHz is 160/147: 147 phases; the browser runs at 44.1 kHz, where
+  resampling was a third of the start-up): a part starts in 68 ms natively
+  at 44.1 or 48 kHz (`main` with two instruments: 98 / 79), renders
+  bit-identical at both rates. An 8-part multi takes 102 MB
   (83 with two instruments).
 
 ## String (KB §6.1, §10)
