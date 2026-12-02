@@ -3,6 +3,7 @@
 
     python3 tools/gen_ir.py data/violin violin src/ir/ViolinIR.h
     python3 tools/gen_ir.py data/cello cello src/ir/CelloIR.h --iowa
+    python3 tools/gen_ir.py data/viola viola src/ir/ViolaIR.h --iowa --max=4096
 
 (An optional 4th argument is the files' prefix; default <name>_solo.)
 
@@ -16,7 +17,8 @@ import numpy as np
 from scipy.io import wavfile
 
 iowa = "--iowa" in sys.argv
-argv = [a for a in sys.argv[1:] if a != "--iowa"]
+maxlen = next((int(a.split("=", 1)[1]) for a in sys.argv[1:] if a.startswith("--max=")), 0)
+argv = [a for a in sys.argv[1:] if a != "--iowa" and not a.startswith("--max=")]
 src, name, out = argv[0:3]
 prefix = argv[3] if len(argv) > 3 else name + "_solo"
 parts = []
@@ -28,7 +30,18 @@ for kind in ("left", "right", "mono_smooth"):
     # Trim the silent tail.
     nz = np.nonzero(np.abs(x) > 1e-5 * np.abs(x).max())[0]
     x = x[: nz[-1] + 1]
+    if maxlen and len(x) > maxlen:
+        # --max=N: cut at N taps, the last 10% faded out (a half Hann): the
+        # browser prepares every instrument's IRs before the first note
+        fade = maxlen // 10
+        x = x[:maxlen].copy()
+        x[-fade:] *= 0.5 * (1 + np.cos(np.pi * np.arange(1, fade + 1) / fade))
     parts.append((kind, x))
+def lit(v):
+    t = "%.9g" % v
+    return t + ("f" if ("." in t or "e" in t) else ".f")
+
+
 os.makedirs(os.path.dirname(out), exist_ok=True)
 with open(out, "w") as f:
     if iowa:
@@ -43,7 +56,7 @@ with open(out, "w") as f:
         f.write("constexpr int %sLen = %d;\n" % (ident, len(x)))
         f.write("constexpr float %s[%d] = {\n" % (ident, len(x)))
         for i in range(0, len(x), 8):
-            f.write("  " + ", ".join("%.9gf" % v for v in x[i:i + 8]) + ",\n")
+            f.write("  " + ", ".join(lit(v) for v in x[i:i + 8]) + ",\n")
         f.write("};\n")
     f.write("\n}  // namespace sm::ir\n")
 print("wrote", out, [(k, len(x)) for k, x in parts])

@@ -66,6 +66,7 @@ LAB_SLIPS=1 ./build/instrument_lab slurs 3         # same-string slurs: slips pe
 ./build/instrument_lab sympathy 67                 # each string's level: sympathetic ringing
 python3 tools/calibrate_force.py [--instrument cello]   # Helmholtz window (stick test) vs the playability assistant
 ./build/radiation_lab                              # radiation vs its target, stereo difference per band
+./build/radiation_lab calib > model/data/RadiationCalib.h   # after changing the radiation, a radiation target or a body shape (CI: calib-check)
 python3 tools/analyze.py build/renders/legato-scale.wav   # spectrogram, level, pitch per note
 python3 tools/partial_q.py --data ~/data/phil/wav         # each partial's decay (Q) after a pluck vs the Philharmonia: the string's losses
 ./build/string_lab guettler 1 62 0.1 enhanced     # attacks from rest: perfect / within 50 ms
