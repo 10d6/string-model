@@ -117,7 +117,7 @@ jobs:
           git fetch --depth=1 origin main
           git worktree add ../base FETCH_HEAD
           (cd ../base && git submodule update --init --depth 1 && cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build build-web > /dev/null)
-          for i in 1 2 3 4; do node tools/_lat2.cjs $PWD/../base/build-web/web/${SYNTH}.html | sed 's/^/main   /'; node tools/_lat2.cjs $PWD/build-web/web/${SYNTH}.html | sed 's/^/branch /'; done
+          for i in 1 2; do node tools/_lat2.cjs $PWD/../base/build-web/web/${SYNTH}.html | sed 's/^/main   /'; node tools/_lat2.cjs $PWD/build-web/web/${SYNTH}.html | sed 's/^/branch /'; done
       - name: Check the page in Chromium
         run: node synthkit/web/test/browser-test.cjs build-web/web/${SYNTH}.html web-test $SCENARIO
       - name: Browser output matches the native engine
