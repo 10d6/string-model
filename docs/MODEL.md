@@ -608,10 +608,27 @@ research alone, with the violin's player:
   synth's 1.3x, at any mode strength from 0.3 to 0.6 s/kg.
 - Output: the library-mic IRs fitted from the Iowa 2012 viola (anechoic,
   ff, stereo: the left and right mics of a Decca tree; viola doc §7.3) and a
-  first radiation target from the same curve (`combine_target.py … -`), with
+  first radiation target from the same curve (`combine_target.py … -`; 10.4
+  measured it: below), with
   the low cut at 195 Hz: the C string's fundamentals radiate ~20 dB under
   the notes above G3, as both Iowa violas do. Radiation omni below 630 Hz
   (viola doc §8), a 0.23 m body, the violinist's posture.
+- Radiation (10.4): the target measured against the Iowa 2012 ff arco
+  (`radiation_target.py --iowa`, the Pickup output vs each note's harmonics;
+  the library curve below 800 Hz, the measurement above), then the low band
+  corrected by the Modelled output's own residual (`combine_target.py
+  --residual`), as the cello's: every half octave 250 Hz-8 kHz within ±2.3 dB
+  of the recordings (the 1 kHz notch both measure is the deepest miss). Below
+  ~220 Hz the recordings have too few harmonics to measure (the C string's
+  weak fundamentals). Against the other Iowa viola (pre-2012, a cardioid)
+  the same output is 8-20 dB too strong below 500 Hz: that viola (and mic)
+  is far weaker in the low end (viola doc §7.4), the spread between violas.
+  Directivity: omni to the 500 Hz octave, the beam from 1 kHz (2-4 kHz DI
+  ~7 dB). Presets: Small & Bright (Voice +7%, Air −2, Brilliance +2) and
+  Large & Dark (Voice −7%, Air +2, Brilliance −2), the viola doc's body sizes.
+- String balance: at ff the synth's C, G and D are +6.9, +3.2 and +3.1 dB
+  over its A; the Iowa 2012 viola's +4.6, +3.4, +3.6 (first octave per
+  string), the pre-2012 one's −0.5, −2.1, −0.5. Left as it is.
 - Bow, force law, attacks, swell and hand: the violin's (forceMax 10 N for
   the C, viola doc §4.2); vibrato widens above the open D.
 - Prepare cost: an 8-part multi prepares in 0.20 s natively (0.18 with two

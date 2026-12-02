@@ -13,7 +13,8 @@ per 1/6-octave band.
     python3 tools/radiation_target.py <vsco Arco Vib dir> [render] [out.csv|-] [output mode]
     python3 tools/radiation_target.py --iowa ~/data/iowa/cello/wav/arco [render] [out.csv|-] [output mode]
 
---iowa: the cello's Iowa MIS arco runs (anechoic, no vibrato; pp/mf/ff), each
+--iowa: the Iowa MIS arco (anechoic, no vibrato): the cello's runs (pp/mf/ff)
+or the viola's (the 2012 single notes, ff only; the pre-2012 runs), each
 note found by tools/iowa.py and rendered on its own string (pp as p, ff as f;
 mf skipped, as the violin's measure uses p and f only).
 """
@@ -54,6 +55,7 @@ def notes():
     if iowa:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import iowa as iw
+        iw_inst = {"cello": 1, "viola": 2}
         for path in sorted(glob.glob(os.path.join(src, "*.wav"))):
             info = iw.parse(path)
             if not info or info[2] == "mf": continue
@@ -62,7 +64,7 @@ def notes():
                 if t1 - t0 < 0.8: continue
                 # the steady middle (the recording's own peak normalisation is per file)
                 yield note, "p" if dyn == "pp" else "f", x, sr, t0 + 0.3, min(t1 - 0.2, t0 + 1.5), \
-                    {"instrument": 1, "string.select": s + 1}
+                    {"instrument": iw_inst.get(info[0], 1), "string.select": s + 1}
         return
     for path in sorted(glob.glob(os.path.join(src, "*.wav"))):
         m = re.search(r"_([A-G])(\d)_([pf])\.wav$", path)

@@ -81,7 +81,7 @@ inline const InstrumentDef& viola() {
         {19.f, 15.5f, 10.3f, 11.f},  // open-string allowance (open_strings.py --instrument viola): the violin's, a string lower; the C more (its heavier bow flattens it most)
         data::kViolaRadiationHz, data::kViolaRadiationDb, data::kViolaRadiationCount,
         195.f,  // the Iowa violas radiate ~20 dB less below ~190 Hz (viola doc §7.3-7.4): the C string's weak fundamental
-        1.78f,  // Modelled vs Library Mic (Smooth), 300 Hz-5 kHz: the same +1.5 dB as the violin's [T]
+        1.66f,  // Modelled vs Library Mic (Smooth), 300 Hz-5 kHz: the same +1.5 dB as the violin's [T]
         0.37f,  // viola doc §2.1 (36-39.5 cm on full-size violas)
         {1.f, 1.f, 0.8f, 0.5f},  // silver C and G, aluminium-wound D and A (Dominant) [T]
         0.13e-3f,                // [T]
