@@ -108,6 +108,12 @@ python3 tools/attack_sustain.py --compare a.json b.json        # two builds: wha
 python3 -I tools/make_onsets.py ~/data/bigcat model/data/CelloOnsets.h   # the cello's recorded onsets (bigcat, CC0)
 python3 -I tools/onset_level.py ~/data/bigcat      # the onsets' noise-to-tone ratio vs the recordings (fits InstrumentDef::onsetGain)
 python3 -I tools/bow_noise.py --iowa ~/data/iowa/cello/wav/arco --bigcat ~/data/bigcat   # the held tone's noise per string/dynamic/band vs the recordings (7 min; --header regenerates data/CelloBowNoise.h, then refit bowNoiseTrimDb)
+python3 tools/attack_sustain.py --instrument viola --phil ~/data/phil-viola/wav --iowa ~/data/iowa/viola-pre2012/wav/arco --json a.json   # viola attacks and sustains (2.5 min)
+python3 -I tools/bow_noise.py --instrument viola --iowa ~/data/iowa/viola/wav/arco,~/data/iowa/viola-pre2012/wav/arco   # viola held-tone noise (--header model/data/ViolaBowNoise.h)
+python3 tools/partial_q.py --instrument viola --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz --dyn mf,ff   # viola losses vs both Iowa violas
+python3 tools/pizz_decay.py --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz   # viola pizzicato's two-stage decay
+python3 tools/radiation_target.py --iowa ~/data/iowa/viola/wav/arco build/stringmodel_render - 3   # viola radiation residual (every half octave within ~±3 dB)
+python3 tools/wolf_check.py --instrument viola --simple --string 0 --notes 63-67   # the viola's (mild) wolf
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build build-web   # Release: without it the page is unoptimised (-O0)

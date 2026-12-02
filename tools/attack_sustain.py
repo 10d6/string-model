@@ -27,7 +27,7 @@ groups and the noise level do, so read them against the recordings' own spread.
 References (never committed: measured only):
   --phil DIR     the Philharmonia samples decoded to WAV (cello_<note>_<len>_<dyn>_arco-normal.wav,
                  or violin_… with --instrument violin). Vibrato from the onset, a studio room.
-  --iowa DIR     the University of Iowa MIS cello arco decoded to WAV (anechoic, one omni at
+  --iowa DIR     the University of Iowa MIS cello (or viola) arco decoded to WAV (anechoic, one omni at
                  5 ft, no vibrato; a run of notes per file, found by tools/iowa.py). The synth
                  plays each note on the run's string (String), with no vibrato, at velocity
                  45 / 80 / 110 for pp / mf / ff (as the swell was fitted).
@@ -69,8 +69,9 @@ REGISTERS = {
     "cello": [("C2-F#2 C string", 36, 42), ("G2-B2", 43, 47), ("C3-B3", 48, 59), ("C4-B4", 60, 71),
               ("C5-C6 thumb", 72, 84)],
     "violin": [("G3-B3", 55, 59), ("C4-B4", 60, 71), ("C5-B5", 72, 83), ("C6-B6", 84, 95), ("C7+", 96, 110)],
+    "viola": [("C3-F#3 C string", 48, 54), ("G3-B3", 55, 59), ("C4-B4", 60, 71), ("C5-B5", 72, 83), ("C6+", 84, 100)],
 }
-INSTRUMENT = {"violin": 0, "cello": 1}
+INSTRUMENT = {"violin": 0, "cello": 1, "viola": 2}
 FEATURES = ["rise", "rise_hf", "early", "scratch", "scratch_hf", "bright", "noise", "noise_hf",
             "h1", "h2-3", "h4-7", "h8-15", "h16+", "cents"]
 

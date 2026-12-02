@@ -76,12 +76,13 @@ details: [MODEL.md](MODEL.md).
 | 8.4 | Pizzicato: `pizz_decay.py --iowa` measures the cello against the Iowa pizzicato; the violin's second-polarisation values kept (the best compromise with the per-partial losses); no change to the sound; a Windows VST3 milestone build from this branch (**this PR**) | |
 | — | synthkit sync (5c5ffd5 → 195ed02, #37–#46), multis off: renders bit-identical; the voice strip replaces the Output panel; keyswitches stay put under its Transpose; preset categories (Violin, Cello) | #43 |
 | 9 | Several players (synthkit multis): duets, quartets, small sections. Plan and measurements: `docs/PLAN-multi.md` (M1–M6) | M1 #44; M2 #45; M3 #46; M4 #47; M5 (Players): this PR |
-| 10 | Viola: the third `InstrumentDef`, from instrument-research `viola_modelling_data.md` and the two Iowa violas. Six PRs, below ("Phase 10: the viola") | in progress |
+| 10 | Viola: the third `InstrumentDef`, from instrument-research `viola_modelling_data.md` and the two Iowa violas. Six PRs, below ("Phase 10: the viola") | done (#49-#54) |
 | 10.1 | Plumbing and a first viola from the research: `Viola.h`, the Iowa 2012 library-mic IR (stereo) and a first radiation target from it, the switch, tools and CI; the violin and cello bit-identical | #49 |
 | 10.2 | Strings and the bowing window: losses fitted to both Iowa violas' pizzicato (stopped Q within 10% per band); the playability assistant calibrated (every cell straddles 0); the C's bow speed capped (`vbMax`) so ff is louder than mf; open-string allowance; `iowa.py` reads both viola layouts; `partial_q.py` counts open strings by string | #50 |
 | 10.3 | Body and wolf: B1− stronger and weighted toward the C, the gentle body-force term; a mild wolf (the C's F4 won't speak cleanly at ff; no beating: the viola's strings are too light), the Wolf Eliminator cures it; `wolf_check.py --instrument viola` | #51 |
 | 10.4 | Radiation and output: the target measured against the Iowa 2012 arco and corrected by its own residual (every half octave 250 Hz-8 kHz within ±2.3 dB); directivity checked (omni to 500 Hz); room power; Small & Bright and Large & Dark presets (Voice ±7%) | #52 |
-| 10.5 | Pizzicato: a longer, weaker second polarisation (4x T60, 0.3): the two-stage decay vs both Iowa violas 1.50 → 0.92, partials ~30% long; `pizz_decay.py` takes the viola and several folders | this PR |
+| 10.5 | Pizzicato: a longer, weaker second polarisation (4x T60, 0.3): the two-stage decay vs both Iowa violas 1.50 → 0.92, partials ~30% long; `pizz_decay.py` takes the viola and several folders | #53 |
+| 10.6 | The violist's playing and wrap-up: a deeper loud swell, the held tone's bow noise (fitted to both Iowa violas; no longer tied to recorded onsets), tremolo 10.3/s in the viola presets, a String Trio multi; evaluated against the Philharmonia viola (attacks, fundamentals) | this PR |
 
 ## Next
 
@@ -430,6 +431,22 @@ a base build, as 8.1 did).
 - **"Viola" is the Instrument switch's third choice** (index 2: choices are
   released, so it is appended), its preset category "Viola", its zone
   [48, 96] (C3-C7). The keyswitch names ("G / C string" ...) already fit.
+
+### Left for later (after 10.6)
+
+- The viola's wolf is mild (10.3): its strings are too light for a beating
+  wolf in this model. A stronger one would need an implausibly light body.
+- Pizzicato: the envelope against the per-partial decay (10.5), as on the
+  cello.
+- The perceptual distance (`perceptual.py`) reads the Philharmonia violin's
+  file names only; a viola version would follow the cello's
+  `attack_sustain.py` route.
+- The sympathetic-dip check (viola doc §10.4) needs a lab that damps
+  individual open strings.
+- From G3 up the fundamentals are 2-8 dB stronger than the Philharmonia
+  viola's, and the low strings 3-7 dB louder than the A against one Iowa
+  viola (not the other): the two references disagree; the radiation follows
+  the 2012 Iowa viola.
 
 ### Not in the research yet (would help later)
 

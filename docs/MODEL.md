@@ -633,6 +633,27 @@ research alone, with the violin's player:
   further pulls each partial's decay off the recordings (the 10.2 loss fit
   leans on the second polarisation): stopped partials now ring ~30% longer
   than the recordings' below 2 kHz.
+- The violist's playing (10.6), measured against the Philharmonia viola
+  (measuring only) and the Iowa pre-2012 viola (pp/mf/ff, no vibrato) with
+  `attack_sustain.py --instrument viola`:
+  - the attack swell: the violin's table, deeper at f and ff (14 / 12 / 11
+    dB at velocities 80 / 100 / 120): loud attacks rose to the held level in
+    18-67 ms, the Philharmonia violist's in 70-100, the Iowa player's
+    190-300. Now 40-95 ms above the C string (the C itself 96 vs the
+    Philharmonia's 70). Soft attacks stay at ~150 ms, between the two
+    players (Philharmonia 60-80, Iowa 330-440);
+  - the held tone's bow noise (`BowNoise.h`), fitted with `bow_noise.py
+    --instrument viola` on both Iowa violas (`model/data/ViolaBowNoise.h`,
+    trim 22 dB as the cello's): the synth was 5-15 dB too clean at 1-4 kHz;
+    now within ~3 dB per octave band (250-500 Hz +3, 2-8 kHz −3). The bow
+    noise no longer needs recorded onsets (the viola has none): the cello
+    renders bit-identical;
+  - no recorded onsets (no CC0 viola onset recordings); tremolo at 10.3
+    reversals/s in the viola presets (the VSCO viola section, KB §11.2).
+- Fundamentals against the Philharmonia viola (`fundamental_strength.py
+  --instrument viola`, mf/f): the C string's as weak as the recordings'
+  (C3 −32 / −30, D3 −19 / −20 dB re partials 2-4); from G3 up 2-8 dB
+  stronger (median +3.9), from the Iowa-fitted radiation.
 - String balance: at ff the synth's C, G and D are +6.9, +3.2 and +3.1 dB
   over its A; the Iowa 2012 viola's +4.6, +3.4, +3.6 (first octave per
   string), the pre-2012 one's −0.5, −2.1, −0.5. Left as it is.

@@ -6,6 +6,7 @@
   "category": "Viola",
   "zone": { "key": [48, 96] },
   "params": {
-    "instrument": 2
+    "instrument": 2,
+    "artic.tremRate": 10.3
   }
 }

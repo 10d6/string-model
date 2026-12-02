@@ -1,0 +1,43 @@
+{
+  "format": "sk.multi",
+  "version": 1,
+  "synth": "string-model",
+  "name": "String Trio",
+  "parts": [
+    {
+      "preset": "init"
+    },
+    {
+      "preset": "viola"
+    },
+    {
+      "preset": "cello"
+    }
+  ],
+  "zones": [
+    {
+      "part": 0,
+      "key": [
+        67,
+        103
+      ]
+    },
+    {
+      "part": 1,
+      "key": [
+        55,
+        66
+      ]
+    },
+    {
+      "part": 2,
+      "key": [
+        36,
+        54
+      ]
+    }
+  ],
+  "bus": {
+    "on": true
+  }
+}

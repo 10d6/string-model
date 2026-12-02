@@ -11,9 +11,18 @@
 #pragma once
 
 #include "../InstrumentDef.h"
+#include "../data/ViolaBowNoise.h"
 #include "../data/ViolaRadiation.h"
 
 namespace sm {
+
+// The held tone's missing bow noise (tools/bow_noise.py --instrument viola:
+// both Iowa violas' arco against this synth, 10.6).
+inline const BowNoiseTable& violaBowNoise() {
+  static const BowNoiseTable t{data::viola::kBowNoiseHz, data::viola::kBowNoiseVel, &data::viola::kBowNoiseDb[0][0][0],
+                               data::viola::kBowNoiseBands};
+  return t;
+}
 
 inline const InstrumentDef& viola() {
   static const InstrumentDef d = [] {
@@ -123,6 +132,19 @@ inline const InstrumentDef& viola() {
     v.vertT60 = 4.f;
     v.vertGain = 0.3f;
     v.wolfMode = 2;
+    // The held tone's bow noise (MODEL.md "The held tone's noise"): the
+    // measured missing part, 1-4 kHz 5-15 dB (10.6) [T: the trim].
+    // The attack swell (10.6): the violin's table, deeper at f and ff. Both
+    // references put the viola's loud attacks slower than the violin's table
+    // makes them: rise to within 3 dB of the held level 70-100 ms
+    // (Philharmonia violist, measured only) and 190-300 ms (Iowa pre-2012,
+    // no vibrato), the synth 18-67 ms [T].
+    {
+      const float db[6] = {18.5f, 20.f, 23.f, 14.f, 12.f, 11.f};
+      for (int i = 0; i < 6; ++i) v.swellDb[i] = db[i];
+    }
+    v.bowNoise = &violaBowNoise();
+    v.bowNoiseTrimDb = 22.f;
     // The body-force term (the assistant presses harder on notes on a body
     // resonance) at the cello's gentler setting: the violin's 25 counted most
     // notes of these heavier strings and leaned into B1- (calibrate_force.py

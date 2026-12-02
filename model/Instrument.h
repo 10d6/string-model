@@ -212,7 +212,7 @@ class Instrument {
     if (!awake) {
       if (!touched) {
         // Keep the per-sample generators and glides in step.
-        if (def_->onsets && def_->bowNoise) rngN_ = rngN_ * 1664525u + 1013904223u;
+        if (def_->bowNoise) rngN_ = rngN_ * 1664525u + 1013904223u;
         harmMix_ += (harmMixTarget_ - harmMix_) * harmGlide_;
         return 0.f;
       }
@@ -222,20 +222,21 @@ class Instrument {
     slipSteps_ = 0;
     for (int k = 0; k < os_; ++k) x[k] = internalSample(vb, ic);
     float y = tilt_[1].process(tilt_[0].process(dec_.process(x)));
+    const float y0 = y;
     if (def_->onsets) {
       // The note's envelope for the onsets (Onsets.h): RMS over ~2.5 ms
       // (tools/make_onsets.py follows the recordings' tone the same way).
       level2_ += (y * y - level2_) * levelA_;
-      const float y0 = y;
       y += onsets_.process(std::sqrt(level2_));
-      if (def_->bowNoise) {
-        // The held tone's bow noise (BowNoise.h): re the note's level over
-        // ~20 ms, in bursts while a bowed string slips.
-        noiseLevel2_ += (y0 * y0 - noiseLevel2_) * noiseLevelA_;
-        rngN_ = rngN_ * 1664525u + 1013904223u;
-        const float white = static_cast<float>(rngN_ >> 8) * (2.f / 16777216.f) - 1.f;
-        y += bowNoise_.process(std::sqrt(noiseLevel2_), static_cast<float>(slipSteps_) / static_cast<float>(os_), white);
-      }
+    }
+    if (def_->bowNoise) {
+      // The held tone's bow noise (BowNoise.h): re the note's level over
+      // ~20 ms, in bursts while a bowed string slips (with or without
+      // recorded onsets: the viola has none).
+      noiseLevel2_ += (y0 * y0 - noiseLevel2_) * noiseLevelA_;
+      rngN_ = rngN_ * 1664525u + 1013904223u;
+      const float white = static_cast<float>(rngN_ >> 8) * (2.f / 16777216.f) - 1.f;
+      y += bowNoise_.process(std::sqrt(noiseLevel2_), static_cast<float>(slipSteps_) / static_cast<float>(os_), white);
     }
     harmMix_ += (harmMixTarget_ - harmMix_) * harmGlide_;
     const float yh = harmLP_.process(y);
