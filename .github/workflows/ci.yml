@@ -47,6 +47,8 @@ jobs:
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
       - name: Checks (scenarios, presets, sample rates, block sizes, random patches)
         run: ./build/${SYNTH}_render --check . --out renders
+      - name: Radiation calibrations current (model/data/RadiationCalib.h; regenerate with ./build/radiation_lab calib)
+        run: ./build/radiation_lab calib-check
       - name: Key handling (every way a note starts and stops, tests/key_tests.cpp)
         run: ./build/key_tests
       - name: Key handling, random playing (all keys up -> the bow lifts; one key -> one note; single and doubled MIDI input; violin, cello and viola)

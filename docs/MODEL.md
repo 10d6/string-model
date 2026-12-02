@@ -603,8 +603,16 @@ research alone, with the violin's player:
   (viola doc §8), a 0.23 m body, the violinist's posture.
 - Bow, force law, attacks, swell and hand: the violin's (forceMax 10 N for
   the C, viola doc §4.2); vibrato widens above the open D.
-- Prepare cost: an 8-part multi prepares in 0.20 s natively (0.18 with two
-  instruments) and takes 102 MB (83).
+- Prepare cost: a third instrument made the page's first note ~40 ms later
+  (a part's start-up 80 → 93 ms natively; the kit's browser test, which
+  wants voices 500 ms after the first key, failed on CI every time). Each
+  radiation's calibration is now computed ahead, at 44.1 and 48 kHz
+  (`model/data/RadiationCalib.h`, written by `radiation_lab calib`, checked
+  to the bit by `radiation_lab calib-check` in CI; other rates calibrate as
+  before), and the viola's library-mic IRs are cut at 4096 taps (−44 dB of
+  their energy, faded; `gen_ir.py --max=4096`): a part starts in 70 ms, all
+  three instruments, renders bit-identical. An 8-part multi takes 102 MB
+  (83 with two instruments).
 
 ## String (KB §6.1, §10)
 
