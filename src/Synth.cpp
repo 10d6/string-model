@@ -25,6 +25,7 @@
 #include "../model/Keys.h"
 #include "../model/Meter.h"
 #include "../model/Radiation.h"
+#include "../model/data/RadiationCalib.h"
 #include "ir/CelloIR.h"
 #include "ir/ViolaIR.h"
 #include "ir/ViolinIR.h"
@@ -806,8 +807,9 @@ struct StringModel : Synth {
       if (e.k == k && e.sr == sr) return *e.rad;
     const sm::InstrumentDef& d = sm::instrumentDef(k);
     auto rad = std::make_unique<sm::Radiation>();
+    // (its calibration computed ahead at 44.1 and 48 kHz: model/data/RadiationCalib.h)
     rad->prepare(static_cast<float>(sr), d.radiationHz, d.radiationDb, d.radiationCount, d.bodySeed ^ 0x9e3779b9u, d.hill.hz,
-                 d.radiationLowCut, d.shape);
+                 d.radiationLowCut, d.shape, sm::data::radiationCalib(d.name, static_cast<float>(sr)));
     built.push_back({k, sr, std::move(rad)});
     return *built.back().rad;
   }
