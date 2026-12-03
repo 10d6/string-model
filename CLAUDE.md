@@ -182,7 +182,9 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   (`preparedRadiation`, copied; `preparedIrs`, shared with
   `wa::Convolver::shareImpulse`; the kit shares the reverb's spaces; no
   `std::mutex` on wasm32-wasi): a multi prepares 8 voices at once, and the
-  kit's browser test wants sound 500 ms after the audio starts. In the
+  kit's browser test wants voices within 1.5 s of the first keys
+  (start-up included; 500 ms before synthkit #57: `main` sat at 510-525 ms on
+  GitHub's runners, most of it the kit reverb's first build). In the
   shared room (`ctx.bus().shared`) a voice sends its room feed with
   `ctx.send()` and its own reverb only rings out; its level is calibrated to
   the bus's actual default, −6 dB (`kSend`, `kBusTrimDb`).
