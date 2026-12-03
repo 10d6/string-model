@@ -6,11 +6,14 @@ test (KB §7.3): H Helmholtz, m multiple slip, s sub-harmonic, r raucous,
 . stick/slip/silent. Then where the dynamics law puts the bow (beta at the
 law's dynamics) for comparison.
 
-    python3 tools/window_map.py [--vb 0.1,0.25] [--offset 4] [--instrument cello|violin]
+    python3 tools/window_map.py [--vb 0.1,0.25] [--offset 4] [--instrument cello|violin|viola]
 """
 import argparse, os, re, subprocess
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from evalkit import OPEN_STRINGS
 
 LABEL = {"helmholtz": "H", "multiple": "m", "subharmonic": "s", "raucous": "r"}
 
@@ -24,9 +27,9 @@ def main():
     ap.add_argument("--betas", default="0.04,0.05,0.06,0.075,0.09,0.11,0.13,0.15,0.18,0.22")
     a = ap.parse_args()
     cello = a.instrument == "cello"
-    opens, names = ((36, 43, 50, 57), "CGDA") if cello else ((55, 62, 69, 76), "GDAE")
+    opens, names = OPEN_STRINGS[a.instrument]
     betas = [float(b) for b in a.betas.split(",")]
-    forces = np.geomspace(0.1, 20, 19) if cello else np.geomspace(0.03, 6, 19)
+    forces = np.geomspace(0.1, 20, 19) if cello else np.geomspace(0.05, 10, 19) if a.instrument == "viola" else np.geomspace(0.03, 6, 19)
     vbs = [float(v) for v in a.vb.split(",")]
 
     def run(job):

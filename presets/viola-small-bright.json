@@ -1,0 +1,15 @@
+{
+  "synthkit": 1,
+  "synth": "string-model",
+  "patchVersion": 1,
+  "name": "Viola, Small & Bright",
+  "category": "Viola",
+  "zone": { "key": [48, 96] },
+  "params": {
+    "instrument": 2,
+    "artic.tremRate": 10.3,
+    "body.voice": 7,
+    "body.a0": -2,
+    "body.brilliance": 2
+  }
+}

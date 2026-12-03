@@ -66,6 +66,7 @@ LAB_SLIPS=1 ./build/instrument_lab slurs 3         # same-string slurs: slips pe
 ./build/instrument_lab sympathy 67                 # each string's level: sympathetic ringing
 python3 tools/calibrate_force.py [--instrument cello]   # Helmholtz window (stick test) vs the playability assistant
 ./build/radiation_lab                              # radiation vs its target, stereo difference per band
+./build/radiation_lab calib > model/data/RadiationCalib.h   # after changing the radiation, a radiation target or a body shape (CI: calib-check)
 python3 tools/analyze.py build/renders/legato-scale.wav   # spectrogram, level, pitch per note
 python3 tools/partial_q.py --data ~/data/phil/wav         # each partial's decay (Q) after a pluck vs the Philharmonia: the string's losses
 ./build/string_lab guettler 1 62 0.1 enhanced     # attacks from rest: perfect / within 50 ms
@@ -107,6 +108,12 @@ python3 tools/attack_sustain.py --compare a.json b.json        # two builds: wha
 python3 -I tools/make_onsets.py ~/data/bigcat model/data/CelloOnsets.h   # the cello's recorded onsets (bigcat, CC0)
 python3 -I tools/onset_level.py ~/data/bigcat      # the onsets' noise-to-tone ratio vs the recordings (fits InstrumentDef::onsetGain)
 python3 -I tools/bow_noise.py --iowa ~/data/iowa/cello/wav/arco --bigcat ~/data/bigcat   # the held tone's noise per string/dynamic/band vs the recordings (7 min; --header regenerates data/CelloBowNoise.h, then refit bowNoiseTrimDb)
+python3 tools/attack_sustain.py --instrument viola --phil ~/data/phil-viola/wav --iowa ~/data/iowa/viola-pre2012/wav/arco --json a.json   # viola attacks and sustains (2.5 min)
+python3 -I tools/bow_noise.py --instrument viola --iowa ~/data/iowa/viola/wav/arco,~/data/iowa/viola-pre2012/wav/arco   # viola held-tone noise (--header model/data/ViolaBowNoise.h)
+python3 tools/partial_q.py --instrument viola --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz --dyn mf,ff   # viola losses vs both Iowa violas
+python3 tools/pizz_decay.py --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz   # viola pizzicato's two-stage decay
+python3 tools/radiation_target.py --iowa ~/data/iowa/viola/wav/arco build/stringmodel_render - 3   # viola radiation residual (every half octave within ~±3 dB)
+python3 tools/wolf_check.py --instrument viola --simple --string 0 --notes 63-67   # the viola's (mild) wolf
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build build-web   # Release: without it the page is unoptimised (-O0)
@@ -146,7 +153,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   performer's dynamics law, rerun `tools/brightness_spread.py` (f − p within
   ~1 dB of VSCO per band). After changing the key logic (`model/Keys.h`,
   the performer's keys, `processEvents`), run `key_tests`, `performer_fuzz`
-  (single and doubled, violin and cello) and the stress test (both modes),
+  (single and doubled, violin, cello and viola) and the stress test (both modes),
   and add a case to `tests/key_tests.cpp` for each bug found. Every key
   event is routed once, in `Keys`: the instrument and the kit's voices must
   hear the same keys. The key check (`Performer::audit`, `checkKeys`,
@@ -169,7 +176,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
 - **Multis are on** (docs/MODEL.md "Voices"): each voice is a whole
   instrument. A zone's gain is plain volume on the output (`noteGain`),
   never the bow. New presets need a `"zone"` (violin [55, 103], cello
-  [36, 88]). A scenario's `"multi": "duo"` is looked up next to the scenario
+  [36, 88], viola [48, 96]). A scenario's `"multi": "duo"` is looked up next to the scenario
   file, so put a multi inline in a scenario outside `tests/`. What every
   voice builds the same way is built once per process in `prepare`
   (`preparedRadiation`, copied; `preparedIrs`, shared with
@@ -227,6 +234,21 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   the wolf with `tools/wolf_check.py`. The cello's companion research is
   instrument-research `docs/cello_modelling_data.md`; the mdw Vienna
   (Zenodo) datasets are on hold at the owner's request (licence).
+- **Phase 10 (viola)** follows docs/PLAN.md "Phase 10: the viola": six
+  PRs, starting from the violin (the viola's A, D, G carry the violin's
+  impedances; only the C is heavier). Companion research: instrument-research
+  `docs/bowed_strings/viola_modelling_data.md` ("viola doc"). Labs and tools
+  take `SM_INSTRUMENT=viola` / `--instrument viola` (`tools/evalkit.py`
+  `instrument_arg`). The violin and cello stay bit-identical.
+- **Viola data (outside the repo, never commit):** the two Iowa MIS violas,
+  in 10d6/instrument-research `audio/iowa_mis/viola/` (2012: anechoic,
+  stereo single notes, ff only) and `viola_pre2012/` (runs, pp/mf/ff),
+  decoded to `~/data/iowa/viola/wav/{arco,pizz}` and
+  `~/data/iowa/viola-pre2012/wav/{arco,pizz}` (its `audio/README.md` has
+  the loops): free of restrictions, so they may be fitted. The owner's
+  Philharmonia viola zip (974 MP3s; measuring only, never fitted or
+  shared) decoded to `~/data/phil-viola/wav`; a fresh session asks for it
+  again.
 - **Cello data (outside the repo, never commit):** the Iowa MIS cello
   (anechoic; arco and pizzicato pp/mf/ff, a run of notes per file; free of
   restrictions, so it may be fitted for shipped parameters) decoded to

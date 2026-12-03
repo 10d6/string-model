@@ -281,7 +281,7 @@ output must go silent).
 ## Instruments (Phase 8)
 
 Each instrument is an `InstrumentDef` (`model/InstrumentDef.h`; the data in
-`model/defs/Violin.h`, `model/defs/Cello.h`, listed in order of the
+`model/defs/Violin.h`, `model/defs/Cello.h`, `model/defs/Viola.h`, listed in order of the
 Instrument switch in `model/defs/Instruments.h`): its strings, losses,
 bridge modes and dense band, bow and force law, output levels, radiation
 target, and two smaller parts:
@@ -301,7 +301,7 @@ radiation, library-mic IRs) and plays one. Switching stops the notes: the old
 instrument's bridge force fades over 30 ms and its body (radiation or
 library-mic IR) rings out over 0.25 s with no input, then it is reset, so a
 switch needs no allocation. The labs test the violin unless
-`SM_INSTRUMENT=cello` is set (`tools/LabInstrument.h`).
+`SM_INSTRUMENT=cello` or `viola` is set (`tools/LabInstrument.h`).
 
 **The cello** (8.1 the KB alone; 8.2 strings, losses, playability; 8.3 the
 measured body, per-string mode strengths, the wolf's acceptance tests; 8.5
@@ -565,6 +565,114 @@ radiation; 8.6 attacks and the hand):
   Modelled 1.5 dB above it at 300 Hz-5 kHz, as on the violin. The room
   (`room_power.py --instrument cello`): each Space's wet/direct power about
   half what it was, the front now louder than the sphere's mean.
+
+**The viola** (Phase 10; docs/PLAN.md "Phase 10: the viola"; research:
+instrument-research `viola_modelling_data.md`, "viola doc"). 10.1 is the
+research alone, with the violin's player:
+- Strings: Thomastik Dominant medium at 0.37 m (viola doc §2.1): Z₀ 0.496 /
+  0.325 / 0.226 / 0.181 kg/s (C G D A), Z_R 3.5 Z₀ as the violin's. The A,
+  D and G carry the violin's G, D and A impedances; the C is 1.5x the violin
+  G, half the cello G.
+- Losses (10.2), fitted to both Iowa violas' pizzicato (mf/ff, 1,064
+  stopped partials; `partial_q.py --instrument viola`): σ_L 2.5/s, σ_H 22/s,
+  f_T 1.3 kHz, the finger 14 / 38/s: the stopped notes' median Q per band
+  within 10% of the recordings' up to 4 kHz. In this model the finger's
+  rates count for less than they say (the measured totals as the string's
+  own decayed 1.5-2x too slowly), so they are fitted, not taken from the
+  viola doc's shelf. Open strings: too few partials to fit (2-17 per band).
+- Playing (10.2, `calibrate_force.py --instrument viola`: every cell
+  straddles Pressure 0, mean margin 0.53): the violin's law on the G, D and
+  A with more force at ff (ffLift 0.9 / 0.6 / 0.6) and a little less on the
+  G at pp; the C's bow is held at or under 0.25 m/s (`InstrumentDef::vbMax`)
+  and no nearer the bridge than beta 0.045, with ffLift 1.0 and ppLift −0.6.
+  At 0.35 m/s the C has no Helmholtz window below beta 0.11, and none at
+  0.5 (`window_map.py --instrument viola`); a contact floor rising with
+  speed (the cello's way) held ff in its window but made it quieter than mf,
+  as the sustain slows the bow and keeps the contact point. With the cap,
+  pp→ff on the C is 8.5 dB (Iowa 9.6).
+- Body (viola doc §3.1, §9): A0 230 Hz, a weak CBR 320, B1− 360 (both Iowa
+  violas peak at 361 Hz), a weak A1 400, B1+ 455, then the violin's
+  660-1150 Hz modes x 0.8 and its dense band x 0.8 (from 1.05 kHz); the
+  bridge hill at 1.7 kHz (no admittance measured; the radiation points to
+  1.4-1.9 kHz, §3.2). B1− is the wolf mode (`wolfMode`).
+- The wolf (10.3): B1− at 0.3 s/kg at the C (m_eff ~60 g [T]), per-string
+  weights C 1 / G 0.9 / D 0.6 / A 0.5, and the cello's gentle body-force
+  term (`bodyForceK` 4; the violin's 25 leaned into B1−). The viola's strings
+  are too light for a cello-like wolf: Z₀|Y| at the mode is ~0.1 on the C
+  (the cello's G 0.14, its C 0.25). At the violin-like 0.14 s/kg nothing
+  wolfs; even at 0.9 the G only narrows its window near 360 Hz, without
+  beating. At 0.3 the C's F4 at ff slips more than once a period (it won't
+  speak cleanly), and the Wolf Eliminator cures it (`wolf_check.py
+  --instrument viola --simple --string 0`). The Iowa pizzicato's partials
+  within 4% of 361 Hz decay 1.7x faster than the rest below 1 kHz; the
+  synth's 1.3x, at any mode strength from 0.3 to 0.6 s/kg.
+- Output: the library-mic IRs fitted from the Iowa 2012 viola (anechoic,
+  ff, stereo: the left and right mics of a Decca tree; viola doc §7.3) and a
+  first radiation target from the same curve (`combine_target.py … -`; 10.4
+  measured it: below), with
+  the low cut at 195 Hz: the C string's fundamentals radiate ~20 dB under
+  the notes above G3, as both Iowa violas do. Radiation omni below 630 Hz
+  (viola doc §8), a 0.23 m body, the violinist's posture.
+- Radiation (10.4): the target measured against the Iowa 2012 ff arco
+  (`radiation_target.py --iowa`, the Pickup output vs each note's harmonics;
+  the library curve below 800 Hz, the measurement above), then the low band
+  corrected by the Modelled output's own residual (`combine_target.py
+  --residual`), as the cello's: every half octave 250 Hz-8 kHz within ±2.3 dB
+  of the recordings (the 1 kHz notch both measure is the deepest miss). Below
+  ~220 Hz the recordings have too few harmonics to measure (the C string's
+  weak fundamentals). Against the other Iowa viola (pre-2012, a cardioid)
+  the same output is 8-20 dB too strong below 500 Hz: that viola (and mic)
+  is far weaker in the low end (viola doc §7.4), the spread between violas.
+  Directivity: omni to the 500 Hz octave, the beam from 1 kHz (2-4 kHz DI
+  ~7 dB). Presets: Small & Bright (Voice +7%, Air −2, Brilliance +2) and
+  Large & Dark (Voice −7%, Air +2, Brilliance −2), the viola doc's body sizes.
+- Pizzicato (10.5): the second polarisation longer and weaker than the
+  violin's (4x the string's T60 at 0.3 of its level): the two-stage decay
+  against both Iowa violas scores 0.92 (the violin's values 1.50; the late
+  stage −43 vs −29 dB/s, was −68). As on the cello, fitting the envelope
+  further pulls each partial's decay off the recordings (the 10.2 loss fit
+  leans on the second polarisation): stopped partials now ring ~30% longer
+  than the recordings' below 2 kHz.
+- The violist's playing (10.6), measured against the Philharmonia viola
+  (measuring only) and the Iowa pre-2012 viola (pp/mf/ff, no vibrato) with
+  `attack_sustain.py --instrument viola`:
+  - the attack swell: the violin's table, deeper at f and ff (14 / 12 / 11
+    dB at velocities 80 / 100 / 120): loud attacks rose to the held level in
+    18-67 ms, the Philharmonia violist's in 70-100, the Iowa player's
+    190-300. Now 40-95 ms above the C string (the C itself 96 vs the
+    Philharmonia's 70). Soft attacks stay at ~150 ms, between the two
+    players (Philharmonia 60-80, Iowa 330-440);
+  - the held tone's bow noise (`BowNoise.h`), fitted with `bow_noise.py
+    --instrument viola` on both Iowa violas (`model/data/ViolaBowNoise.h`,
+    trim 22 dB as the cello's): the synth was 5-15 dB too clean at 1-4 kHz;
+    now within ~3 dB per octave band (250-500 Hz +3, 2-8 kHz −3). The bow
+    noise no longer needs recorded onsets (the viola has none): the cello
+    renders bit-identical;
+  - no recorded onsets (no CC0 viola onset recordings); tremolo at 10.3
+    reversals/s in the viola presets (the VSCO viola section, KB §11.2).
+- Fundamentals against the Philharmonia viola (`fundamental_strength.py
+  --instrument viola`, mf/f): the C string's as weak as the recordings'
+  (C3 −32 / −30, D3 −19 / −20 dB re partials 2-4); from G3 up 2-8 dB
+  stronger (median +3.9), from the Iowa-fitted radiation.
+- String balance: at ff the synth's C, G and D are +6.9, +3.2 and +3.1 dB
+  over its A; the Iowa 2012 viola's +4.6, +3.4, +3.6 (first octave per
+  string), the pre-2012 one's −0.5, −2.1, −0.5. Left as it is.
+- Bow, force law, attacks, swell and hand: the violin's (forceMax 10 N for
+  the C, viola doc §4.2); vibrato widens above the open D.
+- Prepare cost: a third instrument made the page's first note ~40 ms later
+  (a part's start-up 80 → 93 ms natively; the kit's browser test, which
+  wants voices 500 ms after the first key, failed on CI every time). Each
+  radiation's calibration is now computed ahead, at 44.1 and 48 kHz
+  (`model/data/RadiationCalib.h`, written by `radiation_lab calib`, checked
+  to the bit by `radiation_lab calib-check` in CI; other rates calibrate as
+  before), and the viola's library-mic IRs are cut at 4096 taps (−44 dB of
+  their energy, faded; `gen_ir.py --max=4096`), and the library-mic IRs are
+  resampled to 44.1 kHz with each phase's weights computed once (48 → 44.1
+  kHz is 160/147: 147 phases; the browser runs at 44.1 kHz, where
+  resampling was a third of the start-up): a part starts in 68 ms natively
+  at 44.1 or 48 kHz (`main` with two instruments: 98 / 79), renders
+  bit-identical at both rates. An 8-part multi takes 102 MB
+  (83 with two instruments).
 
 ## String (KB §6.1, §10)
 

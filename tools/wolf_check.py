@@ -17,6 +17,7 @@ in cents with a4), and measures from 0.6 s: the beat (rms of the level's
 regime by the stick test. Measured beating rates were roughly 4-14 Hz.
 
     python3 tools/wolf_check.py [--quick] [--string 1] [--note 54]
+    python3 tools/wolf_check.py --instrument viola --note 65 --force 0.4 [--string 0]   # the viola's (viola doc §5)
     python3 tools/wolf_check.py --simple [--string 1] [--notes 50-56] [--param body.wolf=0.5]   # notes x dynamics as the performer plays them
 """
 import argparse, json, os, re, subprocess, sys, tempfile
@@ -28,12 +29,13 @@ from scipy.io import wavfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 LAB = "build/instrument_lab"
+INSTRUMENT = "cello"
 
 
 def hold(note, string, cents, vb, force, beta, wolf=0.0, z0=1.0):
     """Held note through instrument_lab: (beat dB, rate Hz, regime, odd/even beat dB)."""
     with tempfile.TemporaryDirectory() as t:
-        env = dict(os.environ, SM_INSTRUMENT="cello", LAB_STRING=str(string), LAB_VIB="0", LAB_AUTO="0",
+        env = dict(os.environ, SM_INSTRUMENT=INSTRUMENT, LAB_STRING=str(string), LAB_VIB="0", LAB_AUTO="0",
                    LAB_A4=f"{440 * 2 ** (cents / 1200):.4f}", LAB_VB=str(vb), LAB_FORCE=str(force), LAB_BETA=str(beta),
                    LAB_WOLF=str(wolf), LAB_Z0=str(z0), LAB_PIN_AFTER="0.3")
         out = subprocess.run([LAB, "hold", str(note), "3", "0.7", t + "/h.wav"], env=env, capture_output=True, text=True).stdout
@@ -81,7 +83,7 @@ def simple(a):
     def one(job):
         n, d = job
         with tempfile.TemporaryDirectory() as t:
-            env = dict(os.environ, SM_INSTRUMENT="cello", LAB_STRING=str(a.string), LAB_VIB="0", LAB_AUTO="0", LAB_DYN=str(d),
+            env = dict(os.environ, SM_INSTRUMENT=INSTRUMENT, LAB_STRING=str(a.string), LAB_VIB="0", LAB_AUTO="0", LAB_DYN=str(d),
                        LAB_WOLF=over.get("body.wolf", "0"))
             out = subprocess.run([LAB, "hold", str(n), "3", "0.7", t + "/h.wav"], env=env, capture_output=True, text=True).stdout
             m = re.search(r"from 0.6 s: .*: (\w+)", out)
@@ -98,8 +100,9 @@ def simple(a):
 
 
 def main():
-    global LAB
+    global LAB, INSTRUMENT
     ap = argparse.ArgumentParser()
+    ap.add_argument("--instrument", default="cello", help="cello or viola (viola: --note 65 --force 0.4, wolf mode 360 Hz)")
     ap.add_argument("--lab", default=LAB)
     ap.add_argument("--string", type=int, default=1)
     ap.add_argument("--note", type=int, default=54, help="the note nearest the wolf mode (F#3, 185 Hz)")
@@ -112,6 +115,7 @@ def main():
     ap.add_argument("-j", type=int, default=2)
     a = ap.parse_args()
     LAB = a.lab
+    INSTRUMENT = a.instrument
     if a.simple:
         return simple(a)
     pool = ThreadPoolExecutor(a.j)

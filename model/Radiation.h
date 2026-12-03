@@ -87,6 +87,21 @@ struct RadiationShape {
   float smoothShare = 0.f;
 };
 
+// A radiation's calibration computed ahead of time (model/data/RadiationCalib.h,
+// written by radiation_lab calib): each mode's amplitudes and the overall
+// normalisation, exactly as calibrate() finds them at this sample rate. The
+// browser prepares every instrument when audio starts, and calibrating is
+// most of a radiation's start-up; prepare uses these when they match (the
+// same rate and mode count) and calibrates otherwise. CI checks they are
+// current (radiation_lab calib-check).
+struct RadiationCalib {
+  float fs;
+  int count;
+  const float* amp;
+  const float* ampSmooth;
+  float norm;
+};
+
 struct RadiationSettings {
   float hillHz = 2600.f;   // bridge hill centre; the target was measured at baseHillHz
   float mute = 0.f;        // 0..1: a practice/orchestral mute (hill down, highs cut)
@@ -124,7 +139,7 @@ class Radiation {
   // with a gentle cut the modes just above A0 leaked into the open-G region:
   // the G3 fundamental came out ~17 dB stronger than in the recordings.
   void prepare(float fs, const float* targetHz, const float* targetDb, int targetCount, uint32_t seed, float baseHillHz,
-               float lowCutHz, const RadiationShape& shape = RadiationShape{}) {
+               float lowCutHz, const RadiationShape& shape = RadiationShape{}, const RadiationCalib* calib = nullptr) {
     fs_ = fs;
     shape_ = shape;
     lowCut_ = lowCutHz;
@@ -137,7 +152,16 @@ class Radiation {
     settings_.hillHz = baseHillHz;
     micGeometry(settings_);  // the calibration is at the default place
     snapShelves();
-    calibrate();
+    if (calib && calib->fs == fs && calib->count == static_cast<int>(modes_.size())) {
+      for (std::size_t k = 0; k < modes_.size(); ++k) {
+        modes_[k].amp = calib->amp[k];
+        modes_[k].ampSmooth = calib->ampSmooth[k];
+      }
+      gain_ = 1.f;
+      norm_ = calib->norm;
+    } else {
+      calibrate();
+    }
     applySettings(settings_, true);
     // The audio loop reads plain arrays (structure of arrays, padded to 4
     // with silent modes) so it vectorises.
@@ -152,6 +176,11 @@ class Radiation {
     syncResidues();
     reset();
   }
+
+  // The calibration's results (radiation_lab calib writes them out).
+  float modeAmp(int k) const { return modes_[k].amp; }
+  float modeAmpSmooth(int k) const { return modes_[k].ampSmooth; }
+  float normalisation() const { return norm_; }
 
   void reset() {
     for (auto& m : modes_) m.s1 = m.s2 = 0.f;
@@ -469,12 +498,14 @@ class Radiation {
     }
     // The overall shape's rms over the sphere, per mode (a 256-point
     // Fibonacci sphere), so each pattern keeps unit mean power.
+    float fib[256][3];
+    for (int i = 0; i < 256; ++i) fibonacci(i, 256, fib[i]);
     for (auto& m : modes_) {
       double p = 0;
+      const EnvTerms et = envTerms(m.hz);
       for (int i = 0; i < 256; ++i) {
-        float d[3];
-        fibonacci(i, 256, d);
-        const float g = envelope(m.hz, d);
+        const float* d = fib[i];
+        const float g = envelope(et, d);
         p += static_cast<double>(g) * g;
       }
       m.envNorm = static_cast<float>(1.0 / std::sqrt(p / 256.0));
@@ -507,19 +538,34 @@ class Radiation {
   // and at 2-6.3 kHz the bottom elevations are considerably weaker. Gain
   // (linear) toward unit direction d in the player's frame (x front, y the
   // player's left, z up) [T: kBeamDb, kFloorDb, the axis].
-  float envelope(float hz, const float d[3]) const {
-    const float w = std::clamp(std::log2(hz / shape_.beamFromHz) / 2.f, 0.f, 1.f);  // violin: 0 at 1 kHz .. 1 at 4 kHz+
-    const float ce = std::cos(shape_.beamEl), se = std::sin(shape_.beamEl);
+  // The envelope's terms that depend only on the frequency (so a loop over
+  // directions computes them once: the same arithmetic as envelope()).
+  struct EnvTerms {
+    float w, ce, se, wf, ws;
+  };
+  EnvTerms envTerms(float hz) const {
+    EnvTerms t;
+    t.w = std::clamp(std::log2(hz / shape_.beamFromHz) / 2.f, 0.f, 1.f);  // violin: 0 at 1 kHz .. 1 at 4 kHz+
+    t.ce = std::cos(shape_.beamEl);
+    t.se = std::sin(shape_.beamEl);
+    t.wf = std::clamp(std::log2(hz / 1500.f) / 0.5f, 0.f, 1.f) * std::clamp(std::log2(9000.f / hz) / 0.5f, 0.f, 1.f);
+    t.ws = std::clamp(std::log2(hz / 700.f) / 1.1f, 0.f, 1.f);
+    return t;
+  }
+  float envelope(float hz, const float d[3]) const { return envelope(envTerms(hz), d); }
+  float envelope(const EnvTerms& t, const float d[3]) const {
+    const float w = t.w;
+    const float ce = t.ce, se = t.se;
     const float cosg = d[0] * ce + d[2] * se;
     float db = w * kBeamDb * (cosg - 1.f);
-    const float wf = std::clamp(std::log2(hz / 1500.f) / 0.5f, 0.f, 1.f) * std::clamp(std::log2(9000.f / hz) / 0.5f, 0.f, 1.f);
+    const float wf = t.wf;
     db -= wf * kFloorDb * std::max(0.f, -d[2]);
     // The player (KB §12.3d; directions per instrument, RadiationShape): the
     // violinist's head and chin above the violin and toward the player's
     // right, the torso behind and below, shade the treble in those
     // directions: up to kHeadDb / torsoDb above ~1.5 kHz, fading in from
     // 700 Hz, over cones of ~40 / ~50 degrees [T].
-    const float ws = std::clamp(std::log2(hz / 700.f) / 1.1f, 0.f, 1.f);
+    const float ws = t.ws;
     auto cone = [&](const float* a, float halfCos) {
       const float c = d[0] * a[0] + d[1] * a[1] + d[2] * a[2];
       return std::clamp((c - halfCos) / (1.f - halfCos), 0.f, 1.f);
@@ -696,6 +742,14 @@ class Radiation {
       m.amp = std::pow(10.f, target(m.hz) / 20.f);
       m.ampSmooth = std::pow(10.f, smoothTarget(m.hz, 0.5f) / 20.f);
     }
+    // The responses again, frequency-major, so the sums over modes below read
+    // memory in order (the same products in the same order as before: the
+    // result is bit-identical, ~3x faster in the browser, where this runs
+    // when audio starts, once per instrument).
+    std::vector<std::complex<float>> Ht(G * K);
+    for (std::size_t k = 0; k < K; ++k)
+      for (std::size_t g = 0; g < G; ++g) Ht[g * K + k] = H[k * G + g];
+    std::vector<float> gal(K), gar(K);
     std::vector<float> pw(G);
     for (int pass = 0; pass < 2; ++pass) {
       const bool smoothPass = pass == 1;
@@ -704,14 +758,19 @@ class Radiation {
       // The detail pass needs more: a mode whose pattern is near a null toward
       // the calibration place moves its band slowly.
       for (int it = 0; it < (smoothPass ? 10 : 30); ++it) {
+        for (std::size_t k = 0; k < K; ++k) {
+          const Mode& m = modes_[k];
+          const float a = smoothPass ? m.ampSmooth : m.amp;
+          gal[k] = a * m.gl;
+          gar[k] = a * m.gr;
+        }
         for (std::size_t g = 0; g < G; ++g) {
           std::complex<float> L = 0, R = 0;
+          const std::complex<float>* hg = &Ht[g * K];
           for (std::size_t k = 0; k < K; ++k) {
-            const Mode& m = modes_[k];
-            const float a = smoothPass ? m.ampSmooth : m.amp;
-            const std::complex<float> h = H[k * G + g];
-            L += (a * m.gl) * h;
-            R += (a * m.gr) * h;
+            const std::complex<float> h = hg[k];
+            L += gal[k] * h;
+            R += gar[k] * h;
           }
           pw[g] = shape_.backDb != 0.f ? 0.5f * (std::norm(L) * shL[g] + std::norm(R) * shR[g]) * hpPow[g]
                                        : 0.5f * (std::norm(L) + std::norm(R)) * hpPow[g];
@@ -728,9 +787,10 @@ class Radiation {
     // Overall gain: peak of the response = 0 dB (the target's peak).
     gain_ = 1.f;
     float peak = 0.f;
+    for (std::size_t k = 0; k < K; ++k) gal[k] = modes_[k].amp * modes_[k].gl;
     for (std::size_t g = 0; g < G; ++g) {
       std::complex<float> L = 0;
-      for (std::size_t k = 0; k < K; ++k) L += (modes_[k].amp * modes_[k].gl) * H[k * G + g];
+      for (std::size_t k = 0; k < K; ++k) L += gal[k] * Ht[g * K + k];
       peak = std::max(peak, std::abs(L) * std::sqrt(shL[g]));
     }
     norm_ = 1.f / std::max(peak, 1e-9f);

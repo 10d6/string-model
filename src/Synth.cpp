@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <vector>
 
 #ifdef SM_KEYCHECK_STRICT
@@ -25,7 +26,9 @@
 #include "../model/Keys.h"
 #include "../model/Meter.h"
 #include "../model/Radiation.h"
+#include "../model/data/RadiationCalib.h"
 #include "ir/CelloIR.h"
+#include "ir/ViolaIR.h"
 #include "ir/ViolinIR.h"
 
 using namespace sk;
@@ -55,6 +58,39 @@ std::vector<float> resampleIr(const float* x, int n, double from, double to) {
   std::vector<float> y(static_cast<std::size_t>(m), 0.f);
   const double cutoff = std::min(1.0, ratio) * 0.97;  // of the lower Nyquist
   const int half = 32;
+  // Whole-number rates in a small ratio (48 -> 44.1 kHz: 160/147): the output
+  // positions fall on q phases between source samples, so each phase's 64
+  // weights are computed once (the browser prepares every instrument's IRs
+  // when audio starts, and this was most of it at 44.1 kHz). The same sum;
+  // the weights differ from the direct form's only in the last bits.
+  const long long fi = std::llround(from), ti = std::llround(to);
+  if (std::fabs(from - static_cast<double>(fi)) < 1e-9 && std::fabs(to - static_cast<double>(ti)) < 1e-9) {
+    const long long g = std::gcd(fi, ti), p = fi / g, q = ti / g;  // t = i p / q source samples
+    if (q <= 4096) {
+      std::vector<double> wt(static_cast<std::size_t>(q) * 2 * half);
+      for (long long r = 0; r < q; ++r)
+        for (int j = 0; j < 2 * half; ++j) {
+          const double d = static_cast<double>(r) / static_cast<double>(q) + (half - 1 - j);  // t - k, k = c - half + 1 + j
+          const double arg = 3.141592653589793 * d * cutoff;
+          const double sinc = d == 0 ? 1.0 : std::sin(arg) / arg;
+          const double w = 0.5 + 0.5 * std::cos(3.141592653589793 * d / half);
+          wt[static_cast<std::size_t>(r * 2 * half + j)] = sinc * w * cutoff;
+        }
+      for (int i = 0; i < m; ++i) {
+        const long long ip = static_cast<long long>(i) * p;
+        const int c = static_cast<int>(ip / q);
+        const double* wr = &wt[static_cast<std::size_t>((ip % q) * 2 * half)];
+        double acc = 0;
+        for (int j = 0; j < 2 * half; ++j) {
+          const int k = c - half + 1 + j;
+          if (k < 0 || k >= n) continue;
+          acc += x[k] * wr[j];
+        }
+        y[static_cast<std::size_t>(i)] = static_cast<float>(acc);
+      }
+      return y;
+    }
+  }
   for (int i = 0; i < m; ++i) {
     const double t = i / ratio;  // position in source samples
     const int c = static_cast<int>(std::floor(t));
@@ -89,7 +125,7 @@ struct StringModel : Synth {
   Param player, timingSpread, tuningSpread, vibVariation, habitVariation;
 
   void defineParams(ParamBuilder& b) override {
-    instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello"}).group("Instrument");
+    instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola"}).group("Instrument");
     artic = b.add("artic").name("Articulation").choices({"Arco", "Martelé", "Spiccato", "Tremolo", "Pizzicato", "Harmonics", "Sautillé"}).def(0).group("Instrument");
     tremRate = b.add("artic.tremRate").name("Tremolo Rate").range(6, 18).def(12.2).unit("/s").smoothing(0).group("Bow");
     dynamics = b.add("bow.dynamics").name("Dynamics").range(0, 1).def(0.55).smoothing(0).group("Bow").cc(1).cc(11);
@@ -805,8 +841,9 @@ struct StringModel : Synth {
       if (e.k == k && e.sr == sr) return *e.rad;
     const sm::InstrumentDef& d = sm::instrumentDef(k);
     auto rad = std::make_unique<sm::Radiation>();
+    // (its calibration computed ahead at 44.1 and 48 kHz: model/data/RadiationCalib.h)
     rad->prepare(static_cast<float>(sr), d.radiationHz, d.radiationDb, d.radiationCount, d.bodySeed ^ 0x9e3779b9u, d.hill.hz,
-                 d.radiationLowCut, d.shape);
+                 d.radiationLowCut, d.shape, sm::data::radiationCalib(d.name, static_cast<float>(sr)));
     built.push_back({k, sr, std::move(rad)});
     return *built.back().rad;
   }
@@ -893,6 +930,8 @@ struct StringModel : Synth {
        sm::ir::kViolinMonoSmoothLen, sm::ir::kViolinRate},
       {sm::ir::kCelloLeft, sm::ir::kCelloRight, sm::ir::kCelloMonoSmooth, sm::ir::kCelloLeftLen, sm::ir::kCelloRightLen,
        sm::ir::kCelloMonoSmoothLen, sm::ir::kCelloRate},
+      {sm::ir::kViolaLeft, sm::ir::kViolaRight, sm::ir::kViolaMonoSmooth, sm::ir::kViolaLeftLen, sm::ir::kViolaRightLen,
+       sm::ir::kViolaMonoSmoothLen, sm::ir::kViolaRate},
   };
 
   // One sample of bridge force through the chosen output.
@@ -926,12 +965,14 @@ struct StringModel : Synth {
   // changing the room or the radiation's room feed).
   static constexpr float kBusTrimDb[sm::kInstrumentCount][5] = {
       {-1.47f, -1.35f, -1.49f, -1.46f, -1.68f},   // violin
-      {-2.17f, -1.73f, -2.02f, -2.00f, -2.07f}};  // cello
+      {-2.17f, -1.73f, -2.02f, -2.00f, -2.07f},   // cello
+      {-1.47f, -1.35f, -1.49f, -1.46f, -1.68f}};  // viola: the violin's (room_power.py --bus --instrument viola: within 0.11 dB)
   // Each space's wet/direct power ratio at Room 100% (Modelled output, the
   // reference distance; tools/room_power.py).
   static constexpr float kRoomPower[sm::kInstrumentCount][5] = {
       {0.326f, 0.160f, 0.200f, 0.192f, 0.200f},  // violin
       {0.191f, 0.200f, 0.226f, 0.171f, 0.160f},  // cello (tools/room_power.py --instrument cello)
+      {0.148f, 0.146f, 0.196f, 0.208f, 0.216f},  // viola (tools/room_power.py --instrument viola)
   };
   double sr_ = 48000;
   Body body_[sm::kInstrumentCount];

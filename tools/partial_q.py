@@ -12,15 +12,17 @@ line fitted to its dB level from 30 ms after its peak over its first 25 dB of de
 
     python3 tools/partial_q.py --data ~/data/phil/wav [--vsco <VSCO Pizz dir>] [--render R]
     python3 tools/partial_q.py --instrument cello --iowa ~/data/iowa/cello/wav/pizz [--dyn mf]
+    python3 tools/partial_q.py --instrument viola --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz --dyn mf,ff
 
 --iowa: the University of Iowa MIS pizzicato files (one string's run per file, tools/iowa.py),
-each note rendered on the same string. --instrument cello: the cello's notes and open strings,
-and a band below 150 Hz.
+each note rendered on the same string. --instrument cello|viola: that instrument's notes and open strings (the
+cello's with a band below 150 Hz).
 """
 import argparse, json, os, re, subprocess, sys, tempfile
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import iowa
+from evalkit import INSTRUMENTS, OPEN_STRINGS
 from scipy.io import wavfile
 from scipy.signal import stft
 
@@ -109,8 +111,9 @@ def main():
     a = ap.parse_args()
     over = {k: float(v) for k, v in (p.split("=") for p in a.param)}
     cello = a.instrument == "cello"
-    opens = (36, 43, 50, 57) if cello else (55, 62, 69, 76)
-    nlo, nhi = (36, 84) if cello else (55, 96)
+    inst = INSTRUMENTS[a.instrument]
+    opens = OPEN_STRINGS[a.instrument][0]
+    nlo, nhi = {"cello": (36, 84), "viola": (48, 90)}.get(a.instrument, (55, 96))
     if cello:
         BANDS.insert(0, (60, 150))
     recs = []
@@ -124,18 +127,18 @@ def main():
             m = re.match(r".*_([A-G]s?\d)(?:_[a-z0-9]+)*\.wav$", f.replace("#", "s"))
             if m:
                 recs.append(("vsco", m.group(1), os.path.join(a.vsco, f)))
-    if a.iowa:
-        for f in sorted(os.listdir(a.iowa)):
+    for d in (os.path.expanduser(p) for p in a.iowa.split(",") if p):
+        for f in sorted(os.listdir(d)):
             info = iowa.parse(f)
             if not info or info[2] not in a.dyn.split(","):
                 continue
-            for n, st, dyn, t0, t1 in iowa.iowa_notes(os.path.join(a.iowa, f)):
-                recs.append(("iowa", (n, st, max(0.0, t0 - 0.05), t1), os.path.join(a.iowa, f)))
+            for n, st, dyn, t0, t1 in iowa.iowa_notes(os.path.join(d, f)):
+                recs.append(("iowa", (n, st, max(0.0, t0 - 0.05), t1), os.path.join(d, f)))
     real, synth = {"open": [], "stopped": []}, {"open": [], "stopped": []}
     per = {}
     cache = {}
     for src, name, path in recs:
-        extra = {"instrument": 1, **over} if cello else dict(over)
+        extra = {"instrument": inst, **over} if inst else dict(over)
         if src == "iowa":
             n, st, t0, t1 = name
             if path not in cache:
@@ -149,7 +152,9 @@ def main():
             sr, x = load(path)
         if n < nlo or n > nhi:
             continue
-        kind = "open" if n in opens else "stopped"
+        # Iowa notes know their string: a note an open string's pitch played
+        # on the string below is stopped
+        kind = "open" if (n == opens[st] if src == "iowa" else n in opens) else "stopped"
         f0 = 440 * 2 ** ((n - 69) / 12)
         r = partial_qs(x, sr, f0)
         sr2, y = render(a.render, n, min(sr, 48000), extra)

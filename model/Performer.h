@@ -1388,7 +1388,10 @@ class Performer {
     const float d = dyn_;
     // Level law: L ≈ 7.7 ln(vb/beta) dB; pp..ff spans ~23 dB here.
     const float ratio = 0.6f * std::exp(3.0f * d);
-    const float vbAttack = std::max(def_->vbPP * std::pow(def_->vbPPScale[str_], 1.f - d) * std::exp(def_->vbGrowth * d), ratio * 0.02f);  // beta can't go below 0.02
+    // (vbMax: a string whose windows close at fast bows keeps a slower bow,
+    // nearer the bridge, InstrumentDef::vbMax.)
+    const float vbAttack = std::max(std::min(def_->vbPP * std::pow(def_->vbPPScale[str_], 1.f - d) * std::exp(def_->vbGrowth * d), def_->vbMax[str_]),
+                                    ratio * 0.02f);  // beta can't go below 0.02
     float beta = vbAttack / ratio;
     // Heavy strings (InstrumentDef::betaFloor/betaCeil): a fast bow near the
     // bridge can't hold Helmholtz motion at any force (F_min ~ Z0^2 v_b /

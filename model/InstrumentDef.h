@@ -85,6 +85,10 @@ struct InstrumentDef {
   // (the violin's: Demoucron, 0.10 at pp to 0.35 at ff).
   float vbPP = 0.10f, vbGrowth = 1.4f;
   float vbPPScale[4]{1.f, 1.f, 1.f, 1.f};  // per string, x^(1 - d): the soft end's speed
+  // The attack's bow speed at most this, per string (m/s; the violin and
+  // cello: unlimited). The law then moves the bow nearer the bridge for the
+  // same level (v_b / beta).
+  float vbMax[4]{1e9f, 1e9f, 1e9f, 1e9f};
   // Limits on the dynamics law's contact point (Performer::computeTargets),
   // per string: beta >= betaFloorA + betaFloorB v_b (v_b in m/s), and <=
   // betaCeil unless the floor is higher. Off (limitBeta false) for the violin.

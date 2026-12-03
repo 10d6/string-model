@@ -3,7 +3,7 @@
 reference mic distance), for the distance trim (src/Synth.cpp kRoomPower).
 The wet part is the render at 100% minus the render at 0%: the instrument
 is deterministic and the room doesn't feed back into it.
-    python3 tools/room_power.py [render] [--instrument cello]
+    python3 tools/room_power.py [render] [--instrument cello|viola]
 
 --bus: the shared room (a multi's bus, API.md §5b) at its defaults (its
 level -6 dB) against
@@ -11,22 +11,24 @@ the voice's own room at its default (Room 20%), per Space: the correction
 that makes them as wet as each other (src/Synth.cpp kBusTrimDb). The bus
 is levelled and damped a little differently from String Model's own reverb
 (its weighting frequency and damping), so it's measured, not assumed.
-    python3 tools/room_power.py [render] --bus [--instrument cello]
+    python3 tools/room_power.py [render] --bus [--instrument cello|viola]
 """
 import json, os, subprocess, sys, tempfile
 import numpy as np
 from scipy.io import wavfile
 
-flags = {"--bus", "--instrument", "cello"}
-args = [a for a in sys.argv[1:] if a not in flags]
-cello = "cello" in sys.argv[1:]
-bus = "--bus" in sys.argv[1:]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from evalkit import instrument_arg, INSTRUMENTS
+inst, rest = instrument_arg(sys.argv[1:])
+args = [a for a in rest if a != "--bus"]
+bus = "--bus" in rest
 render = args[0] if args else "build/stringmodel_render"
 spaces = ["Room", "Chamber", "Hall", "Cathedral", "Plate"]
 # A phrase across the range, mf, with rests (the tails count); the cello's
-# an octave and a fifth lower (the same places on its strings).
+# an octave and a fifth lower, the viola's a fifth (the same places on
+# their strings).
 ev, t = [], 0.0
-down = 19 if cello else 0
+down = {"violin": 0, "cello": 19, "viola": 7}[inst]
 for n, d in [(55, .6), (62, .6), (69, .6), (76, .6), (81, 1.2), (74, .6), (67, .6), (60, 1.2)]:
     ev += [{"t": round(t, 3), "on": n - down, "vel": 80}, {"t": round(t + d * 0.9, 3), "off": n - down}]
     t += d
@@ -34,7 +36,7 @@ for n, d in [(55, .6), (62, .6), (69, .6), (76, .6), (81, 1.2), (74, .6), (67, .
 
 def run(space, mix, tmp, shared=None):
     sp, wp = os.path.join(tmp, "s.json"), os.path.join(tmp, "s.wav")
-    sc = {"length": t + 6, "params": {"room.space": space, "room.mix": mix, "instrument": 1 if cello else 0}, "events": ev}
+    sc = {"length": t + 6, "params": {"room.space": space, "room.mix": mix, "instrument": INSTRUMENTS[inst]}, "events": ev}
     if shared is None:
         sc["patch"] = "init"
     else:

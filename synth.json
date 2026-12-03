@@ -6,7 +6,7 @@
   "pluginCode": "Stmd",
   "vendorCode": "Tend",
   "patchVersion": 1,
-  "categories": ["Violin", "Cello"],
+  "categories": ["Violin", "Cello", "Viola"],
   "defaultZone": { "key": [55, 103] },
   "keyswitches": {
     "lo": 24,

@@ -20,11 +20,17 @@ def midi(name):
 
 
 def parse(path):
-    """(instrument, technique, dynamic, string letter, lowest, highest) from a file name."""
-    m = re.search(r"(\w+)\.(arco|pizz)\.(pp|mf|ff)\.sul([A-G])\.([A-G]b?\d)([A-G]b?\d)", path)
-    if not m:
-        return None
-    return m.group(1).lower(), m.group(2), m.group(3), m.group(4), midi(m.group(5)), midi(m.group(6))
+    """(instrument, technique, dynamic, string letter, lowest, highest) from a file name:
+    a run (Cello.pizz.mf.sulG.G2Gb3; the older viola set swaps dynamic and string,
+    Viola.pizz.sulG.mf.G3B3) or a single note (the 2012 viola, Viola.arco.ff.sulA.A4.stereo)."""
+    m = re.search(r"(\w+)\.(arco|pizz)\.(pp|mf|ff)\.sul([A-G])\.([A-G]b?\d)([A-G]b?\d)?", path)
+    if m:
+        lo = midi(m.group(5))
+        return m.group(1).lower(), m.group(2), m.group(3), m.group(4), lo, midi(m.group(6)) if m.group(6) else lo
+    m = re.search(r"(\w+)\.(arco|pizz)\.sul([A-G])\.(pp|mf|ff)\.([A-G]b?\d)([A-G]b?\d)", path)
+    if m:
+        return m.group(1).lower(), m.group(2), m.group(4), m.group(3), midi(m.group(5)), midi(m.group(6))
+    return None
 
 
 def load(path):
