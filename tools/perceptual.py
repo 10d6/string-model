@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""How different does the synth sound from a real violin? A perceptual distance, without listeners.
+"""How different does the synth sound from a real violin (viola, cello)? A perceptual distance, without listeners.
 
 Ported from 10d6/piano (tools/measure/perceptual.py, docs/TESTING.md), adapted to bowed notes:
 
@@ -34,12 +34,16 @@ Yardsticks, from the recordings themselves (--yardstick):
 
 The recordings: the Philharmonia Orchestra's violin samples (free to use; not to be shared as
 samples: never commit them), decoded to WAV in --data. Mapping of dynamics to key velocity:
-VEL below.
+VEL below. --instrument viola (or cello) reads that instrument's Philharmonia files
+(viola_C3_1_forte_arco-normal.wav, ...; --data defaults to ~/data/phil-viola/wav) and plays the
+synth's viola; the summary then also goes register by register (REGISTERS: the viola's C
+string apart), since a fault on one string hides in the overall median.
 
     python3 tools/perceptual.py --data ~/data/phil/wav [--notes G3,A4] [--dyn piano,forte]
             [--dur 05,1] [--param out.mode=2] [--json out.json]
     python3 tools/perceptual.py --data … --yardstick
-    python3 tools/perceptual.py --compare a.json b.json [--by-note]   (also per dynamic)
+    python3 tools/perceptual.py --compare a.json b.json [--by-note]   (also per dynamic, per register)
+    python3 tools/perceptual.py --instrument viola [--json v.json]       (~/data/phil-viola/wav)
 """
 import argparse
 import json
@@ -63,6 +67,16 @@ DYNS = ["pianissimo", "piano", "mezzo-piano", "mezzo-forte", "forte", "fortissim
 VEL = {"pianissimo": 20, "piano": 40, "mezzo-piano": 60, "mezzo-forte": 80, "forte": 100, "fortissimo": 120}
 NAMES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 LEAD = 0.2   # s of silence before the synth's note
+# The instruments (the Instrument switch's order), their open strings (not vibrated in the
+# synth: left out of the vibrato ring measure) and registers for the summary.
+INSTRUMENT = {"violin": 0, "cello": 1, "viola": 2}
+OPEN = {"violin": (55, 62, 69, 76), "cello": (36, 43, 50, 57), "viola": (48, 55, 62, 69)}
+REGISTERS = {
+    "violin": [("G3-B3 G string", 55, 59), ("C4-B4", 60, 71), ("C5-B5", 72, 83), ("C6+", 84, 120)],
+    "viola": [("C3-F#3 C string", 48, 54), ("G3-B3", 55, 59), ("C4-B4", 60, 71), ("C5-B5", 72, 83), ("C6+", 84, 120)],
+    "cello": [("C2-B2", 36, 47), ("C3-B3", 48, 59), ("C4-B4", 60, 71), ("C5+", 72, 120)],
+}
+INST = "violin"
 
 
 def midi(name):
@@ -240,10 +254,10 @@ def load(path):
     return x
 
 
-def recordings(data, notes, dyns, durs):
+def recordings(data, notes, dyns, durs, inst=None):
     out = []
     for f in sorted(os.listdir(data)):
-        m = re.match(r"violin_([A-G]s?\d)_(025|05|1|15)_([a-z-]+)_arco-normal\.wav$", f)
+        m = re.match(rf"{inst or INST}_([A-G]s?\d)_(025|05|1|15)_([a-z-]+)_arco-normal\.wav$", f)
         if not m:
             continue
         note, dur, dyn = m.groups()
@@ -258,6 +272,8 @@ def render(job):
     key = f"{note}_{dyn}_{held:.3f}"
     sp, wp = os.path.join(tmp, key + ".json"), os.path.join(tmp, key + ".wav")
     p = {"room.mix": 20}
+    if INSTRUMENT[INST]:
+        p["instrument"] = INSTRUMENT[INST]
     p.update(params)
     json.dump({"patch": "init", "length": LEAD + held + 1.2, "params": p,
                "events": [{"t": LEAD, "on": midi(note), "vel": VEL[dyn]}, {"t": LEAD + held, "off": midi(note)}]},
@@ -268,7 +284,9 @@ def render(job):
 
 def one(job):
     """(id, result) for one recording: analyse it, render the synth to match, compare."""
-    rec_path, render_tool, params, note, dur, dyn, tmp = job
+    rec_path, render_tool, params, note, dur, dyn, tmp, inst = job
+    global INST
+    INST = inst  # (a worker process: set from the job)
     x = load(rec_path)
     Pr, onr, relr = analyse(x)
     held = max((relr - onr) * HOP, 0.1)
@@ -280,7 +298,7 @@ def one(job):
     for k, v in shape(Pm, onm, relm).items():
         r[k + "_syn"] = v
     f0 = 440 * 2 ** ((midi(note) - 69) / 12)
-    if midi(note) not in (55, 62, 69, 76):  # open strings don't vibrate in the synth
+    if midi(note) not in OPEN[INST]:  # open strings don't vibrate in the synth
         a, b = ring(x, Pr, onr, relr, f0), ring(y, Pm, onm, relm, f0)
         if a is not None and b is not None:
             r["ring_rec"], r["ring_syn"] = a, b
@@ -311,11 +329,21 @@ def summarise(results, label=""):
                  if any(f'{w}_{rn}' in r for r in results.values())]
         if parts:
             print(f"   {w:8s} signed low/mid/high {parts[0]:+6.1f} {parts[1]:+6.1f} {parts[2]:+6.1f}  (+ = synth louder)")
+    if INST != "violin" or "--by-register" in sys.argv:
+        print("   by register        notes   score  attack   early sustain   sustain low/mid/high (+ = synth louder)")
+        for name, lo, hi in REGISTERS[INST]:
+            rs = [r for k, r in results.items() if lo <= midi(k.split("_")[0]) <= hi]
+            if not rs:
+                continue
+            m = lambda f: np.median([r[f] for r in rs if r.get(f) is not None]) if any(r.get(f) is not None for r in rs) else float("nan")
+            print(f"   {name:18s} {len(rs):5d}  {m('score'):6.1f}  {m('attack'):6.1f}  {m('early'):6.1f}  {m('sustain'):6.1f}"
+                  f"   {m('sustain_low'):+5.1f} {m('sustain_mid'):+5.1f} {m('sustain_high'):+5.1f}")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--data", default=os.environ.get("PHIL_WAV", os.path.expanduser("~/data/phil/wav")))
+    ap.add_argument("--instrument", default="violin", choices=list(INSTRUMENT))
+    ap.add_argument("--data", default="")
     ap.add_argument("--render", default="build/stringmodel_render")
     ap.add_argument("--notes", default="")
     ap.add_argument("--dyn", default="")
@@ -325,8 +353,14 @@ def main():
     ap.add_argument("--yardstick", action="store_true")
     ap.add_argument("--compare", nargs=2)
     ap.add_argument("--by-note", action="store_true", help="with --compare: also per note name")
+    ap.add_argument("--by-register", action="store_true", help="the violin too: per register (the viola and cello always)")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     a = ap.parse_args()
+    global INST
+    INST = a.instrument
+    if not a.data:
+        a.data = os.environ.get("PHIL_WAV") if INST == "violin" and os.environ.get("PHIL_WAV") else \
+            os.path.expanduser({"violin": "~/data/phil/wav", "viola": "~/data/phil-viola/wav", "cello": "~/data/phil-cello/wav"}[INST])
 
     if a.compare:
         A, B = (json.load(open(p)) for p in a.compare)
@@ -350,6 +384,12 @@ def main():
             print(f"   {dy:16s} {r(A, 'rise_rec'):6.0f} / {r(A, 'rise_syn'):4.0f} / {r(B, 'rise_syn'):4.0f}"
                   f"   {med([B[k]['attack'] - A[k]['attack'] for k in ks]):+8.2f}   {med([B[k]['score'] - A[k]['score'] for k in ks]):+8.2f}"
                   f"   {sum(B[k]['score'] < A[k]['score'] for k in ks):4d}/{len(ks)}")
+        if INST != "violin" or "--by-register" in sys.argv:
+            print("   by register        score B-A   B nearer")
+            for name, lo, hi in REGISTERS[INST]:
+                ks = [k for k in common if lo <= midi(k.split("_")[0]) <= hi and A[k]["score"] is not None and B[k]["score"] is not None]
+                if ks:
+                    print(f"   {name:18s} {med([B[k]['score'] - A[k]['score'] for k in ks]):+8.2f}   {sum(B[k]['score'] < A[k]['score'] for k in ks):4d}/{len(ks)}")
         if "--by-note" in sys.argv:
             print("   by note            score B-A   B nearer")
             for nm, ks in sorted(group(lambda k: k.split("_")[0]).items()):
@@ -385,7 +425,7 @@ def main():
         k, v = p.split("=", 1)
         params[k] = float(v)
     with tempfile.TemporaryDirectory() as tmp:
-        jobs = [(p, os.path.abspath(a.render), params, n, d, y, tmp) for n, d, y, p in recs]
+        jobs = [(p, os.path.abspath(a.render), params, n, d, y, tmp, INST) for n, d, y, p in recs]
         with Pool(a.jobs) as pool:
             out = dict(pool.map(one, jobs))
     if a.json:  # first: a closed pipe mustn't lose the run

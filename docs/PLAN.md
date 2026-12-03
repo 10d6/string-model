@@ -438,9 +438,13 @@ a base build, as 8.1 did).
   wolf in this model. A stronger one would need an implausibly light body.
 - Pizzicato: the envelope against the per-partial decay (10.5), as on the
   cello.
-- The perceptual distance (`perceptual.py`) reads the Philharmonia violin's
-  file names only; a viola version would follow the cello's
-  `attack_sustain.py` route.
+- The perceptual distance now takes `--instrument viola` (and cello), with a
+  per-register summary. Its first reading (EVALUATION.md): the C string
+  is the viola's nearest register (41.8, inside another take's 44.1);
+  from C5 up the scores climb (68.5, 87.9) with the sustain's treble 10-13
+  dB short and the attacks far off. That is the next place to look; the
+  owner's "rough low notes" is a fine-structure fault this measure is blind
+  to (EVALUATION.md "The perceptual distance").
 - The sympathetic-dip check (viola doc §10.4) needs a lab that damps
   individual open strings.
 - From G3 up the fundamentals are 2-8 dB stronger than the Philharmonia
