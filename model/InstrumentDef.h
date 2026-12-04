@@ -24,6 +24,10 @@ struct HandDef {
   float downFinger = 2.f;  // a shift down, this far above
   int chordSpan = 7;       // the widest chord across adjacent strings (semitones between its lowest and highest stop)
   int vibRefNote = 69;     // vibrato is wider above this note and narrower below (player doc §3.1)
+  // A slur stays on its string up to this many semitones above the open
+  // string: the next string's open note (a fifth on the violin family, a
+  // fourth on the bass).
+  int stayReach = 7;
   // Thumb position (the cello): with the hand's place this far above the
   // open string or higher, the thumb lies across the strings as a finger and
   // the hand reaches thumbBelow under it to thumbReach above; a shift down
@@ -132,6 +136,9 @@ struct InstrumentDef {
   // The body's size and radiation patterns, and where the body controls act.
   RadiationShape shape{};
   HandDef hand{};
+  // Every string's delay lines are prepared for this pitch (Hz; they hold
+  // half a period): the lowest note, a bend under it included.
+  float lowestHz = 40.f;
 };
 
 }  // namespace sm

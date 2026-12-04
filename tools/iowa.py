@@ -10,7 +10,10 @@ from scipy import signal
 from scipy.io import wavfile
 
 _N = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
-STRINGS = {"cello": "CGDA", "violin": "GDAE", "viola": "CGDA"}
+STRINGS = {"cello": "CGDA", "violin": "GDAE", "viola": "CGDA", "bass": "EADG"}
+# The pitch tracker's range per instrument (the bass's E1 is 41 Hz, its C
+# extension 33 Hz).
+PITCH_RANGE = {"bass": (28.0, 500.0)}
 
 
 def midi(name):
@@ -21,8 +24,9 @@ def midi(name):
 
 def parse(path):
     """(instrument, technique, dynamic, string letter, lowest, highest) from a file name:
-    a run (Cello.pizz.mf.sulG.G2Gb3; the older viola set swaps dynamic and string,
-    Viola.pizz.sulG.mf.G3B3) or a single note (the 2012 viola, Viola.arco.ff.sulA.A4.stereo)."""
+    a run (Cello.pizz.mf.sulG.G2Gb3; the older viola set and the 2012 bass runs
+    swap dynamic and string, Viola.pizz.sulG.mf.G3B3) or a single note (the 2012
+    viola and bass, Viola.arco.ff.sulA.A4.stereo)."""
     m = re.search(r"(\w+)\.(arco|pizz)\.(pp|mf|ff)\.sul([A-G])\.([A-G]b?\d)([A-G]b?\d)?", path)
     if m:
         lo = midi(m.group(5))
@@ -82,9 +86,16 @@ def iowa_notes(path):
     if not info:
         return []
     inst, tech, dyn, sletter, lo, hi = info
-    s = STRINGS.get(inst, "CGDA").index(sletter)
+    # The bass's "C" string is the E string's extension (down to C1).
+    s = 0 if (inst == "bass" and sletter == "C") else STRINGS.get(inst, "CGDA").index(sletter)
+    single = lo == hi
+    if inst == "bass" and single:
+        # A fifth of the 2012 bass's single notes are named up to 3.4
+        # semitones from what was played (instrument-research bass doc §7.8):
+        # look from 4 below to 1 above the name, and label by the pitch.
+        lo, hi = lo - 4, hi + 1
     sr, x = load(path)
-    f0, lv, hop = _pitch(x, sr)
+    f0, lv, hop = _pitch(x, sr, *PITCH_RANGE.get(inst, (55.0, 1100.0)))
     floor = np.percentile(lv, 10)
     with np.errstate(divide="ignore"):
         m = np.where(f0 > 0, 69 + 12 * np.log2(f0 / 440.0), -99)
@@ -110,6 +121,8 @@ def iowa_notes(path):
             e += 1
         out.append((n, s, dyn, on * hop, e * hop))
         t_from = b + 1
+    if single and len(out) > 1:  # one note per file: the longest found
+        out = [max(out, key=lambda o: o[4] - o[3])]
     return out
 
 

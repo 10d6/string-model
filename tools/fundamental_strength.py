@@ -14,21 +14,22 @@ the low cut or the string choice.
 import argparse, glob, json, os, subprocess, sys, tempfile
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from evalkit import read, mtof
+from evalkit import read, mtof, PHIL_PREFIX
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--data", default=os.path.expanduser("~/data/phil/wav"))
 ap.add_argument("render", nargs="?", default="build/stringmodel_render")
 ap.add_argument("--param", action="append", default=[])
 ap.add_argument("--notes", default="")
-ap.add_argument("--instrument", default="violin", choices=["violin", "cello", "viola"])
+ap.add_argument("--instrument", default="violin", choices=["violin", "cello", "viola", "bass"])
 a = ap.parse_args()
 extra = {k: float(v) for k, v in (p.split("=", 1) for p in a.param)}
 if a.instrument != "violin":
-    extra.setdefault("instrument", {"cello": 1, "viola": 2}[a.instrument])
+    extra.setdefault("instrument", {"cello": 1, "viola": 2, "bass": 3}[a.instrument])
 if not a.notes:
     a.notes = {"violin": "55,57,60,62,64,65,67,68,69,70,71,72,74,76,79,81", "cello": "36,38,40,43,45,48,50,52,55,57,60,62,64",
-               "viola": "48,50,52,53,55,57,59,60,62,64,65,67,69,71,72,74,76"}[a.instrument]
+               "viola": "48,50,52,53,55,57,59,60,62,64,65,67,69,71,72,74,76",
+               "bass": "28,29,30,31,33,35,36,38,40,42,43,45,47,48,50,52,55"}[a.instrument]
 NAMES = ["C", "Cs", "D", "Ds", "E", "F", "Fs", "G", "Gs", "A", "As", "B"]
 
 
@@ -53,7 +54,7 @@ print("note   recordings   synth   synth - real   (1st partial re 2-4, dB)")
 for n in map(int, a.notes.split(",")):
     nm = f"{NAMES[n % 12]}{n // 12 - 1}"
     reals = []
-    for p in glob.glob(f"{a.data}/{a.instrument}_{nm}_*_mezzo-forte_arco-normal.wav") + glob.glob(f"{a.data}/{a.instrument}_{nm}_*_forte_arco-normal.wav"):
+    for p in glob.glob(f"{a.data}/{PHIL_PREFIX[a.instrument]}_{nm}_*_mezzo-forte_arco-normal.wav") + glob.glob(f"{a.data}/{PHIL_PREFIX[a.instrument]}_{nm}_*_forte_arco-normal.wav"):
         sr, x = read(p)
         x = x.mean(1) if x.ndim > 1 else x
         e = np.abs(x)

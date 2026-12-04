@@ -24,8 +24,8 @@ How it works: [docs/MODEL.md](docs/MODEL.md). Roadmap: [docs/PLAN.md](docs/PLAN.
 | Overlapping keys | slur (same bow) within Slur Range: a finger change, or a shift if the note is out of the hand's reach; separate keys change bow; velocity sets the shift's speed |
 | Keys pressed together | double stop (2) or rolled chord (3–4) |
 | Key-up speed | Release Auto: a quick release stops the bow on the string, a gentle one lifts it |
-| C1, C#1, D1, D#1, E1 | keyswitches: string Auto, G, D, A, E (sul G, sul D…) |
-| F1, F#1, G1, G#1, A1, A#1, B1 | keyswitches: articulation Arco, Martelé, Spiccato, Tremolo, Pizzicato, Harmonics, Sautillé |
+| C0, C#0, D0, D#0, E0 | keyswitches: string Auto, then the strings lowest to highest (sul G, sul D…) |
+| F0, F#0, G0, G#0, A0, A#0, B0 | keyswitches: articulation Arco, Martelé, Spiccato, Tremolo, Pizzicato, Harmonics, Sautillé |
 | Play (page) / DAW transport | the meter: downbeats are lightly accented and taken down-bow, pickups up-bow (Metric Emphasis) |
 
 ### Articulations

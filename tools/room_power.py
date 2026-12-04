@@ -26,9 +26,11 @@ render = args[0] if args else "build/stringmodel_render"
 spaces = ["Room", "Chamber", "Hall", "Cathedral", "Plate"]
 # A phrase across the range, mf, with rests (the tails count); the cello's
 # an octave and a fifth lower, the viola's a fifth (the same places on
-# their strings).
+# their strings), the bass's two octaves and a third (its open E for the
+# violin's G; the bass's strings are a fourth apart, so the phrase sits a
+# little higher on them).
 ev, t = [], 0.0
-down = {"violin": 0, "cello": 19, "viola": 7}[inst]
+down = {"violin": 0, "cello": 19, "viola": 7, "bass": 27}[inst]
 for n, d in [(55, .6), (62, .6), (69, .6), (76, .6), (81, 1.2), (74, .6), (67, .6), (60, 1.2)]:
     ev += [{"t": round(t, 3), "on": n - down, "vel": 80}, {"t": round(t + d * 0.9, 3), "off": n - down}]
     t += d

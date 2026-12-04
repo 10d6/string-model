@@ -58,6 +58,9 @@ import numpy as np
 import scipy.signal as sig
 from scipy.io import wavfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from evalkit import PHIL_PREFIX  # noqa: E402
+
 SR = 44100
 HOP = 0.002
 SMOOTH = 0.008
@@ -69,12 +72,13 @@ NAMES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 LEAD = 0.2   # s of silence before the synth's note
 # The instruments (the Instrument switch's order), their open strings (not vibrated in the
 # synth: left out of the vibrato ring measure) and registers for the summary.
-INSTRUMENT = {"violin": 0, "cello": 1, "viola": 2}
-OPEN = {"violin": (55, 62, 69, 76), "cello": (36, 43, 50, 57), "viola": (48, 55, 62, 69)}
+INSTRUMENT = {"violin": 0, "cello": 1, "viola": 2, "bass": 3}
+OPEN = {"violin": (55, 62, 69, 76), "cello": (36, 43, 50, 57), "viola": (48, 55, 62, 69), "bass": (28, 33, 38, 43)}
 REGISTERS = {
     "violin": [("G3-B3 G string", 55, 59), ("C4-B4", 60, 71), ("C5-B5", 72, 83), ("C6+", 84, 120)],
     "viola": [("C3-F#3 C string", 48, 54), ("G3-B3", 55, 59), ("C4-B4", 60, 71), ("C5-B5", 72, 83), ("C6+", 84, 120)],
     "cello": [("C2-B2", 36, 47), ("C3-B3", 48, 59), ("C4-B4", 60, 71), ("C5+", 72, 120)],
+    "bass": [("C1-G#1 E string", 24, 32), ("A1-B1", 33, 35), ("C2-B2", 36, 47), ("C3-B3", 48, 59), ("C4+", 60, 120)],
 }
 INST = "violin"
 
@@ -257,7 +261,7 @@ def load(path):
 def recordings(data, notes, dyns, durs, inst=None):
     out = []
     for f in sorted(os.listdir(data)):
-        m = re.match(rf"{inst or INST}_([A-G]s?\d)_(025|05|1|15)_([a-z-]+)_arco-normal\.wav$", f)
+        m = re.match(rf"{PHIL_PREFIX[inst or INST]}_([A-G]s?\d)_(025|05|1|15)_([a-z-]+)_arco-normal\.wav$", f)
         if not m:
             continue
         note, dur, dyn = m.groups()
@@ -360,7 +364,8 @@ def main():
     INST = a.instrument
     if not a.data:
         a.data = os.environ.get("PHIL_WAV") if INST == "violin" and os.environ.get("PHIL_WAV") else \
-            os.path.expanduser({"violin": "~/data/phil/wav", "viola": "~/data/phil-viola/wav", "cello": "~/data/phil-cello/wav"}[INST])
+            os.path.expanduser({"violin": "~/data/phil/wav", "viola": "~/data/phil-viola/wav", "cello": "~/data/phil-cello/wav",
+                                "bass": "~/data/phil-bass/wav"}[INST])
 
     if a.compare:
         A, B = (json.load(open(p)) for p in a.compare)

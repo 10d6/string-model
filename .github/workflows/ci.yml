@@ -51,18 +51,19 @@ jobs:
         run: ./build/radiation_lab calib-check
       - name: Key handling (every way a note starts and stops, tests/key_tests.cpp)
         run: ./build/key_tests
-      - name: Key handling, random playing (all keys up -> the bow lifts; one key -> one note; single and doubled MIDI input; violin, cello and viola)
+      - name: Key handling, random playing (all keys up -> the bow lifts; one key -> one note; single and doubled MIDI input; violin, cello, viola and bass)
         run: |
           ./build/performer_fuzz 5 && ./build/performer_fuzz 5 doubled
           SM_INSTRUMENT=cello ./build/performer_fuzz 5 && SM_INSTRUMENT=cello ./build/performer_fuzz 5 doubled
           SM_INSTRUMENT=viola ./build/performer_fuzz 5 && SM_INSTRUMENT=viola ./build/performer_fuzz 5 doubled
+          SM_INSTRUMENT=bass ./build/performer_fuzz 5 && SM_INSTRUMENT=bass ./build/performer_fuzz 5 doubled
       # The whole synth played at random (synthkit's stress test) in a build
       # where any break of the key check aborts the render (-DSM_KEYCHECK_STRICT,
       # CMakeLists.txt): every note must stop, and no rule may break on the
-      # way. The cello and viola get 8 s: their open strings ring longer (EVALUATION.md).
+      # way. The cello, viola and bass get 8 s: their open strings ring longer (EVALUATION.md).
       # The multis run with the room off (the kit's advice: a room keeps
       # sounding by design).
-      - name: Key check under random playing (strict build, violin, cello and viola)
+      - name: Key check under random playing (strict build, violin, cello, viola and bass)
         run: |
           cmake -S . -B build-strict -G Ninja -DCMAKE_BUILD_TYPE=Release -DSM_KEYCHECK_STRICT=ON
           cmake --build build-strict --target stringmodel_render
@@ -72,6 +73,8 @@ jobs:
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 --mode overlap instrument=1
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 instrument=2
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 --mode overlap instrument=2
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 instrument=3
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 --mode overlap instrument=3
           # Multis (API.md §5b): a split and a layer, each voice with its own key check.
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --multi multis/duo.json room.mix=0
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --mode overlap --multi multis/octaves.json room.mix=0

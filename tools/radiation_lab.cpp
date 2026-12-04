@@ -220,7 +220,10 @@ static int calib() {
       static Radiation rad;
       calibrated(rad, d, rates[r]);
       const int K = rad.modeCount();
-      const std::string id = std::string(d.name) + std::to_string(static_cast<int>(rates[r]));
+      std::string ident;  // the name as an identifier ("Double Bass" -> DoubleBass)
+      for (const char* c = d.name; *c; ++c)
+        if (*c != ' ') ident += *c;
+      const std::string id = ident + std::to_string(static_cast<int>(rates[r]));
       for (int pass = 0; pass < 2; ++pass) {
         std::printf("constexpr float kCalib%s%s[%d] = {", id.c_str(), pass ? "Smooth" : "Amp", K);
         for (int k = 0; k < K; ++k) {
@@ -235,13 +238,14 @@ static int calib() {
       std::snprintf(t, sizeof t, "%.9g", rad.normalisation());
       std::printf("constexpr RadiationCalib kCalib%s{%.1ff, %d, kCalib%sAmp, kCalib%sSmooth, %s%sf};\n\n", id.c_str(), rates[r], K,
                   id.c_str(), id.c_str(), t, (std::strchr(t, '.') || std::strchr(t, 'e')) ? "" : ".");
-      names.push_back(id);
+      names.push_back(std::string(d.name) + "|" + id);
     }
   }
   std::printf("// The calibration for an instrument (by name) at a rate, or none.\n"
               "inline const RadiationCalib* radiationCalib(const char* name, float fs) {\n");
-  for (const auto& id : names) {
-    const std::string nm = id.substr(0, id.size() - 5), rate = id.substr(id.size() - 5);
+  for (const auto& entry : names) {
+    const std::size_t bar = entry.find('|');
+    const std::string nm = entry.substr(0, bar), id = entry.substr(bar + 1), rate = id.substr(id.size() - 5);
     std::printf("  if (!std::strcmp(name, \"%s\") && fs == %s.f) return &kCalib%s;\n", nm.c_str(), rate.c_str(), id.c_str());
   }
   std::printf("  return nullptr;\n}\n\n}  // namespace sm::data\n");

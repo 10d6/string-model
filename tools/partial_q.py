@@ -113,7 +113,7 @@ def main():
     cello = a.instrument == "cello"
     inst = INSTRUMENTS[a.instrument]
     opens = OPEN_STRINGS[a.instrument][0]
-    nlo, nhi = {"cello": (36, 84), "viola": (48, 90)}.get(a.instrument, (55, 96))
+    nlo, nhi = {"cello": (36, 84), "viola": (48, 90), "bass": (24, 72)}.get(a.instrument, (55, 96))
     if cello:
         BANDS.insert(0, (60, 150))
     recs = []

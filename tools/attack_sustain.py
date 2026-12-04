@@ -55,6 +55,9 @@ from multiprocessing import Pool
 
 import numpy as np
 import scipy.signal as sig
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from evalkit import PHIL_PREFIX  # noqa: E402
 import soundfile as sf
 
 SR = 44100
@@ -70,8 +73,9 @@ REGISTERS = {
               ("C5-C6 thumb", 72, 84)],
     "violin": [("G3-B3", 55, 59), ("C4-B4", 60, 71), ("C5-B5", 72, 83), ("C6-B6", 84, 95), ("C7+", 96, 110)],
     "viola": [("C3-F#3 C string", 48, 54), ("G3-B3", 55, 59), ("C4-B4", 60, 71), ("C5-B5", 72, 83), ("C6+", 84, 100)],
+    "bass": [("C1-G#1 E string", 24, 32), ("A1-B1", 33, 35), ("C2-B2", 36, 47), ("C3-B3", 48, 59), ("C4+ thumb", 60, 84)],
 }
-INSTRUMENT = {"violin": 0, "cello": 1, "viola": 2}
+INSTRUMENT = {"violin": 0, "cello": 1, "viola": 2, "bass": 3}
 FEATURES = ["rise", "rise_hf", "early", "scratch", "scratch_hf", "bright", "noise", "noise_hf",
             "h1", "h2-3", "h4-7", "h8-15", "h16+", "cents"]
 
@@ -222,7 +226,7 @@ def measure(x, f0, sustain_from=0.3):
 
 def phil_refs(data, instrument, notes, dyns, durs):
     out = []
-    pat = re.compile(rf"{instrument}_([A-G]s?\d)_(025|05|1|15)_([a-z-]+)_arco-normal\.wav$")
+    pat = re.compile(rf"{PHIL_PREFIX[instrument]}_([A-G]s?\d)_(025|05|1|15)_([a-z-]+)_arco-normal\.wav$")
     for f in sorted(os.listdir(data)):
         m = pat.match(f)
         if not m:

@@ -1,5 +1,5 @@
-// String Model: a physically modelled bowed string instrument: violin and
-// cello behind the Instrument switch (viola and bass planned).
+// String Model: a physically modelled bowed string instrument: violin, cello,
+// viola and double bass behind the Instrument switch.
 //
 // The whole instrument (strings, bow, gesture layer) is one object in the
 // synth, run in processGlobal: the strings will share a bridge (sympathetic
@@ -27,6 +27,7 @@
 #include "../model/Meter.h"
 #include "../model/Radiation.h"
 #include "../model/data/RadiationCalib.h"
+#include "ir/BassIR.h"
 #include "ir/CelloIR.h"
 #include "ir/ViolaIR.h"
 #include "ir/ViolinIR.h"
@@ -125,7 +126,7 @@ struct StringModel : Synth {
   Param player, timingSpread, tuningSpread, vibVariation, habitVariation;
 
   void defineParams(ParamBuilder& b) override {
-    instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola"}).group("Instrument");
+    instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola", "Double Bass"}).group("Instrument");
     artic = b.add("artic").name("Articulation").choices({"Arco", "Martelé", "Spiccato", "Tremolo", "Pizzicato", "Harmonics", "Sautillé"}).def(0).group("Instrument");
     tremRate = b.add("artic.tremRate").name("Tremolo Rate").range(6, 18).def(12.2).unit("/s").smoothing(0).group("Bow");
     dynamics = b.add("bow.dynamics").name("Dynamics").range(0, 1).def(0.55).smoothing(0).group("Bow").cc(1).cc(11);
@@ -147,8 +148,9 @@ struct StringModel : Synth {
     vibRate = b.add("vib.rate").name("Vibrato Rate").range(3, 9).def(5.5).unit("Hz").smoothing(0).group("Left Hand");
     vibDelay = b.add("vib.delay").name("Vibrato Delay").range(0, 1).def(0.1).unit("s").smoothing(0).group("Left Hand");
     shiftTime = b.add("finger.shift").name("Shift Time").range(0, 0.3).def(0.04).unit("s").smoothing(0).group("Left Hand");
-    // Strings lowest to highest: violin G D A E, cello C G D A.
-    stringSel = b.add("string.select").name("String").choices({"Auto", "G / C", "D / G", "A / D", "E / A"}).def(0).group("Left Hand");
+    // Strings lowest to highest: violin G D A E, viola and cello C G D A,
+    // bass E A D G (named by position: the instruments' names differ).
+    stringSel = b.add("string.select").name("String").choices({"Auto", "Lowest", "Second", "Third", "Highest"}).def(0).group("Left Hand");
     keyswitches = b.add("string.keys").name("Keyswitches").toggle().def(1).group("Left Hand");
     slideNoise = b.add("finger.noise").name("Slide Noise").range(0, 1).def(0.4).smoothing(0).group("Left Hand");
     intonation = b.add("finger.intonation").name("Intonation").range(0, 1).def(0.8).smoothing(0).group("Left Hand");
@@ -282,7 +284,7 @@ struct StringModel : Synth {
     setPlayer(pl);
     const float spreadMs = ctx.get(timingSpread);
     const bool late = pl > 1 && spreadMs > 0.f;
-    // Keyswitches: the keys the kit marks (synth.json "keyswitches", C1-B1, the
+    // Keyswitches: the keys the kit marks (synth.json "keyswitches", C0-B0, the
     // keys as played: Transpose and Scale leave them alone; API.md §4).
     const bool keyswitchesOn = ctx.on(keyswitches);
     // With a Scale, two keys can land on one note: the kit retriggers it
@@ -297,8 +299,8 @@ struct StringModel : Synth {
         const auto route = e.isNoteOn() ? keys_.press(e.note, e.channel, t, keyswitchesOn && e.keyswitch, &replaced) : keys_.release(e.note, e.channel);
         if (route == sm::Keys::Route::Keyswitch) {
           // Keyswitches set a parameter (the page and host follow) and don't sound:
-          // C1 Auto, C#1 G, D1 D, D#1 A, E1 E (String);
-          // F1 Arco, F#1 Martelé, G1 Spiccato, G#1 Tremolo, A1 Pizzicato, A#1 Harmonics, B1 Sautillé.
+          // C0 Auto, C#0 to E0 the strings lowest to highest (String);
+          // F0 Arco, F#0 Martelé, G0 Spiccato, G#0 Tremolo, A0 Pizzicato, A#0 Harmonics, B0 Sautillé.
           // A late Player's instrument takes the switch in its place among its
           // late notes (a marker), so a note pressed before it plays as pressed.
           if (e.isNoteOn()) {
@@ -932,6 +934,8 @@ struct StringModel : Synth {
        sm::ir::kCelloMonoSmoothLen, sm::ir::kCelloRate},
       {sm::ir::kViolaLeft, sm::ir::kViolaRight, sm::ir::kViolaMonoSmooth, sm::ir::kViolaLeftLen, sm::ir::kViolaRightLen,
        sm::ir::kViolaMonoSmoothLen, sm::ir::kViolaRate},
+      {sm::ir::kBassLeft, sm::ir::kBassRight, sm::ir::kBassMonoSmooth, sm::ir::kBassLeftLen, sm::ir::kBassRightLen,
+       sm::ir::kBassMonoSmoothLen, sm::ir::kBassRate},
   };
 
   // One sample of bridge force through the chosen output.
@@ -966,13 +970,15 @@ struct StringModel : Synth {
   static constexpr float kBusTrimDb[sm::kInstrumentCount][5] = {
       {-1.47f, -1.35f, -1.49f, -1.46f, -1.68f},   // violin
       {-2.17f, -1.73f, -2.02f, -2.00f, -2.07f},   // cello
-      {-1.47f, -1.35f, -1.49f, -1.46f, -1.68f}};  // viola: the violin's (room_power.py --bus --instrument viola: within 0.11 dB)
+      {-1.47f, -1.35f, -1.49f, -1.46f, -1.68f},   // viola: the violin's (room_power.py --bus --instrument viola: within 0.11 dB)
+      {-3.54f, -4.36f, -5.26f, -4.73f, -5.51f}};  // bass (room_power.py --bus --instrument bass)
   // Each space's wet/direct power ratio at Room 100% (Modelled output, the
   // reference distance; tools/room_power.py).
   static constexpr float kRoomPower[sm::kInstrumentCount][5] = {
       {0.326f, 0.160f, 0.200f, 0.192f, 0.200f},  // violin
       {0.191f, 0.200f, 0.226f, 0.171f, 0.160f},  // cello (tools/room_power.py --instrument cello)
       {0.148f, 0.146f, 0.196f, 0.208f, 0.216f},  // viola (tools/room_power.py --instrument viola)
+      {0.063f, 0.113f, 0.136f, 0.095f, 0.081f},  // bass (tools/room_power.py --instrument bass)
   };
   double sr_ = 48000;
   Body body_[sm::kInstrumentCount];

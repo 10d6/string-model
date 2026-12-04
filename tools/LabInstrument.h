@@ -1,5 +1,5 @@
-// Which instrument the labs test: SM_INSTRUMENT=cello (or 1) or viola (or
-// 2) in the environment, else the violin. Labs only (getenv).
+// Which instrument the labs test: SM_INSTRUMENT=cello (or 1), viola (or 2)
+// or bass (or 3) in the environment, else the violin. Labs only (getenv).
 #pragma once
 
 #include <cstdlib>
@@ -15,6 +15,7 @@ inline const InstrumentDef& labInstrument() {
   const char* e = std::getenv("SM_INSTRUMENT");
   if (e && (!std::strcmp(e, "cello") || !std::strcmp(e, "Cello") || !std::strcmp(e, "1"))) return cello();
   if (e && (!std::strcmp(e, "viola") || !std::strcmp(e, "Viola") || !std::strcmp(e, "2"))) return viola();
+  if (e && (!std::strcmp(e, "bass") || !std::strcmp(e, "Bass") || !std::strcmp(e, "3"))) return bass();
   return violin();
 }
 
