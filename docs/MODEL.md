@@ -727,6 +727,34 @@ research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`
   12-16 dB too strong: the radiation's residual for 11.4.
 - Everything a player does (force law, assistant, attacks, swell) is the
   cello's; the hand Simandl's (a whole tone under the hand) [T: 11.6].
+- 11.2, strings and the bowing window (EVALUATION.md has the numbers):
+  - Losses fitted to both Iowa Krutz pizzicato sets (`partial_q.py
+    --instrument bass`, which now takes the bass's longer windows, up to 40
+    partials and a 40-150 Hz band, and `--cache`): low 4.5, high 52/s
+    rising from 1.45 kHz, finger +0.8 low / +46 high. The bass doc's
+    measured totals rose too early for this model, whose second
+    polarisation carries part of every decay; on the recordings the
+    finger takes about 45% of the treble's loss. The low band's lumps
+    (1.4x near T1, 0.6x near A0, more at 110-150 Hz) are the body's (11.3).
+  - The bowing window (`window_map.py --instrument bass`): the E speaks
+    only with a slow bow near the bridge (~0.1 m/s, beta 0.03-0.08,
+    6-33 N); the A a little higher; the D and G have wide windows. The E's
+    bow is capped at 0.12 m/s and kept at beta 0.03-0.075, the A's at
+    0.15 m/s, the D's and G's at 0.3 m/s with a gentle speed floor. vbMax now
+    wins over the law's beta >= 0.02 speed (it put the E's ff bow at
+    0.18-0.22 m/s: raucous at every dynamic). The other instruments render
+    bit-identical (the viola C's cap is above that speed).
+  - The dynamic range is half the recordings' (pp re ff −1 to −6 dB vs −8
+    to −10): mf and ff both sustain at the violin's long-note speed
+    (`kLongVb`), and the heavy strings' windows don't allow ff nearer the
+    bridge at speed. The model's limit here, as on the cello's C.
+  - The bow flattens the E most (open −16 cents at ff, stopped −9 to −22
+    before the finger's correction): open-string allowance 26 / 22 / 17 /
+    14 cents, stopped correction 14 / 4.5 / 3 / 0.
+  - performer_fuzz found a crash: a lossy stop on a long, bent-down period
+    underflowed a loss shelf's treble gain to 0 (`LossShelf::set`: NaN
+    coefficients, then a NaN delay length at the next finger landing).
+    The shelf's pole/zero ratio now stays >= 1e-6; renders unchanged.
 - Cost: start-up natively unchanged (~0.1 s); in the browser, sound 225 ms
   after the first keys (`main` 200); the bass's scenario renders 5.1x real
   time in the browser (the cello's 5.7x); an 8-part multi takes 124 MB (101

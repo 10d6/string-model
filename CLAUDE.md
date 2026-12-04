@@ -120,6 +120,9 @@ SM_INSTRUMENT=bass ./build/string_lab sweep 0 28 0.2  # the bass E's window (lab
 python3 tools/analyze.py x.wav --fmin 28           # the bass's low notes
 python3 tools/fundamental_strength.py --instrument bass --data ~/data/phil-bass/wav   # E1-G1's weak fundamentals vs the Philharmonia bass
 python3 tools/iowa.py ~/data/iowa/bass/wav/arco/*.wav   # the Iowa bass layouts (2012 singles: labelled by pitch, not name)
+python3 tools/partial_q.py --instrument bass --iowa ~/data/iowa/bass/wav/pizz,~/data/iowa/bass-runs/wav/pizz --dyn mf,ff --cache ~/data/pq_krutz.json   # bass losses (refits reuse the cache: ~1 min)
+python3 tools/calibrate_force.py --instrument bass; python3 tools/window_map.py --instrument bass --vb 0.05,0.1,0.2   # the bass's windows
+python3 tools/dynamic_range.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco   # pp/mf re ff per string, string balance (8 min)
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build build-web   # Release: without it the page is unoptimised (-O0)

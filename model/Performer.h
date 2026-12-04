@@ -532,6 +532,7 @@ class Performer {
   }
 
   float beta() const { return betaT_; }
+  float speedTarget() const { return vbT_; }  // m/s, the bow's target speed (labs)
   const OnsetEvent& onset() const { return onset_; }
   float forceOn(int s) const { return force_[s]; }
   // Bow force re mf on the players' line, in octaves (smoothed; 0 unbowed).
@@ -1390,9 +1391,12 @@ class Performer {
     // Level law: L ≈ 7.7 ln(vb/beta) dB; pp..ff spans ~23 dB here.
     const float ratio = 0.6f * std::exp(3.0f * d);
     // (vbMax: a string whose windows close at fast bows keeps a slower bow,
-    // nearer the bridge, InstrumentDef::vbMax.)
-    const float vbAttack = std::max(std::min(def_->vbPP * std::pow(def_->vbPPScale[str_], 1.f - d) * std::exp(def_->vbGrowth * d), def_->vbMax[str_]),
-                                    ratio * 0.02f);  // beta can't go below 0.02
+    // nearer the bridge, InstrumentDef::vbMax; it wins over the beta floor's
+    // speed, so the bass E's ff gets its level from force, not speed. The
+    // viola C's cap, 0.25 m/s, is above that floor's 0.24 at d = 1.)
+    const float vbAttack = std::min(std::max(def_->vbPP * std::pow(def_->vbPPScale[str_], 1.f - d) * std::exp(def_->vbGrowth * d),
+                                             ratio * 0.02f),  // beta can't go below 0.02
+                                    def_->vbMax[str_]);
     float beta = vbAttack / ratio;
     // Heavy strings (InstrumentDef::betaFloor/betaCeil): a fast bow near the
     // bridge can't hold Helmholtz motion at any force (F_min ~ Z0^2 v_b /

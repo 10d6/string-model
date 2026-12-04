@@ -13,6 +13,7 @@
 //
 // Add a case here when a key-handling bug turns up; performer_fuzz covers
 // random playing.
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <random>
@@ -156,6 +157,20 @@ TEST(keys_doubled_window_edge) {
   CHECK(k.press(60, 0, 0.0, true) == Route::Both);
   CHECK(k.press(60, 0, Keys::kDoubled - 1e-4, true) == Route::Ignore);
   CHECK(k.press(60, 0, Keys::kDoubled + 1e-4, true) == Route::Repress);  // a re-press, not a double
+}
+
+// performer_fuzz on the bass (11.2): a lossy stop on a long, bent-down period
+// underflowed a loss shelf's treble gain to 0, its coefficients went NaN, and
+// the next finger landing indexed the delay lines with a NaN length (segfault).
+TEST(loss_shelf_survives_an_underflowing_treble_gain) {
+  LossShelf sh;
+  sh.set(0.9f, 0.f, 1450.f, 96000.f);  // gHigh underflowed
+  CHECK(std::isfinite(sh.b0) && std::isfinite(sh.b1) && std::isfinite(sh.a1));
+  CHECK(std::isfinite(sh.delayAt(30.f, 96000.f)));
+  sh.set(0.9f, std::exp(-150.f), 1450.f, 96000.f);
+  float y = 0.f;
+  for (int i = 0; i < 1000; ++i) y = sh.process(i == 0 ? 1.f : 0.f);
+  CHECK(std::isfinite(y));
 }
 
 TEST(keys_clear_forgets_every_key) {
@@ -989,6 +1004,7 @@ int main() {
   RUN(keys_overlapping_presses);
   RUN(keys_doubled_window_edge);
   RUN(keys_clear_forgets_every_key);
+  RUN(loss_shelf_survives_an_underflowing_treble_gain);
   RUN(keys_channels);
   RUN(keys_fuzz_balanced);
   RUN(performer_note_on_off);
