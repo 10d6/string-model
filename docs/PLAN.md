@@ -83,12 +83,13 @@ details: [MODEL.md](MODEL.md).
 | 10.4 | Radiation and output: the target measured against the Iowa 2012 arco and corrected by its own residual (every half octave 250 Hz-8 kHz within ±2.3 dB); directivity checked (omni to 500 Hz); room power; Small & Bright and Large & Dark presets (Voice ±7%) | #52 |
 | 10.5 | Pizzicato: a longer, weaker second polarisation (4x T60, 0.3): the two-stage decay vs both Iowa violas 1.50 → 0.92, partials ~30% long; `pizz_decay.py` takes the viola and several folders | #53 |
 | 10.6 | The violist's playing and wrap-up: a deeper loud swell, the held tone's bow noise (fitted to both Iowa violas; no longer tied to recorded onsets), tremolo 10.3/s in the viola presets, a String Trio multi; evaluated against the Philharmonia viola (attacks, fundamentals) | this PR |
-| 10.7 | The measured bridge (Maestre et al., SMAC 2013, digitized in instrument-research): the viola's modes and hill fitted to a measured viola admittance (2.6 dB rms; hill 1.7 → 2.2 kHz, B1+ the more mobile mode and the wolf mode); open-string allowance refitted; `admittance_lab` | this PR |
+| 10.7 | The measured bridge (Maestre et al., SMAC 2013, digitized in instrument-research): the viola's modes and hill fitted to a measured viola admittance (2.6 dB rms; hill 1.7 → 2.2 kHz, B1+ the more mobile mode and the wolf mode); open-string allowance refitted; `admittance_lab` | #57 |
+| 11 | Double bass: the fourth `InstrumentDef`, from instrument-research `double_bass_modelling_data.md`, the two Iowa basses and the Philharmonia bass. Seven PRs, below ("Phase 11: the double bass") | planned |
 
 ## Next
 
-1. **Phase 8: the cello**, PR by PR (below). Then the viola (Phase 10,
-   below) and the bass.
+1. **Phase 11: the double bass**, PR by PR (below). The violin, cello
+   (Phase 8) and viola (Phase 10) are done.
 2. **Phase 9: several players** (`docs/PLAN-multi.md`): factory multis (M6)
    next.
 3. Phase 7c (close mics: near field, bow-noise source, mic types and
@@ -459,6 +460,208 @@ a base build, as 8.1 did).
 Viola friction or
 bow-force data, viola vibrato (MacLeod 2008). Until then those are scaled
 from the violin and cello ([T]).
+
+## Phase 11: the double bass
+
+The research is instrument-research's
+`docs/bowed_strings/double_bass_modelling_data.md` (Dec 2026; "bass doc"
+below, cite §). Its §9 is a first preset; its §0 says what differs. In
+short:
+- **A body far too small for its tuning.** A0 67 Hz and T1 92-101 Hz sit
+  above the open E (41 Hz) and A (55 Hz), so E1-G1's fundamentals radiate
+  26-32 dB under their second harmonics on one Iowa bass and 15-19 dB on the
+  other (§7.4, §7.9). The low register is heard through partials 2-4: that
+  is the bass's sound, not something to equalise away.
+- **Heavy strings.** Z₀ 1.47 / 1.99 / 2.74 / 3.78 kg/s on G/D/A/E (§2.1).
+  The bass E needs ~6.7x the cello C's force (§4.2): far beyond what the
+  friction model has been run at.
+- **Measured losses** close to the cello's: stopped 2.7 → 32/s around 0.9
+  kHz, the finger adding little (§7.5), on two basses.
+- **No measured bridge admittance and no modal masses** (§10): the masses
+  are guesses until the pizzicato's excess loss at T1 and A0 (§7.5) fixes
+  them.
+- **Tuned in fourths**, which the performer doesn't yet know (below).
+
+**Start from the cello**, not the violin: the bass G (1.47 kg/s) is about
+the cello C (1.46), and the cello brought the per-string tools (force ∝
+Z₀, contact limits, attack lift, the wolf's acceptance tests). Keep the
+violin's rosin until a test says otherwise: the measured cello rosin put
+this model's window far too high (8.2), and the bass doc's "stickier bass
+rosin" (§4.1) has no numbers.
+
+### The recordings
+
+| Set | What | Licence | Use |
+|---|---|---|---|
+| Iowa MIS bass 2012, singles (instrument-research `audio/iowa_mis/double_bass/`) | anechoic, Krutz bass with a C extension, two Earthworks omnis (stereo), single notes C1-G4, **ff only**, arco and pizz; ~20% of file names wrong by up to 3.4 semitones (§7.8) | "without restrictions" | library-mic IR (stereo; `double_bass_solo/` in the research), radiation target, the lowest notes' fundamentals (§7.4), losses |
+| Iowa MIS bass 2012, runs (`double_bass_runs/`) | same bass, player and session, other takes: chromatic runs **pp/mf/ff**, stereo | as above | dynamics per string, attack swell, bow noise, losses, two-stage decay |
+| Iowa MIS bass pre-2012 (`double_bass_pre2012/`) | anechoic, a Wurlitzer bass, another player, one cardioid (mono), runs pp/mf/ff | as above | the second bass: the spread a preset may cover (fuller low end, T1 101 Hz) |
+| VSCO-2-CE Solo Contrabass | SusVib, SusNV, pizz, spic, trem, in a room; names an octave low | CC0 | tremolo (10.0/s, §6), a CC0 cross-check; SusNV as a possible onset bank (11.6) |
+| Philharmonia double bass (the owner's zip) | 852 MP3s, names match the pitches (checked: E1 41.8 Hz, C1 33.3 Hz; a C extension): arco-normal from molto-pianissimo to fortissimo at four lengths and phrases, C1-G4; 13 single pizzicato notes plus phrases (incl. snap and pizz glissando); harmonics, tremolo, col legno, sul tasto/ponticello, articulations at mf | free to use, not to share as samples | **measure only, never fit or ship**: the perceptual distance, attacks and sustains with vibrato, fundamentals |
+
+None of it is committed here. Decode to `~/data/iowa/bass/wav/{arco,pizz}`,
+`~/data/iowa/bass-runs/wav/{arco,pizz}`, `~/data/iowa/bass-pre2012/wav/{arco,pizz}`
+(instrument-research `audio/README.md` has the loops) and
+`~/data/phil-bass/wav` (the owner's zip; a fresh session asks for it again).
+Take every note's pitch from measurement, never from an Iowa file name.
+
+### The PRs
+
+Each keeps the violin, cello and viola bit-identical, except where a PR says
+otherwise (11.1's keyswitch move changes which keys switch, not any sound):
+compare `--check` hashes with a base build.
+
+1. **Plumbing and a first bass from the research** (11.1).
+   - **Keyswitches move down an octave, to C0-B0 (keys 12-23), for every
+     instrument** (the owner's choice). The bass plays at sounding pitch, and
+     its E1 (key 28) sat on the old range. `synth.json` `keyswitches`,
+     `Keys::kKeyswitchLow`, `processEvents`, the scenarios that press
+     switches (`tests/keyswitches.json`, `player-keyswitch-order.json`, ...),
+     the info text and README. Check that the page's keyboard and the zone
+     editor show C0. The PR text tells the owner that projects using C1-B1
+     switches need their switches moved. The switch names go by position
+     ("Lowest string" ... "Highest string"): "G / C" no longer covers a third
+     tuning.
+   - `model/defs/Bass.h` from bass doc §9: Spirocore Orchestra ¾ at 1.04 m
+     (E1 28 / A1 33 / D2 38 / G2 43; Z₀ 3.78 / 2.74 / 1.99 / 1.47); the
+     measured loss shelves to start (stopped 2.7 → 32/s, open 1.2 → 30/s at
+     0.9 kHz); modes A0 67, T1 92, 130, 177, 414 Hz, a weak neck mode
+     (50-100 Hz), masses the cello's x3-5 [T]; bridge hill 0.9 kHz, Q 2-3;
+     the cello's force law (`forceZExp` 1.0), attack lift and swell to begin
+     with.
+   - The lowest string pitch per instrument (`Instrument` prepares every
+     string for 40 Hz; the bass needs ~30 Hz with vibrato, bends and the
+     extension): buffer sizes only, no change to the others' sound.
+   - **Fourths, not fifths:** per instrument, the open strings' pure
+     intervals (`openPureCents`), how far a slur stays on a string
+     (`chooseString`'s `open + 7`), the note Avoid Open Strings stops on the
+     string below (7 semitones up it; 5 on the bass) and the lowest note's
+     floor (`openNote - 7`).
+   - The library-mic IR from instrument-research `double_bass_solo/`
+     (stereo, 16,384 taps) with a steep low cut near 55 Hz: the exported
+     IR's −12 dB/oct below 54 Hz leaves ~20 dB too much E1 (bass doc §7.4).
+     A first radiation target from the same response.
+   - `RadiationShape`: monopole to ~200 Hz (§8), radius above the cello's,
+     the bassist standing behind and left of the bass (shades from the
+     cello's), Air Resonance at 67 Hz.
+   - The Instrument switch gets "Double Bass" **appended** (index 3);
+     `kInstrumentCount` 4; rows in `kLibraryIr`, `kBusTrimDb`, `kRoomPower`;
+     a "Double Bass" preset category; `bass.json` with zone [28, 79]
+     (E1-G5) [T]; `tests/bass.json`.
+   - Tools: `SM_INSTRUMENT=bass`, `--instrument bass`; `iowa.py` reads the
+     three Iowa bass layouts and labels notes by measured pitch; the tools'
+     pitch floors reach ~28 Hz (`analyze.py --fmin`), and the per-partial
+     tools take longer windows on low notes (as the research's `--low`).
+   - **Before any tuning:** `string_lab sweep` on the bass E and G. The
+     thermal friction has never run at these forces; if the window is
+     nonsense there, that is the first problem, ahead of everything below.
+   - **Cost:** time `prepare` with four instruments (8 voices in a multi;
+     the browser test wants voices within 1.5 s) and the 16k-tap IR in the
+     browser; share the bass's parts per process like the others.
+   - CI: `performer_fuzz` and the strict stress on `instrument=3`, with a
+     longer `--tail` (open plucks ring for seconds).
+2. **Strings and the bowing window** (11.2).
+   - Losses: `partial_q.py --iowa` on both basses' pizzicato against bass
+     doc §7.5 (stopped Q 69 / 201 / 157 / 181 per band; open 144 / 248 /
+     183 / 192), iterating on the totals as before.
+   - Playability: `calibrate_force.py --instrument bass` (the stick test);
+     `forceZExp` by `string_lab sweep` across the four strings; contact
+     limits (`limitBeta`) within the playable β 1/26-1/6 (§6).
+   - Dynamic range per string against the Krutz runs (pp/mf/ff); `vbPP`
+     and `vbMax` per string.
+   - Open strings (`openTuneCents`) and stopped tuning
+     (`stoppedTuneCents`): the heavy strings flatten most.
+   - Torsion: the string's torsional impedance against Wollman et al.'s
+     7-11x f0 on the E (§2.2) [T].
+3. **Body and wolf** (11.3).
+   - Tune the modes against both Iowa responses (Krutz 67 / 92 / 130 /
+     177 Hz with dips at 82 / 107 / 155; Wurlitzer 67 / 101 / 190).
+   - The masses from the pizzicato: the synth's stopped partials near T1
+     should decay ~1.9x faster than the shelf predicts and near A0 ~0.7x
+     (§7.5): `partial_q.py` with a per-mode excess column. This stands in
+     for the missing admittance.
+   - The dense band's start: let the pizzicato decide (the cello's lesson).
+   - **The default body is clean** (the owner's choice): no wolf by default,
+     as neither Iowa bass has one (§5). `wolfMode` on T1 so the Wolf
+     Eliminator works, and a wolfy body as a preset (T1 more mobile):
+     `wolf_check.py --instrument bass` at 90-105 Hz on the E, A and D
+     strings for that preset.
+4. **Radiation and output** (11.4).
+   - `radiation_target.py --iowa` against the Krutz ff singles (stereo),
+     `combine_target.py --residual` for the low band: every half octave
+     within ±3 dB.
+   - **The lowest fundamentals** (a new acceptance test): E1-G1's first
+     partial 26-32 dB under the second (Krutz; `fundamental_strength.py`
+     on the bass, against the Iowa singles and the Philharmonia).
+   - Per-string brightness (§7.1-7.2, both basses agree): G +1.1, D +0.2,
+     A −0.5, E −0.7 dB per octave of harmonic number. Measure what the
+     model gives before adding anything.
+   - **The brightness tilt per instrument:** the Krutz bass gets no brighter
+     from pp to ff (§7.2), the Wurlitzer a little at ff; the violin's 5 dB
+     per octave of force (`kTiltDb`) moves into `InstrumentDef` and the bass
+     gets its own, from `brightness_spread.py` on the runs.
+   - Directivity (`radiation_lab directivity`): omni below ~200 Hz,
+     front-back near 500 Hz (§8); add a dipole term only if the random
+     patterns can't give it.
+   - `room_power.py` and `--bus`; presets: the Krutz bass (default), a
+     fuller low end (the Wurlitzer: T1 101 Hz, a gentler cut below A0), the
+     wolfy body (11.3).
+5. **Pizzicato** (11.5). More of the bass's playing than any other
+   instrument's, so its own PR. `pizz_decay.py --iowa` against the
+   two-stage targets (stopped early −55 / late −21 dB/s, −32 dB at 1 s;
+   open −24 / −6, −18; the Wurlitzer −51 / −15): `vertT60`, `vertGain`.
+   The early rate depends on pitch (−35 dB/s below 80 Hz, −64 above,
+   §7.5); the cello's refit found the first stage hard to move without
+   more damping at the bridge. The Philharmonia's 13 single plucks and
+   phrases for listening and measuring.
+6. **The bassist's hands and attacks** (11.6).
+   - Hand (`HandDef`): Simandl fingering (a whole tone under the hand in
+     the low positions, 1-2-4), so far more shifts; thumb position from the
+     octave; a narrow chord span.
+   - Vibrato per instrument (the depth is hard-coded at 26 cents): 5.2 Hz,
+     19 cents, wider and faster up the neck (§6). Tremolo 10.0/s; its
+     strong down/up asymmetry (1.74) if the stroke template allows.
+   - Attacks: `attackLift` as the cello's, the swell fitted to the Krutz
+     runs' onsets (`attack_sustain.py --instrument bass`, the Philharmonia
+     bass measuring only). A clean start matters most here: three periods
+     of E1 take 71 ms (§4.3).
+   - Bow noise: `bow_noise.py` on both Iowa basses → `BassBowNoise.h`, a
+     trim.
+   - Onsets: none by default. VSCO's SusNV (CC0, non-vibrato, in a room)
+     could become a bass onset bank as bigcat's is the cello's; try it only
+     if the attacks still sound too clean.
+7. **Evaluation and wrap-up** (11.7). `open_strings`, `harmonics_tuning`,
+   `brightness_spread`, `fundamental_strength`, `perceptual.py --instrument
+   bass` against the Philharmonia bass (by register; `--yardstick` Iowa vs
+   Philharmonia); reference numbers in EVALUATION.md; MODEL.md "The double
+   bass"; factory multis (a string quintet; cello and bass in octaves); a
+   milestone plugin build.
+
+### Decisions
+
+- **Keys: sounding pitch; keyswitches at C0-B0 for every instrument** (the
+  owner's choice, 11.1). Not a transposed bass (MIDI from a score is at
+  sounding pitch), not a per-part range in the kit.
+- **The default bass has no wolf** (the owner's choice): the measured
+  basses have none. The Wolf Eliminator works on it, and a wolfy body is a
+  preset.
+- **The Philharmonia bass** (the owner's zip) is for measuring only, never
+  fitted or shared, as the other Philharmonia sets.
+- **"Double Bass" is the Instrument switch's fourth choice** (index 3:
+  choices are released, so it is appended), its preset category "Double
+  Bass", its zone [28, 79].
+- **Four strings.** The C extension (the E string with a longer delay line,
+  §2.1) waits until after 11.7: the keys below E1 are free once the
+  keyswitches move, and both the Krutz and the Philharmonia basses have it,
+  so it can be checked against them then.
+
+### Left for later
+
+- The C extension (above); a five-string bass (B0).
+- The stage floor (§3.4): +3-6 dB below ~60 Hz with more low-mode damping.
+- A flat-back body (§3.5): brace modes near 240 Hz, 180-200 Hz cut.
+- Jazz pizzicato (low action, side of the finger) and snap pizzicato.
+- The BYU directivity set, once its licence is confirmed (§1).
 
 ## Ideas not done yet (with why)
 

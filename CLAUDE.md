@@ -244,6 +244,20 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   `docs/bowed_strings/viola_modelling_data.md` ("viola doc"). Labs and tools
   take `SM_INSTRUMENT=viola` / `--instrument viola` (`tools/evalkit.py`
   `instrument_arg`). The violin and cello stay bit-identical.
+- **Phase 11 (double bass)** follows docs/PLAN.md "Phase 11: the double
+  bass": seven PRs, starting from the cello. Companion research:
+  instrument-research `docs/bowed_strings/double_bass_modelling_data.md`
+  ("bass doc"). Keyswitches move to C0-B0 for every instrument in 11.1 (the
+  bass plays at sounding pitch). The violin, cello and viola stay
+  bit-identical.
+- **Bass data (outside the repo, never commit):** the two Iowa MIS basses in
+  10d6/instrument-research `audio/iowa_mis/double_bass{,_runs,_pre2012}/`
+  (free of restrictions, may be fitted; take pitch from measurement, the
+  2012 file names are often wrong), decoded to
+  `~/data/iowa/bass{,-runs,-pre2012}/wav/{arco,pizz}`; the owner's
+  Philharmonia double bass zip (852 MP3s; measuring only, never fitted or
+  shared) decoded to `~/data/phil-bass/wav`; a fresh session asks for it
+  again.
 - **Viola data (outside the repo, never commit):** the two Iowa MIS violas,
   in 10d6/instrument-research `audio/iowa_mis/viola/` (2012: anechoic,
   stereo single notes, ff only) and `viola_pre2012/` (runs, pp/mf/ff),
