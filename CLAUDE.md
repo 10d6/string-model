@@ -116,6 +116,10 @@ python3 tools/radiation_target.py --iowa ~/data/iowa/viola/wav/arco build/string
 python3 tools/wolf_check.py --instrument viola --simple --string 0 --notes 63-67   # the viola's (mild) wolf
 python3 tools/perceptual.py --instrument viola [--json v.json]   # perceptual distance to the Philharmonia viola, by register (2 min; --yardstick, --compare a.json b.json)
 ./build/admittance_lab viola ../instrument-research/data/bridge_admittance/maestre2013_viola.csv   # the bridge's |Y_hh| vs Maestre et al.'s measured viola (violin, cello too): third-octave bands
+SM_INSTRUMENT=bass ./build/string_lab sweep 0 28 0.2  # the bass E's window (labs and tools take bass / --instrument bass)
+python3 tools/analyze.py x.wav --fmin 28           # the bass's low notes
+python3 tools/fundamental_strength.py --instrument bass --data ~/data/phil-bass/wav   # E1-G1's weak fundamentals vs the Philharmonia bass
+python3 tools/iowa.py ~/data/iowa/bass/wav/arco/*.wav   # the Iowa bass layouts (2012 singles: labelled by pitch, not name)
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build build-web   # Release: without it the page is unoptimised (-O0)
@@ -155,7 +159,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   performer's dynamics law, rerun `tools/brightness_spread.py` (f − p within
   ~1 dB of VSCO per band). After changing the key logic (`model/Keys.h`,
   the performer's keys, `processEvents`), run `key_tests`, `performer_fuzz`
-  (single and doubled, violin, cello and viola) and the stress test (both modes),
+  (single and doubled, violin, cello, viola and bass) and the stress test (both modes),
   and add a case to `tests/key_tests.cpp` for each bug found. Every key
   event is routed once, in `Keys`: the instrument and the kit's voices must
   hear the same keys. The key check (`Performer::audit`, `checkKeys`,
@@ -178,7 +182,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
 - **Multis are on** (docs/MODEL.md "Voices"): each voice is a whole
   instrument. A zone's gain is plain volume on the output (`noteGain`),
   never the bow. New presets need a `"zone"` (violin [55, 103], cello
-  [36, 88], viola [48, 96]). A scenario's `"multi": "duo"` is looked up next to the scenario
+  [36, 88], viola [48, 96], bass [28, 79]). A scenario's `"multi": "duo"` is looked up next to the scenario
   file, so put a multi inline in a scenario outside `tests/`. What every
   voice builds the same way is built once per process in `prepare`
   (`preparedRadiation`, copied; `preparedIrs`, shared with

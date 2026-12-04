@@ -24,6 +24,8 @@
 
 using namespace sm;
 
+constexpr int kKs = Keys::kKeyswitchLow;  // C0: the keyswitches' first key
+
 static int failures = 0, checks = 0;
 static const char* current = "";
 #define CHECK(cond)                                                                \
@@ -66,22 +68,22 @@ TEST(keys_keyswitch_press_and_release) {
   CHECK(k.press(Keys::kKeyswitchLow - 1, 0, 0.0, true) == Route::Both);
   CHECK(k.press(Keys::kKeyswitchLow + Keys::kKeyswitchCount, 0, 0.0, true) == Route::Both);
   // Keyswitches off: the range plays.
-  CHECK(k.press(26, 0, 0.0, false) == Route::Both);
-  CHECK(k.release(26, 0) == Route::Both);
+  CHECK(k.press(kKs + 2, 0, 0.0, false) == Route::Both);
+  CHECK(k.release(kKs + 2, 0) == Route::Both);
 }
 
 // The kit marks keyswitches (MidiEvent::keyswitch, API.md §4): the keys as
 // played in synth.json's range, untouched by Transpose and Scale. The synth
-// passes "Keyswitches on and marked", so a key moved into C1-B1 is a note
+// passes "Keyswitches on and marked", so a key moved into C0-B0 is a note
 // and a marked key is a switch.
 TEST(keys_keyswitch_as_marked) {
   Keys k;
-  // Transpose -12: the cello's C2 (36) arrives as 24, unmarked: a note.
-  CHECK(k.press(24, 0, 0.0, false) == Route::Both);
-  CHECK(k.release(24, 0) == Route::Both);
-  // A marked C1 (any Transpose): a switch, and its release ends it.
-  CHECK(k.press(24, 0, 1.0, true) == Route::Keyswitch);
-  CHECK(k.release(24, 0) == Route::Keyswitch);
+  // Transpose -24: the cello's C2 (36) arrives as C0, unmarked: a note.
+  CHECK(k.press(kKs, 0, 0.0, false) == Route::Both);
+  CHECK(k.release(kKs, 0) == Route::Both);
+  // A marked C0 (any Transpose): a switch, and its release ends it.
+  CHECK(k.press(kKs, 0, 1.0, true) == Route::Keyswitch);
+  CHECK(k.release(kKs, 0) == Route::Keyswitch);
   // Scale snapping two keys onto one note: the second arrives as a press of
   // a note already down (the kit retriggers it): handled as a re-press.
   CHECK(k.press(60, 0, 2.0, false) == Route::Both);
@@ -94,15 +96,15 @@ TEST(keys_keyswitch_as_marked) {
 // on, had its release swallowed and its note stuck.
 TEST(keys_keyswitch_toggled_while_a_key_is_down) {
   Keys k;
-  CHECK(k.press(26, 0, 0.0, false) == Route::Both);
-  CHECK(k.release(26, 0) == Route::Both);  // decided at the press, not the release
+  CHECK(k.press(kKs + 2, 0, 0.0, false) == Route::Both);
+  CHECK(k.release(kKs + 2, 0) == Route::Both);  // decided at the press, not the release
   // Down as a note, its release lost, Keyswitches turned on: pressing it
   // again is still a re-press of the note (so a stuck note there clears).
-  CHECK(k.press(27, 0, 0.0, false) == Route::Both);
-  CHECK(k.press(27, 0, 1.0, true) == Route::Repress);
-  CHECK(k.release(27, 0) == Route::Both);
-  CHECK(k.press(26, 0, 1.0, true) == Route::Keyswitch);
-  CHECK(k.release(26, 0) == Route::Keyswitch);  // turned off meanwhile: still a keyswitch
+  CHECK(k.press(kKs + 3, 0, 0.0, false) == Route::Both);
+  CHECK(k.press(kKs + 3, 0, 1.0, true) == Route::Repress);
+  CHECK(k.release(kKs + 3, 0) == Route::Both);
+  CHECK(k.press(kKs + 2, 0, 1.0, true) == Route::Keyswitch);
+  CHECK(k.release(kKs + 2, 0) == Route::Keyswitch);  // turned off meanwhile: still a keyswitch
 }
 
 TEST(keys_doubled_input) {
@@ -113,10 +115,10 @@ TEST(keys_doubled_input) {
   CHECK(k.release(60, 0) == Route::Ignore);             // the doubled release
   CHECK(!k.down(60));
   // A doubled keyswitch: both swallowed, both releases too.
-  CHECK(k.press(30, 0, 2.0, true) == Route::Keyswitch);
-  CHECK(k.press(30, 0, 2.001, true) == Route::Keyswitch);
-  CHECK(k.release(30, 0) == Route::Keyswitch);
-  CHECK(k.release(30, 0) == Route::Ignore);  // nobody hears it either way
+  CHECK(k.press(kKs + 6, 0, 2.0, true) == Route::Keyswitch);
+  CHECK(k.press(kKs + 6, 0, 2.001, true) == Route::Keyswitch);
+  CHECK(k.release(kKs + 6, 0) == Route::Keyswitch);
+  CHECK(k.release(kKs + 6, 0) == Route::Ignore);  // nobody hears it either way
   CHECK(k.represses() == 0);
 }
 
@@ -160,11 +162,11 @@ TEST(keys_clear_forgets_every_key) {
   Keys k;
   k.press(60, 0, 0.0, true);
   k.press(62, 0, 0.0, true);
-  k.press(26, 0, 0.0, true);
+  k.press(kKs + 2, 0, 0.0, true);
   k.clear();
   CHECK(k.downCount() == 0);
   CHECK(k.release(60, 0) == Route::Ignore);
-  CHECK(k.release(26, 0) == Route::Ignore);  // nothing left to swallow: harmless either way
+  CHECK(k.release(kKs + 2, 0) == Route::Ignore);  // nothing left to swallow: harmless either way
   CHECK(k.press(60, 0, 1.0, true) == Route::Both);  // a fresh press, not a re-press
 }
 
@@ -939,7 +941,7 @@ TEST(router_fuzz) {
           // The keys are still physically down; their releases come later.
         }
         if (u(g) < 0.55f || down.empty()) {
-          const int n = u(g) < 0.1f ? 24 + static_cast<int>(u(g) * 12.f) : lo + static_cast<int>(u(g) * 36.f);
+          const int n = u(g) < 0.1f ? Keys::kKeyswitchLow + static_cast<int>(u(g) * 12.f) : lo + static_cast<int>(u(g) * 36.f);
           const int ch = u(g) < 0.8f ? 0 : 1 + static_cast<int>(u(g) * 2.f);
           bool isDown = false;
           for (auto& d : down) isDown |= d.first == n && d.second == ch;

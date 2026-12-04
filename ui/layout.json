@@ -263,10 +263,10 @@
     "bow.release": "How a note ends when you let go. Lift: the bow leaves and the string rings on. Stop on String: the bow stops on the string and damps it, for a short, clean end. Finger Off: the bow leaves, then the finger, so the note falls to the open string. Auto: a quick key-up stops, a gentle one lifts (needs a keyboard that sends key-up speed).",
     "finger.shift": "How long a slurred shift slides, when a slurred note is out of the hand's reach (notes within reach are a quick finger change, with no slide). Bigger shifts slide longer, and key velocity sets the speed: a gentle key slides slowly and expressively, a hard one shifts quickly.",
     "finger.noise": "The whistle of the finger sliding over the string's winding during shifts (G, D and A strings; the steel E is plain).",
-    "string.select": "Which string plays the notes, lowest to highest (violin G D A E, viola and cello C G D A). Auto picks the usual string. A chosen string plays every note it reaches (up to two octaves above it): the lower strings give a darker, more intense sound.",
-    "string.keys": "Keys C1 to E1 choose the string without sounding: C1 Auto, then C#1 to E1 the strings from lowest to highest (violin G D A E, viola and cello C G D A).",
-    "instrument": "Which instrument plays: Violin, Cello or Viola (the bass will be added here). Switching stops the notes that are playing. The viola is a first version: its strings and body come from published measurements and its sound from a recorded viola, but its bow, losses and body are still being calibrated against viola recordings.",
-    "artic": "How new notes are bowed or played. Arco: ordinary bowing. Martelé: a bitten, accented stroke that stops on the string. Spiccato: off-the-string bounced notes. Tremolo: fast repeated bow strokes. Pizzicato: plucked. Harmonics: the finger touches the string lightly for a flute-like tone. Sautillé: a fast bouncing stroke, one note per bounce. Also on keys F1 to B1.",
+    "string.select": "Which string plays the notes, lowest to highest (violin G D A E, viola and cello C G D A, double bass E A D G). Auto picks the usual string. A chosen string plays every note it reaches (up to two octaves above it): the lower strings give a darker, more intense sound.",
+    "string.keys": "Keys C0 to E0 choose the string without sounding: C0 Auto, then C#0 to E0 the strings from lowest to highest (violin G D A E, viola and cello C G D A, double bass E A D G). (They were C1 to E1 before the double bass, which plays there.)",
+    "instrument": "Which instrument plays: Violin, Cello, Viola or Double Bass. Switching stops the notes that are playing. The double bass is a first version: its strings, losses and body come from published measurements and two recorded basses, but its bow, hand and attacks are still the cello's and are being calibrated against bass recordings. It plays at sounding pitch (open E is E1).",
+    "artic": "How new notes are bowed or played. Arco: ordinary bowing. Martelé: a bitten, accented stroke that stops on the string. Spiccato: off-the-string bounced notes. Tremolo: fast repeated bow strokes. Pizzicato: plucked. Harmonics: the finger touches the string lightly for a flute-like tone. Sautillé: a fast bouncing stroke, one note per bounce. Also on keys F0 to B0.",
     "artic.tremRate": "Bow strokes per second for Tremolo (each stroke is one direction). Players measure around 12 per second.",
     "bow.velSens": "How much key velocity changes each note's dynamics. At 0 every note follows the Dynamics knob; higher lets you shape phrases from the keys.",
     "bow.atPressure": "How much aftertouch (key pressure) adds bow pressure, for a growl or crunch on demand.",
@@ -303,9 +303,9 @@
     "body.wolf": {
       "when": {
         "param": "instrument",
-        "in": ["Cello", "Viola"]
+        "in": ["Cello", "Viola", "Double Bass"]
       },
-      "why": "The violin has no wolf note: choose the Cello or the Viola."
+      "why": "The violin has no wolf note: choose the Cello, Viola or Double Bass."
     },
     "bow.catch": {
       "when": {

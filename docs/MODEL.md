@@ -196,7 +196,7 @@ early when it hears a key come up that another press still holds.
 | Note-off matching such a doubled note-on | nothing | nothing |
 | Note-on of a key already down, later than that (its release never arrived, as when the page's lit key stays on; or two sources overlap the same note, a sequencer) | `noteOn` again: a restrike. Reported by the key check | the earlier press's voice is released (a note-off on its channel), then the new one starts: one voice per key |
 | Note-off of the press a re-press ended | nothing | nothing |
-| Note-on / note-off in C1–B1 with `Keyswitches` on (a key not already down as a note), as the kit marks them (`MidiEvent::keyswitch`, `synth.json` `keyswitches`: the keys as played, untouched by the voice strip's Transpose and Scale; a key they move into C1–B1 is a note) | nothing: sets `String` or `Articulation` | nothing |
+| Note-on / note-off in C0–B0 with `Keyswitches` on (a key not already down as a note), as the kit marks them (`MidiEvent::keyswitch`, `synth.json` `keyswitches`: the keys as played, untouched by the voice strip's Transpose and Scale; a key they move into C0–B0 is a note) | nothing: sets `String` or `Articulation` | nothing |
 | The release of a key pressed as a keyswitch | nothing, even if `Keyswitches` was turned off meanwhile | nothing |
 | The release of a key pressed as a note | `noteOff`, even if `Keyswitches` was turned on meanwhile | released |
 | Note-on with velocity 0 | a note-off (key-up velocity 64) | |
@@ -678,6 +678,59 @@ research alone, with the violin's player:
   at 44.1 or 48 kHz (`main` with two instruments: 98 / 79), renders
   bit-identical at both rates. An 8-part multi takes 102 MB
   (83 with two instruments).
+
+**The double bass** (Phase 11; docs/PLAN.md "Phase 11: the double bass";
+research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`,
+"bass doc"). 11.1 is a first bass from the research, `model/defs/Bass.h`:
+- Strings: Spirocore Orchestra ¾ at 1.04 m, E1 / A1 / D2 / G2 (28 / 33 /
+  38 / 43), Z₀ 3.78 / 2.74 / 1.99 / 1.47 kg/s (§2.1). Losses: the Iowa
+  Krutz bass's pizzicato totals (open 1.24 → 30/s, finger +1.5 / +2 at
+  0.9 kHz; §7.5), to be refitted with the body's own losses (11.2).
+- The keys play at sounding pitch: the open E is E1. The keyswitches moved
+  to C0–B0 for every instrument (they were on C1–B1, where the bass plays).
+  The String choices are named by position (Lowest … Highest).
+- Tuned in fourths: a slur stays on its string up to the next string's open
+  note (`HandDef::stayReach`, 5; 7 on the others). Open strings in pure
+  fourths around A give the same cents as the violin family's pure fifths
+  (E +2.0, D −2.0, G −3.9): `openPureCents` needed no change.
+- Delay lines: `InstrumentDef::lowestHz` (40 Hz on the others, 30 on the
+  bass). The lines hold half a period and round up to a power of two, so the
+  bass reaches ~12 Hz at 96 kHz in the same memory.
+- Friction at bass forces (`SM_INSTRUMENT=bass string_lab sweep`, before
+  anything was tuned): the bass G behaves as the cello C (the same Z₀), with
+  a slightly wider window; the E's window is narrow, ~4x the G's force at
+  β 0.065 (Z₀ alone gives 2.6x), and flattens Helmholtz notes by 8-27 cents
+  (cells marked `r` beside the `H`s are flattened Helmholtz motion, 0.97-1.00
+  slips per period). The contact heats 20-30 K (the cello C 12-14), no
+  runaway. Force trims 1.55 / 1.3 / 1.13 / 1 for now (11.2 calibrates).
+- Body at the bridge: no bass admittance has been measured; the modes are
+  the Krutz bass's radiation peaks (A0 67, T1 92, 130, 177, 414 Hz) at
+  mobilities estimated from its pizzicato's excess loss near T1 (σ = 2 Z₀ G
+  f₀: ~0.015 s/kg at T1's peak), 5-10x below the cello's: no wolf by default
+  (the owner's choice; neither Iowa bass has one). The Wolf Eliminator acts
+  on T1. Hill 0.9 kHz, Q 2.5; the dense band from 400 Hz [T].
+- Output: the library-mic response fitted from the Iowa 2012 bass (stereo,
+  anechoic), extended below its 55 Hz edge by the measured weakness of the
+  lowest fundamentals (`tools/extend_low.py`: −24 dB re the 0.1–1 kHz mean
+  at 41–48 Hz, −32 at 35, −40 at 30; bass doc §7.4); the IRs exported from
+  it with instrument-research's `export_ir.py` and cut at 8192 taps (the
+  left and right keep −27 dB of their energy past that, the smooth −45; the
+  body's low modes ring long); the first radiation target is the same curve
+  (`combine_target.py … - --from=30`). Monopole to 200 Hz, a 0.6 m body,
+  the bassist behind the bass (the cello's shades, weaker). Loudness as the
+  others' (Library Mic (Smooth) 60 Hz–8 kHz as the violin's legato scale;
+  Modelled +1.5 dB at 300 Hz–5 kHz). Room power and bus trims measured.
+- Fundamentals against the Philharmonia bass (`fundamental_strength.py
+  --instrument bass`, mf/f; measuring only): E1 −25 vs −21, F1 −21 vs −21
+  dB re partials 2-4, but F#1 and G1 10-17 dB too strong (the extension's
+  step from G1 to A♭1 sits between them), B1–C2 10-13 dB too weak, B2–E3
+  12-16 dB too strong: the radiation's residual for 11.4.
+- Everything a player does (force law, assistant, attacks, swell) is the
+  cello's; the hand Simandl's (a whole tone under the hand) [T: 11.6].
+- Cost: start-up natively unchanged (~0.1 s); in the browser, sound 225 ms
+  after the first keys (`main` 200); the bass's scenario renders 5.1x real
+  time in the browser (the cello's 5.7x); an 8-part multi takes 124 MB (101
+  with three instruments).
 
 ## String (KB §6.1, §10)
 
@@ -1283,12 +1336,13 @@ v = |dx/dt| with x = L(1 − 2^(−p/12)) and L = 0.328 m, does two things:
   - Measured during a slow shift: about −20 dB re the note at `Slide Noise`
     1, −23 dB at 0.4 (not linear: the noise also nudges the chaotic bowing).
 
-**String choice** (`String`: Auto / G / D / A / E). A chosen string plays
-every note from its open note up two octaves; others fall back to Auto.
-**Keyswitches** (`String Keyswitches`, on): C1 Auto, C#1 G, D1 D, D#1 A,
-E1 E. They set the `String` parameter (`ctx.setParam`, so the page and host
+**String choice** (`String`: Auto / Lowest / Second / Third / Highest). A
+chosen string plays every note from its open note up two octaves; others
+fall back to Auto. **Keyswitches** (`String Keyswitches`, on): C0 Auto,
+C#0 to E0 the strings lowest to highest (C1-E1 before 11.1: the double bass
+plays there). They set the `String` parameter (`ctx.setParam`, so the page and host
 follow) and don't sound. The kit marks them (`synth.json` `keyswitches`,
-API.md §4): they stay on C1–B1 whatever the voice strip's Transpose and
+API.md §4): they stay on C0–B0 whatever the voice strip's Transpose and
 Scale, the page's keyboard tints and names them, and in a multi they'll
 reach every voice on the channel. Checked with `LAB_STRING`: G-string notes up to
 G5 and D-string notes up to G5 keep clean Helmholtz motion at soft and loud
@@ -1473,7 +1527,7 @@ and stroke ×0.7 at 9 notes/s, up to ×1.5 at 3/s [T].
 ## Articulations (KB §11)
 
 `Articulation` (Arco / Martelé / Spiccato / Tremolo / Pizzicato / Harmonics),
-also on keyswitches F1–A#1. Martelé, spiccato and tremolo replace the
+also on keyswitches F0–A#0. Martelé, spiccato and tremolo replace the
 assistant's bow speed and force with a stroke template from Demoucron's
 measured strokes (KB §11.5); the per-string force factors (impedance,
 position, body load, trim) still apply on top. Templates set the bow speed
@@ -1493,7 +1547,7 @@ directly (it is already smooth) and turn off the automatic bow change.
 - **Tremolo.** Near-sinusoidal bow speed at `Tremolo Rate` reversals per
   second (VSCO median 12.2/s, KB §11.2), ±12% rate and ±15% force jitter per
   stroke; down-bows lighter than up-bows (×0.8 / ×1.2).
-- **Sautillé** (B1). The bow bounces by itself (Guettler & Askenfelt 1997,
+- **Sautillé** (B0). The bow bounces by itself (Guettler & Askenfelt 1997,
   KB §11.5): its speed is a sine at half the note rate, one note per half
   cycle starting at the reversal, and the force a cosine at the note rate,
   clipped at 0 (briefly in the air), peaking 53° of its cycle after the

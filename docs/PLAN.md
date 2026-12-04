@@ -84,7 +84,8 @@ details: [MODEL.md](MODEL.md).
 | 10.5 | Pizzicato: a longer, weaker second polarisation (4x T60, 0.3): the two-stage decay vs both Iowa violas 1.50 → 0.92, partials ~30% long; `pizz_decay.py` takes the viola and several folders | #53 |
 | 10.6 | The violist's playing and wrap-up: a deeper loud swell, the held tone's bow noise (fitted to both Iowa violas; no longer tied to recorded onsets), tremolo 10.3/s in the viola presets, a String Trio multi; evaluated against the Philharmonia viola (attacks, fundamentals) | this PR |
 | 10.7 | The measured bridge (Maestre et al., SMAC 2013, digitized in instrument-research): the viola's modes and hill fitted to a measured viola admittance (2.6 dB rms; hill 1.7 → 2.2 kHz, B1+ the more mobile mode and the wolf mode); open-string allowance refitted; `admittance_lab` | #57 |
-| 11 | Double bass: the fourth `InstrumentDef`, from instrument-research `double_bass_modelling_data.md`, the two Iowa basses and the Philharmonia bass. Seven PRs, below ("Phase 11: the double bass") | planned |
+| 11 | Double bass: the fourth `InstrumentDef`, from instrument-research `double_bass_modelling_data.md`, the two Iowa basses and the Philharmonia bass. Seven PRs, below ("Phase 11: the double bass") | in progress |
+| 11.1 | Plumbing and a first bass from the research: keyswitches to C0-B0 (every instrument); `Bass.h`; fourths (`stayReach`), `lowestHz`; the friction checked at bass forces first (sane; the E's window narrow); library-mic IR and first target from the Iowa 2012 bass, extended below 55 Hz (`extend_low.py`); room power, bus trims, loudness; tools and CI take the bass; the violin, cello and viola bit-identical | this PR |
 
 ## Next
 

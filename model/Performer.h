@@ -811,9 +811,10 @@ class Performer {
       if (c.portamento > 0.f && gapRaw_ >= 0.3f && note_ > open && std::abs(note - note_) >= 3 && note > open &&
           note <= open + 12)
         return str_;
-      // Otherwise stay on the current string if it reaches within 7 semitones
+      // Otherwise stay on the current string up to the next string's open note
       // (and the note isn't its open string we'd rather stop on the string below).
-      if (note >= open && note <= open + 7 && !(note == open && str_ > 0 && wantsStopped(slow, c))) return str_;
+      if (note >= open && note <= open + def_->hand.stayReach && !(note == open && str_ > 0 && wantsStopped(slow, c)))
+        return str_;
     }
     int s = 0;
     for (int i = 0; i < 4; ++i)

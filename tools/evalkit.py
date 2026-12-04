@@ -70,9 +70,11 @@ def pitch_track(x, sr, t0, t1, want, hop=0.005, win=0.06, span=0.06):
 
 # The instruments, in the Instrument switch's order (src/Synth.cpp), with
 # their open strings lowest to highest.
-INSTRUMENTS = {"violin": 0, "cello": 1, "viola": 2}
+INSTRUMENTS = {"violin": 0, "cello": 1, "viola": 2, "bass": 3}
+# The Philharmonia samples' file-name prefix (double-bass_E1_1_forte_arco-normal.wav).
+PHIL_PREFIX = {"violin": "violin", "cello": "cello", "viola": "viola", "bass": "double-bass"}
 OPEN_STRINGS = {"violin": ((55, 62, 69, 76), "GDAE"), "cello": ((36, 43, 50, 57), "CGDA"),
-                "viola": ((48, 55, 62, 69), "CGDA")}
+                "viola": ((48, 55, 62, 69), "CGDA"), "bass": ((28, 33, 38, 43), "EADG")}
 
 
 def instrument_arg(argv, default="violin"):

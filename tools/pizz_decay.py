@@ -41,7 +41,7 @@ def iowa_main(args):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import iowa
     dirs = [os.path.expanduser(p) for p in args[args.index("--iowa") + 1].split(",") if p]
-    inst_index = {"cello": 1, "viola": 2}
+    inst_index = {"cello": 1, "viola": 2, "bass": 3}
     dyns = args[args.index("--dyn") + 1].split(",") if "--dyn" in args else ["mf", "ff"]
     over = {}
     for i, a in enumerate(args):

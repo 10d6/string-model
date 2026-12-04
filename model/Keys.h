@@ -39,7 +39,7 @@ namespace sm {
 
 class Keys {
  public:
-  static constexpr int kKeyswitchLow = 24;  // C1 .. B1 (synth.json "keyswitches" says the same)
+  static constexpr int kKeyswitchLow = 12;  // C0 .. B0 (synth.json "keyswitches" says the same; C1 .. B1 before 11.1: the bass plays there)
   static constexpr int kKeyswitchCount = 12;
   static constexpr double kDoubled = 0.03;  // s
 

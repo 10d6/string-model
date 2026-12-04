@@ -4,8 +4,8 @@
  "params": { "room.mix": 0, "player.number": 2, "player.timing": 50, "artic": 4 },
  "events": [
   { "t": 0.3, "on": 69, "vel": 100 },
-  { "t": 0.31, "on": 29, "vel": 100 },
-  { "t": 0.32, "off": 29 },
+  { "t": 0.31, "on": 17, "vel": 100 },
+  { "t": 0.32, "off": 17 },
   { "t": 2.3, "off": 69 }
  ],
  "expect": {

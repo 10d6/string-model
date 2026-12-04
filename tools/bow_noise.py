@@ -46,7 +46,7 @@ GROUPS = ["soft", "mid", "loud"]
 GROUP_OF = {"pp": 0, "p": 0, "mp": 1, "mf": 1, "f": 2, "ff": 2}
 VEL = {"pp": 45, "p": 40, "mp": 60, "mf": 80, "f": 100, "ff": 110}
 OPEN = [36, 43, 50, 57]
-INSTRUMENT = {"cello": 1, "viola": 2}
+INSTRUMENT = {"cello": 1, "viola": 2, "bass": 3}
 INST = "cello"
 
 

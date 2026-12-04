@@ -55,7 +55,7 @@ def notes():
     if iowa:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import iowa as iw
-        iw_inst = {"cello": 1, "viola": 2}
+        iw_inst = {"cello": 1, "viola": 2, "bass": 3}
         for path in sorted(glob.glob(os.path.join(src, "*.wav"))):
             info = iw.parse(path)
             if not info or info[2] == "mf": continue

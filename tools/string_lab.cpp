@@ -38,7 +38,7 @@ float midiHz(float n) { return 440.f * std::pow(2.f, (n - 69.f) / 12.f); }
 
 Stats run(int s, float note, float vb, float fb, float beta, FrictionModel model, std::vector<float>* out, float seconds = 1.5f) {
   BowedString str;
-  str.prepare(kFs, 60.f);
+  str.prepare(kFs, std::min(60.f, labInstrument().lowestHz));
   const InstrumentDef& inst = labInstrument();
   str.setDef(inst.strings[s], inst.loss);
   tuneFriction(str);
@@ -150,7 +150,7 @@ int main(int argc, char** argv) {
       std::printf("%7.2f  ", ac);
       for (float fb : forces) {
         BowedString str;
-        str.prepare(kFs, 60.f);
+        str.prepare(kFs, std::min(60.f, labInstrument().lowestHz));
         const InstrumentDef& inst = labInstrument();
         str.setDef(inst.strings[s], inst.loss);
         tuneFriction(str);

@@ -110,11 +110,11 @@ class Instrument {
     dec_.prepare(os_);
     def_ = &def;
     for (int s = 0; s < 4; ++s) {
-      str_[s].prepare(fs_, 40.f);
+      str_[s].prepare(fs_, def_->lowestHz);
       str_[s].setDef(def_->strings[s], def_->loss);
       LossDef lv = def_->loss;
       for (float* r : {&lv.lowRate, &lv.highRate, &lv.fingerLow, &lv.fingerHigh}) *r /= def_->vertT60;
-      vert_[s].prepare(fs_, 40.f);
+      vert_[s].prepare(fs_, def_->lowestHz);
       vert_[s].setDef(def_->strings[s], lv);
     }
     perf_.prepare(host_, *def_);
