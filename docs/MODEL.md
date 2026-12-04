@@ -755,6 +755,34 @@ research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`
     underflowed a loss shelf's treble gain to 0 (`LossShelf::set`: NaN
     coefficients, then a NaN delay length at the next finger landing).
     The shelf's pole/zero ratio now stays >= 1e-6; renders unchanged.
+- 11.3, the body and the wolf:
+  - Body modes where the Iowa Krutz bass's pizzicato partials lose more
+    than their neighbours (stopped partials within 3% of a mode, `partial_q.py
+    --json` per partial): 82 Hz 1.4x, 92 (T1) 1.3x, 107 1.7x, 130 1.1x, 145
+    1.2x; A0 0.9x. 82 and 107 Hz are radiation dips (bass doc §3.1): modes
+    that load the strings but radiate little. Eight modes: A0 67, 82, 92,
+    107, 130, 145, 177, 414 Hz, Q 20 for the five measured ones.
+  - Their mobilities can't be fitted from those ratios here: a mode damps the
+    horizontal polarisation, and the vertical one (no body coupling, a fixed
+    fraction of the horizontal's rate) carries the decay the tool measures.
+    A fundamental right on T1 decays 3x faster than its neighbours; at
+    Y = 0.06 the string and body modes split and the tracked partial decays
+    slower; partials near the modes stay at 0.8-0.9x (recordings 1.1-1.7x).
+    Fitting the vertical polarisation is 11.5's. The bowing window decides
+    instead: at 0.015-0.02 the 82 Hz mode took the open E's window at mp, so
+    the others 0.006-0.008, and T1 0.03, set by the wolf below
+    (`calibrate_force.py`: mean margin 0.14, worst -0.8, F#2 on the D at
+    mf-ff wanting a little more force; no cell without a window).
+  - The wolf: none at Body Coupling 1 (F#2 held at velocities 55-115 on the A
+    and D: no beating; `wolf_check.py --instrument bass --simple`, which now
+    takes `--param body.coupling=`, agrees). The "Double Bass, Wolfy" preset is
+    Body Coupling 2: F#2 on the A string beats 2.7-3.0 dB at 2.6-4.4 Hz at
+    every velocity, the D's at some; the Wolf Eliminator (on T1) removes it.
+    With T1 at 0.02 (0.04 doubled) the lab found a 2.2 dB beat but played
+    notes beat only now and then: a wolf preset has to wolf as played.
+  - The dense band's start (400 vs the bass doc's 200 Hz) doesn't move the
+    pizzicato's two-stage decay (`pizz_decay.py`, 205 notes, score 0.63 both;
+    `main` 0.63: the body's changes leave the pizzicato as it was).
 - Cost: start-up natively unchanged (~0.1 s); in the browser, sound 225 ms
   after the first keys (`main` 200); the bass's scenario renders 5.1x real
   time in the browser (the cello's 5.7x); an 8-part multi takes 124 MB (101

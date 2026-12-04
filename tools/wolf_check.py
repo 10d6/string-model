@@ -18,7 +18,7 @@ regime by the stick test. Measured beating rates were roughly 4-14 Hz.
 
     python3 tools/wolf_check.py [--quick] [--string 1] [--note 54]
     python3 tools/wolf_check.py --instrument viola --note 65 --force 0.4 [--string 0]   # the viola's (viola doc §5)
-    python3 tools/wolf_check.py --simple [--string 1] [--notes 50-56] [--param body.wolf=0.5]   # notes x dynamics as the performer plays them
+    python3 tools/wolf_check.py --simple [--string 1] [--notes 50-56] [--param body.wolf=0.5] [--param body.coupling=2]   # notes x dynamics as the performer plays them
 """
 import argparse, json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -84,7 +84,7 @@ def simple(a):
         n, d = job
         with tempfile.TemporaryDirectory() as t:
             env = dict(os.environ, SM_INSTRUMENT=INSTRUMENT, LAB_STRING=str(a.string), LAB_VIB="0", LAB_AUTO="0", LAB_DYN=str(d),
-                       LAB_WOLF=over.get("body.wolf", "0"))
+                       LAB_WOLF=over.get("body.wolf", "0"), LAB_COUPLING=over.get("body.coupling", "1"))
             out = subprocess.run([LAB, "hold", str(n), "3", "0.7", t + "/h.wav"], env=env, capture_output=True, text=True).stdout
             m = re.search(r"from 0.6 s: .*: (\w+)", out)
             sr, x = wavfile.read(t + "/h.wav")
