@@ -115,6 +115,7 @@ python3 tools/pizz_decay.py --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-
 python3 tools/radiation_target.py --iowa ~/data/iowa/viola/wav/arco build/stringmodel_render - 3   # viola radiation residual (every half octave within ~±3 dB)
 python3 tools/wolf_check.py --instrument viola --simple --string 0 --notes 63-67   # the viola's (mild) wolf
 python3 tools/perceptual.py --instrument viola [--json v.json]   # perceptual distance to the Philharmonia viola, by register (2 min; --yardstick, --compare a.json b.json)
+./build/admittance_lab viola ../instrument-research/data/bridge_admittance/maestre2013_viola.csv   # the bridge's |Y_hh| vs Maestre et al.'s measured viola (violin, cello too): third-octave bands
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build build-web   # Release: without it the page is unoptimised (-O0)
