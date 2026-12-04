@@ -172,6 +172,9 @@ int main(int argc, char** argv) {
       std::printf("  %s: force %.2f N, %d slips in 0.5 s, slip rate %.1f Hz, stick %.3f (1-beta %.3f), %.2f slips/period, jitter %.3f: %s\n",
                   inst.def().strings[s].name, inst.performer().forceOn(s), slips[s], hz, eta, 1.0 - inst.performer().beta(),
                   perPeriod, jitter, regime);
+      if (std::getenv("LAB_BOW"))  // where the law put the bow
+        std::printf("    bow: v_b %.3f m/s, beta %.3f, force %.2f N\n", inst.performer().speedTarget(), inst.performer().beta(),
+                    inst.performer().forceOn(s));
     }
     return 0;
   }

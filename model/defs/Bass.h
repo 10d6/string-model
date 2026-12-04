@@ -29,13 +29,22 @@ inline const InstrumentDef& bass() {
             {"D", 38, 1.99f, 6.6f, 0.80f},
             {"G", 43, 1.47f, 4.85f, 0.80f},
         },
-        // String damping (1/s): the measured totals from the Iowa Krutz bass's
-        // pizzicato (bass doc §7.5, fitted below 2 kHz: open 1.24 -> 30,
-        // stopped 2.7 -> 32 around 0.9 kHz; the finger adds only ~1.5 low,
-        // ~1.7 high; the Wurlitzer agrees: stopped 2.5 -> 29). The bridge and
-        // body add their own losses in the model: refitted with
-        // tools/partial_q.py in 11.2.
-        {1.24f, 30.f, 900.f, 1.5f, 2.f, 0.1f},
+        // String damping (1/s): low, high, transition Hz; finger low, high;
+        // bridge share. Fitted to every partial's decay in both Iowa Krutz
+        // pizzicato sets (singles and runs, mf/ff, 375 notes, 5,500 stopped
+        // partials; tools/partial_q.py --instrument bass, 11.2): the synth's
+        // stopped damping per partial within ~20% of the recordings' from 40 Hz
+        // to 1.4 kHz, except near the body modes at 80-150 Hz (0.6-0.7x: the
+        // body's job, 11.3) and 1.4-2 kHz (1.4x: the recordings' damping levels
+        // off there, a shelf can't); open strings within ~30%. The measured
+        // totals (bass doc §7.5: stopped 2.7 -> 32/s at 0.9 kHz) start the rise
+        // too early for this model, whose second polarisation carries part of
+        // every decay (the cello's and viola's lesson): a later, steeper rise,
+        // and the finger takes ~45% of the treble's loss (on the recordings,
+        // open strings lose ~60% of what stopped notes do at 0.5-1.4 kHz).
+        // The Wurlitzer bass agrees (stopped Q per band 87 / 204 / 168 / 228,
+        // the synth 108 / 188 / 191 / 196).
+        {4.5f, 52.f, 1450.f, 0.8f, 46.f, 0.1f},
         0.55f,  // hair length: a French bass bow's stick is ~66-70 cm (bass doc §4.2) [T]
         // The cello's force law (the violin's Demoucron law scaled by Z0,
         // forceZExp 1): 2.6x the cello C's force on the E. Schelleng's F_min
@@ -83,11 +92,11 @@ inline const InstrumentDef& bass() {
         // Force trim: string_lab sweep (stick test, 0.1 m/s) puts the E's window
         // ~4x the G's force at beta 0.065, where Z0 alone gives 2.6x
         // (F ~ Z0^1.47 across the bass's strings): the heavier strings a little
-        // more [T: tools/calibrate_force.py, 11.2].
+        // more (calibrate_force.py, 11.2: 1.2 on the E left its ff raucous).
         {1.55f, 1.3f, 1.13f, 1.f},
-        {0.4f, 0.6f, 0.6f, 0.6f},  // ff lift: the cello's to begin with [T]
-        {0.f, 0.f, 0.f, 0.f},
-        {14.f, 14.f, 14.f, 14.f},  // open-string allowance: about the cello's [T: open_strings.py, 11.2]
+        {0.4f, 0.3f, 1.0f, 0.8f},  // ff lift (calibrate_force.py): the D and G need more at ff (their fast bows), the A less
+        {-0.3f, -0.2f, 0.f, 0.f},  // pp lift (calibrate_force.py): the E's and A's pp windows lie a little below the law's force
+        {26.f, 22.f, 17.f, 14.f},  // open-string allowance (open_strings.py --instrument bass, 11.2): the heavy strings flatten most
         data::kBassRadiationHz, data::kBassRadiationDb, data::kBassRadiationCount,
         50.f,   // below A0 (67 Hz): E1-G1's fundamentals radiate 26-32 dB under their second harmonics (bass doc §7.4) [T]
         1.21f,  // Modelled vs Library Mic (Smooth), 300 Hz-5 kHz: the same +1.5 dB as the violin's [T]
@@ -139,19 +148,57 @@ inline const InstrumentDef& bass() {
     b.hand.stayReach = 5;
     b.hand.thumbFrom = 11.f;
     b.hand.thumbReach = 5.f;
-    // The cello's assistant to begin with (11.2 recalibrates it on these
-    // strings): force ~Z0, the gentle body-force term, contact limits and a
-    // slow pp bow.
+    // The playability assistant on these strings (11.2; tools/calibrate_force.py
+    // --instrument bass, the stick test, and tools/window_map.py --instrument
+    // bass). The coupled windows: the E speaks cleanly only with a slow bow
+    // near the bridge (~0.1 m/s, beta 0.03-0.08, 6-33 N; at 0.2 m/s it needs
+    // 44-80 N, and beyond beta 0.1 it has none), the A a little higher (beta
+    // up to 0.12-0.15; spotty at 0.2 m/s); the D and G have wide windows. So:
+    // - force ~Z0 (the cello's law) with the E trimmed up (forceTrim);
+    // - the E's bow at most 0.12 m/s and its contact point 0.03-0.075, the
+    //   A's at most 0.15 m/s; their level comes from force and contact point
+    //   (the arm's weight: a bass bow weighs twice a violin bow on strings
+    //   10-20x the impedance, bass doc §4.2). vbMax now wins over the law's
+    //   beta >= 0.02 speed, which put the E's ff bow at 0.18-0.22 m/s
+    //   (no window: raucous at every dynamic);
+    // - the D and G at most 0.3 m/s, their contact floor rising gently with
+    //   the speed (a fast bow near the bridge has no window), so ff can come
+    //   nearer the bridge than mf;
+    // - the cello's slow pp bow (5 cm/s x 2^(1-d)), a little faster on the D
+    //   and G (x 1.4).
+    // Mean margin 0.17, worst -0.4 (seven cells at pp-mf one or two Pressure
+    // steps off 0; 11.1: no window at any dynamic on the E, mf and ff off
+    // on the A). The dynamic range (tools/dynamic_range.py: velocities
+    // 45 / 80 / 110 vs the Iowa Krutz runs' pp / mf / ff) is half the
+    // recordings': pp re ff E -4.8, A -1.1, D -4.5, G -5.7 dB (Iowa -8.6,
+    // -7.8, -9.5, -9.8; 11.1 -1.7 to -2.0, mf louder than ff); ff balance re
+    // the G: E +4.6, A +2.0, D +1.7 (Iowa +3.1, +1.9, +1.0). mf and ff both
+    // sustain at the violin's long-note speed (Performer kLongVb), and the
+    // heavy strings' windows don't allow ff nearer the bridge at speed:
+    // the model's limit here, as on the cello's C (docs/PLAN.md) [T].
     b.forceZExp = 1.0f;
     b.bodyForceK = 4.f;
     b.vbPP = 0.05f;
     b.vbGrowth = 2.1f;
-    for (float& v : b.vbPPScale) v = 2.f;
+    {
+      const float floorA[4] = {0.03f, 0.04f, 0.045f, 0.035f}, floorB[4] = {0.f, 0.2f, 0.1f, 0.1f}, ceil[4] = {0.075f, 0.12f, 0.12f, 0.12f};
+      const float vbMax[4] = {0.12f, 0.15f, 0.3f, 0.3f}, ppScale[4] = {2.f, 2.f, 1.4f, 1.4f};
+      for (int s = 0; s < 4; ++s) {
+        b.betaFloorA[s] = floorA[s];
+        b.betaFloorB[s] = floorB[s];
+        b.betaCeil[s] = ceil[s];
+        b.vbMax[s] = vbMax[s];
+        b.vbPPScale[s] = ppScale[s];
+      }
+    }
     b.limitBeta = true;
-    for (int s = 0; s < 4; ++s) {
-      b.betaFloorA[s] = 0.04f;
-      b.betaFloorB[s] = 0.2f;
-      b.betaCeil[s] = 0.12f;
+    // The bow's flattening of stopped notes (Intonation Style 0, no vibrato,
+    // held 0.9-1.9 s, velocities 45 / 80 / 110): E -9 / -15 / -22 cents, A
+    // -4 to -5, D -1 to -5, G ~0. The player hears it and stops the note a
+    // little higher (only while bowed), as on the cello's C [T].
+    {
+      const float t[4] = {14.f, 4.5f, 3.f, 0.f};
+      for (int i = 0; i < 4; ++i) b.stoppedTuneCents[i] = t[i];
     }
     // The Wolf Eliminator acts on T1, the bass's most mobile low mode (bass
     // doc §5: a bass wolf, where there is one, is near G#2).

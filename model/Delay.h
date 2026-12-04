@@ -1,6 +1,7 @@
 // Fractional delay line for the waveguide strings.
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <vector>
@@ -81,7 +82,10 @@ struct LossShelf {
   void set(float gLow, float gHigh, float fT, float fs) {
     gHigh = std::min(gHigh, gLow);
     const float k = std::tan(3.14159265f * std::min(fT, 0.45f * fs) / fs);  // pre-warped wT / (2 fs)
-    const float r = std::sqrt(gHigh / gLow);
+    // (r >= 1e-6: on a very long period, a very lossy stop's gHigh underflows
+    // to 0, and the zero k / r became infinite: NaN coefficients, the bass
+    // under performer_fuzz. Ordinary strings never come near it.)
+    const float r = std::max(std::sqrt(gHigh / gLow), 1e-6f);
     const float p = k * r, z = k / r;  // pole and zero, warped
     // H(z) = gHigh (1 + z - (1 - z) z^-1) / (1 + p - (1 - p) z^-1)
     const float n = 1.f / (1.f + p);

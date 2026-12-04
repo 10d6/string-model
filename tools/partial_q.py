@@ -16,7 +16,9 @@ line fitted to its dB level from 30 ms after its peak over its first 25 dB of de
 
 --iowa: the University of Iowa MIS pizzicato files (one string's run per file, tools/iowa.py),
 each note rendered on the same string. --instrument cello|viola: that instrument's notes and open strings (the
-cello's with a band below 150 Hz).
+cello's with a band below 150 Hz; the bass's with one below 150 Hz, longer windows and
+up to 40 partials, as instrument-research's --low).
+    python3 tools/partial_q.py --instrument bass --iowa ~/data/iowa/bass/wav/pizz,~/data/iowa/bass-runs/wav/pizz --dyn mf,ff
 """
 import argparse, json, os, re, subprocess, sys, tempfile
 import numpy as np
@@ -43,10 +45,13 @@ def load(p):
     return sr, x / (np.abs(x).max() + 1e-12)
 
 
-def partial_qs(x, sr, f0, nmax=16):
-    """[(freq, Q)] for partials 1..nmax that decay cleanly."""
-    win = int(0.046 * sr)
-    f, t, Z = stft(x, sr, nperseg=win, noverlap=win - int(0.01 * sr))
+def partial_qs(x, sr, f0, nmax=16, low=False):
+    """[(freq, Q)] for partials 1..nmax that decay cleanly. low (the bass,
+    instrument-research's --low): a window of at least four periods, zero-padded,
+    so partials ~40 Hz apart are resolved."""
+    win = int(max(0.046, 4.0 / f0 if low else 0.0) * sr)
+    nfft = 1 << int(np.ceil(np.log2(win * 4))) if low else None
+    f, t, Z = stft(x, sr, nperseg=win, noverlap=win - int(0.01 * sr), nfft=nfft)
     A = 20 * np.log10(np.abs(Z) + 1e-12)
     floor = np.percentile(A, 20, axis=1)  # per-bin noise floor
     out = []
@@ -89,6 +94,12 @@ def render(R, note, sr, extra=None):
         return load(wp)
 
 
+def _synth_q(job):
+    R, n, sr, extra, low = job
+    sr2, y = render(R, n, sr, extra)
+    return partial_qs(y, sr2, 440 * 2 ** ((n - 69) / 12), 40 if low else 16, low)
+
+
 def bands(pairs):
     pairs = np.array(pairs) if pairs else np.zeros((0, 2))
     out = []
@@ -108,14 +119,20 @@ def main():
     ap.add_argument("--dyn", default="mf", help="Iowa dynamics to use, e.g. mf or pp,mf,ff")
     ap.add_argument("--instrument", default="violin")
     ap.add_argument("--param", action="append", default=[], help="id=value for the synth's renders")
+    ap.add_argument("--cache", default="", help="save / reuse the recordings' side (JSON)")
+    ap.add_argument("--every", type=int, default=1, help="every k-th note only (a quick refit)")
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     a = ap.parse_args()
     over = {k: float(v) for k, v in (p.split("=") for p in a.param)}
     cello = a.instrument == "cello"
+    low = a.instrument == "bass"
     inst = INSTRUMENTS[a.instrument]
     opens = OPEN_STRINGS[a.instrument][0]
     nlo, nhi = {"cello": (36, 84), "viola": (48, 90), "bass": (24, 72)}.get(a.instrument, (55, 96))
     if cello:
         BANDS.insert(0, (60, 150))
+    if low:  # the bass doc's bands (§7.5); its singles are unreliable above ~2 kHz
+        BANDS.insert(0, (40, 150))
     recs = []
     if a.data:
         for f in sorted(os.listdir(a.data)):
@@ -136,32 +153,49 @@ def main():
                 recs.append(("iowa", (n, st, max(0.0, t0 - 0.05), t1), os.path.join(d, f)))
     real, synth = {"open": [], "stopped": []}, {"open": [], "stopped": []}
     per = {}
-    cache = {}
-    for src, name, path in recs:
-        extra = {"instrument": inst, **over} if inst else dict(over)
-        if src == "iowa":
-            n, st, t0, t1 = name
-            if path not in cache:
-                cache = {path: load(path)}
-            sr, x = cache[path]
-            x = x[int(t0 * sr):int(t1 * sr)]
-            extra["string.select"] = st + 1
-            name = f"{n}_s{st}_{t0:.0f}"
-        else:
-            n = midi(name)
-            sr, x = load(path)
-        if n < nlo or n > nhi:
-            continue
-        # Iowa notes know their string: a note an open string's pitch played
-        # on the string below is stopped
-        kind = "open" if (n == opens[st] if src == "iowa" else n in opens) else "stopped"
-        f0 = 440 * 2 ** ((n - 69) / 12)
-        r = partial_qs(x, sr, f0)
-        sr2, y = render(a.render, n, min(sr, 48000), extra)
-        s = partial_qs(y, sr2, f0)
-        real[kind] += r
+    # --cache FILE: the recordings' side (notes, partial Qs) saved on the first
+    # run and reused, so a refit only renders the synth again.
+    cached = json.load(open(a.cache)) if a.cache and os.path.exists(a.cache) else None
+    jobs = []
+    if cached:
+        jobs = [tuple(j) for j in cached]
+    else:
+        cache = {}
+        for src, name, path in recs:
+            extra = {"instrument": inst, **over} if inst else dict(over)
+            if src == "iowa":
+                n, st, t0, t1 = name
+                if path not in cache:
+                    cache = {path: load(path)}
+                sr, x = cache[path]
+                x = x[int(t0 * sr):int(t1 * sr)]
+                extra["string.select"] = st + 1
+                name = f"{n}_s{st}_{t0:.0f}"
+            else:
+                n = midi(name)
+                st = -1
+                sr, x = load(path)
+            if n < nlo or n > nhi:
+                continue
+            # Iowa notes know their string: a note an open string's pitch played
+            # on the string below is stopped
+            kind = "open" if (n == opens[st] if src == "iowa" else n in opens) else "stopped"
+            f0 = 440 * 2 ** ((n - 69) / 12)
+            r = partial_qs(x, sr, f0, 40 if low else 16, low)
+            jobs.append((f"{src}_{name}", n, st, kind, min(sr, 48000), r))
+        if a.cache:
+            json.dump(jobs, open(a.cache, "w"))
+    if a.every > 1:
+        jobs = jobs[::a.every]
+    args = [(a.render, n, sr, dict({"instrument": inst, **over} if inst else over, **({"string.select": st + 1} if st >= 0 else {})),
+             low) for key, n, st, kind, sr, r in jobs]
+    from multiprocessing import Pool
+    with Pool(a.jobs) as pool:
+        synths = pool.map(_synth_q, args)
+    for (key, n, st, kind, sr, r), s in zip(jobs, synths):
+        real[kind] += [tuple(v) for v in r]
         synth[kind] += s
-        per[f"{src}_{name}"] = {"real": r, "synth": s}
+        per[key] = {"real": r, "synth": s}
     print("median partial Q by frequency band (real / synth):")
     print("               " + "".join(f"{f'{lo}-{hi} Hz':>18s}" for lo, hi in BANDS))
     for kind in ("open", "stopped"):
