@@ -52,42 +52,48 @@ inline const InstrumentDef& viola() {
         0.35f, 0.13f, 0.07f,
         10.0f,  // ff on the C needs ~2.3x the violin G's force (viola doc §4.2) [T]
         0.153f,  // bridge force -> output: tests/viola.json through the Library Mic (Smooth) as loud (60 Hz-8 kHz) as the violin's tests/legato-scale.json [T]
-        // Signature modes (viola doc §3.1, §9): A0 ~230 Hz (210-263 reported;
-        // the Iowa violas' bump at 221 Hz), a weak CBR ~320 Hz, B1- 360 Hz (both
-        // Iowa violas peak at 361 Hz; the wolf candidate), a weak A1 ~400 Hz,
-        // B1+ 455 Hz (451-463 reported). Effective masses 1.2-1.5x the
-        // violin's (no measurement; peak = Q / (m w)). Above them the
-        // violin's 660-1150 Hz modes x 0.8 [T].
-        // B1- (10.3): 0.3 s/kg at the C (m_eff ~60 g), weighted C 1 / G 0.9 /
-        // D 0.6 / A 0.5 (a viola's wolf is strongest high on the C and on the
-        // G, weaker on the D, viola doc §5; the order as the cello's wolf
-        // mode, Zhang et al.) [T]. At the violin-like 0.14 no note wolfs at
-        // all; even at 0.9 s/kg the G string only narrows its window (no
-        // beating): the viola's strings are too light (Z0 |Y| ~0.1 at the C,
-        // the cello's G 0.14, its C 0.25). At 0.3 the C's F4 slips more than
-        // once per period at ff, a note that won't speak cleanly, which the
-        // Wolf Eliminator cures (tools/wolf_check.py --instrument viola).
+        // The body at the bridge, fitted to a measured viola admittance (|Y_hh|:
+        // Maestre, Scavone & Smith, SMAC 2013, a McGill viola; digitized in
+        // instrument-research data/bridge_admittance/, CC BY 3.0; viola doc
+        // §3.2, §9). The synth's violin sits within 2.8 dB rms of the violin
+        // measured in the same rig (third-octave bands 160 Hz-4 kHz), so the
+        // measurement's dB are read as re 1 s/kg; this viola fits its own to
+        // 2.6 dB rms (tools/admittance_lab viola <csv>).
+        // - A0 235 Hz (McGill 247, Iowa 221; viola doc §9), 0.025 s/kg as
+        //   measured (-32 dB).
+        // - B1- 361 Hz and B1+ 452 Hz, as measured (and as both Iowa violas'
+        //   radiation): B1+ is the more mobile (-22.8 vs -25.7 dB). Their
+        //   peaks here are ~2 dB above the measured peaks: Q 40 is sharper
+        //   than the measured widths (Q 10-16, broadened by the support:
+        //   lower bounds), and the band levels decide.
+        // - 780, 925, 1057 Hz: the measured peaks above B1 (was a guess:
+        //   the violin's x 0.8).
+        // - CBR 320 and A1 400 weak [T] (not resolved in the measurement).
+        // The low modes are 3-9 dB less mobile than the violin's, as measured
+        // (viola Y_hh 3.8 dB below the violin's over 150-1000 Hz). 10.3's
+        // B1- at 0.3 s/kg, weighted toward the C (a guess, to make a wolf),
+        // was 15 dB above this measurement and is gone.
         {
-            {230.f, 40.f, 0.025f},
-            {320.f, 30.f, 0.025f},
-            {360.f, 40.f, 0.3f, {1.f, 0.9f, 0.6f, 0.5f}},
-            {400.f, 40.f, 0.040f},
-            {455.f, 40.f, 0.160f},
-            {530.f, 30.f, 0.055f},
-            {800.f, 25.f, 0.100f},
-            {920.f, 25.f, 0.075f},
+            {235.f, 40.f, 0.025f},
+            {320.f, 30.f, 0.020f},
+            {361.f, 40.f, 0.065f},
+            {400.f, 40.f, 0.030f},
+            {452.f, 40.f, 0.095f},
+            {780.f, 25.f, 0.036f},
+            {925.f, 25.f, 0.047f},
+            {1057.f, 25.f, 0.077f},
         },
         8,
-        // Bridge hill: no viola admittance measured; the radiation's peaks put
-        // it at 1.4-1.9 kHz (viola doc §3.2) [T: level, between the violin's
-        // and the cello's].
-        {1700.f, 3.f, 0.11f},
-        1050.f, 6000.f, 120.f,  // the violin's dense band x 0.8 [T]
+        // Bridge hill: measured at 2.19 kHz (-3 dB span 1.97-2.42 kHz: Q ~5;
+        // the violin in the same rig 2.36 kHz). Its level set with the dense
+        // band's by the fit above. (Was 1.7 kHz, from radiation peaks.)
+        {2200.f, 5.f, 0.09f},
+        1150.f, 6000.f, 120.f,  // above the measured 1057 Hz mode; the violin's spacing x 0.8 [T]
         0x710a5u,
         {1.f, 1.f, 1.f, 1.f},
         {1.0f, 0.9f, 0.6f, 0.6f},  // ff lift (calibrate_force.py): stopped notes at ff sat at their window's floor
         {-0.6f, -0.2f, 0.f, 0.f},  // pp lift (calibrate_force.py): the C's pp window lies below the law's force
-        {19.f, 15.5f, 10.3f, 11.f},  // open-string allowance (open_strings.py --instrument viola): the violin's, a string lower; the C more (its heavier bow flattens it most)
+        {17.5f, 13.5f, 7.8f, 6.5f},  // open-string allowance (open_strings.py --instrument viola; refitted with the measured body, whose stiffer bridge flattens the open strings less)
         data::kViolaRadiationHz, data::kViolaRadiationDb, data::kViolaRadiationCount,
         195.f,  // the Iowa violas radiate ~20 dB less below ~190 Hz (viola doc §7.3-7.4): the C string's weak fundamental
         1.66f,  // Modelled vs Library Mic (Smooth), 300 Hz-5 kHz: the same +1.5 dB as the violin's [T]
@@ -120,7 +126,9 @@ inline const InstrumentDef& viola() {
     v.vbMax[0] = 0.25f;
     v.limitBeta = true;
     v.betaFloorA[0] = 0.045f;
-    // The wolf (viola doc §5: E-F#4, on the G and the high C) sits on B1-.
+    // The wolf (viola doc §5) sits on the most mobile low mode: B1+ at
+    // 452 Hz on the measured viola (A4-Bb4, where some players report
+    // viola wolfs; Hutchins' E-F#4 is B1-).
     // Pizzicato's second polarisation (10.5, tools/pizz_decay.py --iowa on
     // both Iowa violas, mf/ff, 90 notes): the violin's (2.5x the string's
     // T60, as loud as the horizontal) let the second stage fall at -68 dB/s
@@ -131,7 +139,7 @@ inline const InstrumentDef& viola() {
     // recordings (partial_q.py, stopped Q 1-2 kHz 409 vs 224; at 4x 289) [T].
     v.vertT60 = 4.f;
     v.vertGain = 0.3f;
-    v.wolfMode = 2;
+    v.wolfMode = 4;
     // The held tone's bow noise (MODEL.md "The held tone's noise"): the
     // measured missing part, 1-4 kHz 5-15 dB (10.6) [T: the trim].
     // The attack swell (10.6): the violin's table, deeper at f and ff. Both

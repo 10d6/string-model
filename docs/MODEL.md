@@ -590,22 +590,27 @@ research alone, with the violin's player:
   speed (the cello's way) held ff in its window but made it quieter than mf,
   as the sustain slows the bow and keeps the contact point. With the cap,
   pp→ff on the C is 8.5 dB (Iowa 9.6).
-- Body (viola doc §3.1, §9): A0 230 Hz, a weak CBR 320, B1− 360 (both Iowa
-  violas peak at 361 Hz), a weak A1 400, B1+ 455, then the violin's
-  660-1150 Hz modes x 0.8 and its dense band x 0.8 (from 1.05 kHz); the
-  bridge hill at 1.7 kHz (no admittance measured; the radiation points to
-  1.4-1.9 kHz, §3.2). B1− is the wolf mode (`wolfMode`).
-- The wolf (10.3): B1− at 0.3 s/kg at the C (m_eff ~60 g [T]), per-string
-  weights C 1 / G 0.9 / D 0.6 / A 0.5, and the cello's gentle body-force
-  term (`bodyForceK` 4; the violin's 25 leaned into B1−). The viola's strings
-  are too light for a cello-like wolf: Z₀|Y| at the mode is ~0.1 on the C
-  (the cello's G 0.14, its C 0.25). At the violin-like 0.14 s/kg nothing
-  wolfs; even at 0.9 the G only narrows its window near 360 Hz, without
-  beating. At 0.3 the C's F4 at ff slips more than once a period (it won't
-  speak cleanly), and the Wolf Eliminator cures it (`wolf_check.py
-  --instrument viola --simple --string 0`). The Iowa pizzicato's partials
-  within 4% of 361 Hz decay 1.7x faster than the rest below 1 kHz; the
-  synth's 1.3x, at any mode strength from 0.3 to 0.6 s/kg.
+- Body at the bridge (the measured admittance, after 10.6): fitted to a
+  measured viola's |Y_hh| (Maestre, Scavone & Smith, SMAC 2013, a McGill
+  viola, digitized in instrument-research `data/bridge_admittance/`, CC BY
+  3.0; viola doc §3.2): A0 235 Hz (0.025 s/kg), weak CBR 320 and A1 400 [T],
+  B1− 361 (0.065), B1+ 452 (0.095: the more mobile, as measured), measured
+  peaks at 780 / 925 / 1057 Hz, the bridge hill at **2.2 kHz** (Q 5; was
+  1.7 kHz from radiation peaks), the dense band from 1.15 kHz.
+  `tools/admittance_lab viola <csv>`: third-octave bands 160 Hz-4 kHz within
+  2.6 dB rms of the measurement; the synth's violin sits 2.8 dB rms from
+  the violin measured in the same rig, which is why the measurement's dB
+  are read as re 1 s/kg (the cello: 6.8 dB, another instrument, unchanged).
+  The viola's low modes are 3-9 dB less mobile than the violin's, as
+  measured. B1+ is the wolf mode (`wolfMode` 4).
+- The wolf: with the measured body there is none to speak of. Z₀|Y| at
+  B1+ is ~0.05 on the C (the cello's G 0.14): `wolf_check.py --instrument
+  viola --simple` finds no beating on the C, G or D around A4-B4, one
+  raucous ff note (A4 high on the C). 10.3's wolf came from B1− at 0.3 s/kg
+  weighted toward the C, a guess 15 dB above the measured admittance. The
+  Wolf Eliminator stays (for the cello, and for a stronger viola body
+  later). The Iowa pizzicato's partials near 361 Hz still decay 1.7x faster
+  than the rest; the synth's 1.3x.
 - Output: the library-mic IRs fitted from the Iowa 2012 viola (anechoic,
   ff, stereo: the left and right mics of a Decca tree; viola doc §7.3) and a
   first radiation target from the same curve (`combine_target.py … -`; 10.4

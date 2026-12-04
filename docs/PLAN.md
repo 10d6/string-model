@@ -83,6 +83,7 @@ details: [MODEL.md](MODEL.md).
 | 10.4 | Radiation and output: the target measured against the Iowa 2012 arco and corrected by its own residual (every half octave 250 Hz-8 kHz within ±2.3 dB); directivity checked (omni to 500 Hz); room power; Small & Bright and Large & Dark presets (Voice ±7%) | #52 |
 | 10.5 | Pizzicato: a longer, weaker second polarisation (4x T60, 0.3): the two-stage decay vs both Iowa violas 1.50 → 0.92, partials ~30% long; `pizz_decay.py` takes the viola and several folders | #53 |
 | 10.6 | The violist's playing and wrap-up: a deeper loud swell, the held tone's bow noise (fitted to both Iowa violas; no longer tied to recorded onsets), tremolo 10.3/s in the viola presets, a String Trio multi; evaluated against the Philharmonia viola (attacks, fundamentals) | this PR |
+| 10.7 | The measured bridge (Maestre et al., SMAC 2013, digitized in instrument-research): the viola's modes and hill fitted to a measured viola admittance (2.6 dB rms; hill 1.7 → 2.2 kHz, B1+ the more mobile mode and the wolf mode); open-string allowance refitted; `admittance_lab` | this PR |
 
 ## Next
 
@@ -434,8 +435,9 @@ a base build, as 8.1 did).
 
 ### Left for later (after 10.6)
 
-- The viola's wolf is mild (10.3): its strings are too light for a beating
-  wolf in this model. A stronger one would need an implausibly light body.
+- The viola's wolf: with the measured admittance (10.7) there is none to
+  speak of, as the physics predicts for its light strings. A wolfy viola
+  would be a second body (a more mobile B1+), if the owner wants one.
 - Pizzicato: the envelope against the per-partial decay (10.5), as on the
   cello.
 - The perceptual distance now takes `--instrument viola` (and cello), with a
@@ -454,7 +456,7 @@ a base build, as 8.1 did).
 
 ### Not in the research yet (would help later)
 
-A viola bridge admittance (Maestre et al., SMAC 2013), viola friction or
+Viola friction or
 bow-force data, viola vibrato (MacLeod 2008). Until then those are scaled
 from the violin and cello ([T]).
 
