@@ -125,6 +125,8 @@ python3 tools/calibrate_force.py --instrument bass; python3 tools/window_map.py 
 python3 tools/dynamic_range.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco   # pp/mf re ff per string, string balance (8 min)
 python3 tools/wolf_check.py --instrument bass --simple --string 1 --notes 41-43 --param body.coupling=2   # the bass's wolf (none at coupling 1; the Wolfy preset is 2)
 python3 tools/pizz_decay.py --iowa ~/data/iowa/bass/wav/pizz,~/data/iowa/bass-runs/wav/pizz   # bass pizzicato's two-stage decay (7 min)
+python3 tools/radiation_target.py --iowa ~/data/iowa/bass/wav/arco build/stringmodel_render - 3   # bass radiation residual (and bass-runs; data/README.md has the target's recipe)
+python3 tools/brightness_spread.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco   # the bass's pp->ff colour vs the Krutz runs (InstrumentDef::tiltDb)
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build build-web   # Release: without it the page is unoptimised (-O0)

@@ -971,14 +971,14 @@ struct StringModel : Synth {
       {-1.47f, -1.35f, -1.49f, -1.46f, -1.68f},   // violin
       {-2.17f, -1.73f, -2.02f, -2.00f, -2.07f},   // cello
       {-1.47f, -1.35f, -1.49f, -1.46f, -1.68f},   // viola: the violin's (room_power.py --bus --instrument viola: within 0.11 dB)
-      {-3.54f, -4.36f, -5.26f, -4.73f, -5.51f}};  // bass (room_power.py --bus --instrument bass)
+      {-2.80f, -3.10f, -3.81f, -3.47f, -3.96f}};  // bass (room_power.py --bus --instrument bass; 11.4)
   // Each space's wet/direct power ratio at Room 100% (Modelled output, the
   // reference distance; tools/room_power.py).
   static constexpr float kRoomPower[sm::kInstrumentCount][5] = {
       {0.326f, 0.160f, 0.200f, 0.192f, 0.200f},  // violin
       {0.191f, 0.200f, 0.226f, 0.171f, 0.160f},  // cello (tools/room_power.py --instrument cello)
       {0.148f, 0.146f, 0.196f, 0.208f, 0.216f},  // viola (tools/room_power.py --instrument viola)
-      {0.063f, 0.113f, 0.136f, 0.095f, 0.081f},  // bass (tools/room_power.py --instrument bass)
+      {0.092f, 0.152f, 0.168f, 0.132f, 0.099f},  // bass (tools/room_power.py --instrument bass; 11.4)
   };
   double sr_ = 48000;
   Body body_[sm::kInstrumentCount];

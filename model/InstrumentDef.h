@@ -139,6 +139,10 @@ struct InstrumentDef {
   // Every string's delay lines are prepared for this pitch (Hz; they hold
   // half a period): the lowest note, a bend under it included.
   float lowestHz = 40.f;
+  // The output's brightness tilt: dB (at the top) per octave of bow force re
+  // mf (Instrument, "Force-dependent brightness"), fitted to the violin's
+  // VSCO p/f takes [T]; the other instruments keep it unless measured.
+  float tiltDb = 5.f;
 };
 
 }  // namespace sm

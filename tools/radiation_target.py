@@ -14,7 +14,7 @@ per 1/6-octave band.
     python3 tools/radiation_target.py --iowa ~/data/iowa/cello/wav/arco [render] [out.csv|-] [output mode]
 
 --iowa: the Iowa MIS arco (anechoic, no vibrato): the cello's runs (pp/mf/ff)
-or the viola's (the 2012 single notes, ff only; the pre-2012 runs), each
+or the viola's or bass's (the 2012 single notes, ff only; the pre-2012 runs), each
 note found by tools/iowa.py and rendered on its own string (pp as p, ff as f;
 mf skipped, as the violin's measure uses p and f only).
 """
@@ -95,7 +95,8 @@ with tempfile.TemporaryDirectory() as tmp:
         diff -= np.median(diff[mid])
         pf.extend(fr); pd.extend(diff)
 pf = np.array(pf); pd = np.array(pd)
-centres = 1000 * 2 ** (np.arange(-18, 20) / 6)
+# From 125 Hz, or ~31 Hz when the notes go that low (the bass).
+centres = 1000 * 2 ** (np.arange(-30 if pf.size and pf.min() < 100 else -18, 20) / 6)
 rows = []
 for c in centres:
     m = (pf >= c * 2 ** (-1 / 12)) & (pf < c * 2 ** (1 / 12))
