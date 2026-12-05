@@ -115,6 +115,10 @@ struct InstrumentDef {
   // Philharmonia violinist's rise times.
   float swellDb[6]{18.5f, 20.f, 23.f, 12.f, 6.6f, 5.9f};
   float swellT[6]{0.36f, 0.36f, 0.356f, 0.2f, 0.268f, 0.26f};
+  // How far the swell's quiet start takes the force toward the soft
+  // dynamics' lift (Performer: the margin follows the dynamic the note is at
+  // now; 1 = all the way, 0 = the note's own dynamic's lift throughout) [T].
+  float swellLift = 1.f;
   // Recorded onsets (Onsets.h): the bow's catch and scratch at a stroke's
   // start, added to the bridge force (none: the model's attack alone).
   // onsetGain scales a clip into bridge force: N per unit of the held note's

@@ -73,7 +73,7 @@ REGISTERS = {
               ("C5-C6 thumb", 72, 84)],
     "violin": [("G3-B3", 55, 59), ("C4-B4", 60, 71), ("C5-B5", 72, 83), ("C6-B6", 84, 95), ("C7+", 96, 110)],
     "viola": [("C3-F#3 C string", 48, 54), ("G3-B3", 55, 59), ("C4-B4", 60, 71), ("C5-B5", 72, 83), ("C6+", 84, 100)],
-    "bass": [("C1-G#1 E string", 24, 32), ("A1-B1", 33, 35), ("C2-B2", 36, 47), ("C3-B3", 48, 59), ("C4+ thumb", 60, 84)],
+    "bass": [("E1-G#1 E string", 28, 32), ("A1-B1", 33, 35), ("C2-B2", 36, 47), ("C3-B3", 48, 59), ("C4+ thumb", 60, 84)],
 }
 INSTRUMENT = {"violin": 0, "cello": 1, "viola": 2, "bass": 3}
 FEATURES = ["rise", "rise_hf", "early", "scratch", "scratch_hf", "bright", "noise", "noise_hf",
@@ -440,6 +440,7 @@ def main():
         refs += bigcat_refs(a.bigcat, {midi(n) for n in notes}, dyns)
     if a.iowa:
         refs += iowa_refs(a.iowa, {midi(n) for n in notes})
+    refs = [r for r in refs if register_of(r["midi"], a.instrument)]  # the recordings' extensions (the bass's C1-D#1) aren't played
     if not refs:
         sys.exit("no recordings: give --phil, --bigcat and/or --iowa")
     print(f"{len(refs)} recordings; rendering at {a.sr} Hz, params {params}", file=sys.stderr)

@@ -725,8 +725,9 @@ research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`
   dB re partials 2-4, but F#1 and G1 10-17 dB too strong (the extension's
   step from G1 to A♭1 sits between them), B1–C2 10-13 dB too weak, B2–E3
   12-16 dB too strong: the radiation's residual for 11.4.
-- Everything a player does (force law, assistant, attacks, swell) is the
-  cello's; the hand Simandl's (a whole tone under the hand) [T: 11.6].
+- The force law, assistant and attack lift are the cello's; the swell and
+  the held tone's bow noise are fitted to the Iowa basses, the hand is
+  Simandl's (11.6).
 - 11.2, strings and the bowing window (EVALUATION.md has the numbers):
   - Losses fitted to both Iowa Krutz pizzicato sets (`partial_q.py
     --instrument bass`, which now takes the bass's longer windows, up to 40
@@ -802,7 +803,7 @@ research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`
     Philharmonia's B1-C2 fundamentals are 6-8 dB above the Krutz's).
     Measured 0.3-0.8 s after onset (`fundamental_strength.py`, the
     Philharmonia), E1-F1 are 21-29 dB weak: the synth's lowest fundamentals
-    build up late (attacks, 11.6).
+    build up late (attacks: 11.6 brought them to 7-10 dB weak).
   - Directivity: the bassist's back shade 4 dB (10 left the back 13-20 dB
     under the front above 1 kHz; Brown: ~5 dB overall). 500 Hz front and
     back within 1 dB; omnidirectional below 250 Hz.
@@ -847,6 +848,38 @@ research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`
     unchanged (0.65), the bowing window the same overall but the open E
     missing slightly at three dynamics (C1 sits on its fundamental). Not
     kept.
+- 11.6, the bassist's hands and attacks (EVALUATION.md "Attacks and
+  sustains by register" has the numbers):
+  - The hand: a shift up lands on the first finger and a shift down on the
+    fourth (Simandl: the hand's whole tone lies ahead of the line), so a
+    two-octave scale up and down shifts 8 times, not 14.
+  - Vibrato and tremolo are the presets': 5.2 Hz, 19 cents, 10 strokes/s
+    (bass doc §6; Vibrato Depth's default stays 26 cents for the others).
+  - The swell, fitted to the Krutz runs: the cello's depths at full scale,
+    mf a little shallower, pp and ff half as long again. With the cello's
+    swell the bass's notes started 5-15 dB too loud and reached their level
+    in 6-170 ms against the recordings' 70-370; now the first 60 ms sit
+    within ~5 dB of both basses (Krutz and Philharmonia) in every register
+    and dynamic, and the rise within ~60 ms in most (the Krutz bass's soft
+    C2-B2 still 130 ms quicker, the Philharmonia's soft A1-B1 100 ms
+    slower). The treble now follows
+    the swell (`rise_hf` 50-150 ms slow): the cello had the same lag and
+    answered it with recorded onsets, which the bass hasn't.
+  - `InstrumentDef::swellLift` (default 1, unchanged): how far the swell's
+    quiet start takes the force toward the soft dynamics' lift. On the bass
+    0: the lift put the E's mf start over its window, raucous for ~0.5 s
+    (held-tone noise −3 dB re the harmonics; −17 now, the recordings −26).
+  - The held tone's bow noise (`bow_noise.py --instrument bass`, both Iowa
+    basses → `data/BassBowNoise.h`, trim 25 dB): A, D and G were 10-20 dB
+    too clean per band, now within ~5.
+  - `attack_sustain.py` and `bow_noise.py` leave out the recordings' C
+    extension (C1-D#1), which the synth doesn't play.
+  - Left: the E at ff still starts raucous (its force is at the 40 N
+    clamp, where the swell can't lower it in proportion; 60 N was
+    scratchier), and its stopped notes run 10-30 cents flat at mf-ff (the
+    flattening grows with force). VSCO's onsets weren't tried: the attacks
+    aren't too clean (their scratch at most ~9 dB under the recordings',
+    the E's over them).
 - Cost: start-up natively unchanged (~0.1 s); in the browser, sound 225 ms
   after the first keys (`main` 200); the bass's scenario renders 5.1x real
   time in the browser (the cello's 5.7x); an 8-part multi takes 124 MB (101

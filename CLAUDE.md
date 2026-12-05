@@ -127,6 +127,8 @@ python3 tools/wolf_check.py --instrument bass --simple --string 1 --notes 41-43 
 python3 tools/pizz_decay.py --iowa ~/data/iowa/bass/wav/pizz,~/data/iowa/bass-runs/wav/pizz --cache ~/data/pizz_krutz.json --quiet   # bass pizzicato's two-stage decay: open and stopped by pitch (7 min, then ~1 min cached)
 python3 tools/radiation_target.py --iowa ~/data/iowa/bass/wav/arco build/stringmodel_render - 3   # bass radiation residual (and bass-runs; data/README.md has the target's recipe)
 python3 tools/brightness_spread.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco   # the bass's pp->ff colour vs the Krutz runs (InstrumentDef::tiltDb)
+python3 tools/attack_sustain.py --instrument bass --phil ~/data/phil-bass/wav --iowa ~/data/iowa/bass-runs/wav/arco --json a.json   # bass attacks and sustains by register (10 min; the swell)
+python3 -I tools/bow_noise.py --instrument bass --iowa ~/data/iowa/bass/wav/arco,~/data/iowa/bass-runs/wav/arco   # bass held-tone noise (20 min; --header model/data/BassBowNoise.h, then refit bowNoiseTrimDb)
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build build-web   # Release: without it the page is unoptimised (-O0)

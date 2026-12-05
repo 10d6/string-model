@@ -8,6 +8,8 @@
   "params": {
     "instrument": 3,
     "artic.tremRate": 10.0,
-    "body.coupling": 2.0
+    "body.coupling": 2.0,
+    "vib.depth": 19.0,
+    "vib.rate": 5.2
   }
 }

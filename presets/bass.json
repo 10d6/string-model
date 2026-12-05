@@ -7,6 +7,8 @@
   "zone": { "key": [28, 79] },
   "params": {
     "instrument": 3,
-    "artic.tremRate": 10.0
+    "artic.tremRate": 10.0,
+    "vib.depth": 19.0,
+    "vib.rate": 5.2
   }
 }
