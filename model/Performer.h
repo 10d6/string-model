@@ -1475,8 +1475,9 @@ class Performer {
     // (calibrate_force.py): lift it, most at pp; ff close to the bridge on
     // the lower strings is near the bottom too: lift it a little (ffLift) [T].
     // During an attack swell, by the dynamic the note is at now (the level
-    // law: ~23 dB per unit of d), so the quiet start is lifted like pp.
-    const float dNow = std::max(0.f, d - swellNow / 23.1f);
+    // law: ~23 dB per unit of d), so the quiet start is lifted like pp
+    // (InstrumentDef::swellLift of the way).
+    const float dNow = std::max(0.f, d - def_->swellLift * swellNow / 23.1f);
     const float margin = 0.1f + (0.8f + def_->ppLift[str_]) * (1.f - dNow) * (1.f - dNow) + def_->ffLift[str_] * dNow * dNow;
     f *= std::pow(2.f, 1.5f * (pressureIn_ + margin));
     if (labForce > 0.f && pinned) f = labForce / fFactor_[str_];

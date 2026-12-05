@@ -6,15 +6,25 @@
 // Askenfelt reports, and the library-mic response fitted from the Iowa MIS 2012
 // bass (anechoic, stereo), extended below 55 Hz by the measured weakness of
 // its lowest fundamentals (bass doc §7.4; tools/extend_low.py). Everything a
-// player does (the force law, attacks, swell) is the cello's for now: the bass
+// player does (the force law, attack lift) is the cello's, the swell and bow
+// noise fitted to the Iowa basses (11.6): the bass
 // G (1.47 kg/s) is about the cello C (1.46), and the cello brought the
 // per-string tools (docs/PLAN.md "Phase 11"). [T] marks tuning guesses.
 #pragma once
 
 #include "../InstrumentDef.h"
+#include "../data/BassBowNoise.h"
 #include "../data/BassRadiation.h"
 
 namespace sm {
+
+// The held tone's missing bow noise (tools/bow_noise.py --instrument bass:
+// both Iowa basses' arco against this synth, 11.6).
+inline const BowNoiseTable& bassBowNoise() {
+  static const BowNoiseTable t{data::bass::kBowNoiseHz, data::bass::kBowNoiseVel, &data::bass::kBowNoiseDb[0][0][0],
+                               data::bass::kBowNoiseBands};
+  return t;
+}
 
 inline const InstrumentDef& bass() {
   static const InstrumentDef d = [] {
@@ -183,14 +193,17 @@ inline const InstrumentDef& bass() {
     b.shape.smoothShare = 0.4f;
     // The hand (Simandl, in the neck positions): first, second and fourth
     // fingers a semitone apart, so the hand spans a whole tone and a half
-    // position reaches a semitone below; a shift lands on the first or
-    // second finger. Thumb position from the octave. Tuned in fourths: a slur
-    // stays on its string up to the next string's open note. Narrow chords;
-    // vibrato widens above the open G [T: 11.6].
+    // position reaches a semitone below. A shift up lands on the first
+    // finger, a shift down on the fourth, so the hand lies ahead of the line
+    // (instrument_lab hand: a two-octave scale up and down, 8 shifts; the
+    // second and first finger gave 14). Thumb position from the octave. Tuned
+    // in fourths: a slur stays on its string up to the next string's open
+    // note. Narrow chords; vibrato widens above the open G (its rate and depth
+    // are the presets': 5.2 Hz, 19 cents, bass doc §6) [T].
     b.hand.reachBelow = 1.f;
     b.hand.reachAbove = 2.f;
-    b.hand.upFinger = 1.f;
-    b.hand.downFinger = 0.f;
+    b.hand.upFinger = 0.f;
+    b.hand.downFinger = 2.f;
     b.hand.chordSpan = 4;
     b.hand.vibRefNote = 43;
     b.hand.stayReach = 5;
@@ -251,14 +264,31 @@ inline const InstrumentDef& bass() {
     // The Wolf Eliminator acts on T1 (92 Hz, F#2), the bass's most mobile
     // low mode (bass doc §5).
     b.wolfMode = 2;
-    // Attacks from the air and the attack swell: the cello's [T: 11.6].
+    // Attacks from the air: the cello's lift.
     b.attackLift = 1.f;
     b.attackLiftTau = 0.05f;
     b.attackVary = 0.2f;
+    // The attack swell, fitted to the Iowa Krutz runs (pp/mf/ff at
+    // velocities 45/80/110; tools/attack_sustain.py --instrument bass): the
+    // cello's depths at full Attack Swell scale (its 0.35 was by ear, against
+    // recorded onsets the bass doesn't have), mf less deep, the soft and loud
+    // ones half as long again. The bass starts its notes far under their level
+    // (the first 60 ms 10-17 dB under, within 3 dB after 70-370 ms; the cello's
+    // swell left it 1-7 dB under in 6-170 ms). Through the swell the force
+    // keeps the note's own dynamic's lift (swellLift 0): lifted toward pp's,
+    // the E's start at mf sat over its window and stayed raucous for ~0.5 s
+    // [T].
     {
-      const float db[6] = {18.5f, 18.f, 22.f, 28.f, 20.f, 14.f}, t[6] = {0.36f, 0.3f, 0.34f, 0.4f, 0.18f, 0.1f};
-      for (int i = 0; i < 6; ++i) b.swellDb[i] = db[i] * (0.35f / 0.75f), b.swellT[i] = t[i];
+      const float db[6] = {18.5f, 18.f, 22.f, 22.f, 20.f, 16.f}, t[6] = {0.54f, 0.45f, 0.45f, 0.4f, 0.27f, 0.18f};
+      for (int i = 0; i < 6; ++i) b.swellDb[i] = db[i], b.swellT[i] = t[i];
     }
+    b.swellLift = 0.f;
+    // The held tone's bow noise (bassBowNoise above). At the cello's and
+    // viola's trim (22 dB) the A, D and G stayed 3-5 dB under both Iowa
+    // basses' noise per band: 25 [T]. The E at mf and ff is already noisier
+    // than the recordings (its raucous starts), so its table adds ~nothing.
+    b.bowNoise = &bassBowNoise();
+    b.bowNoiseTrimDb = 25.f;
     return b;
   }();
   return d;
