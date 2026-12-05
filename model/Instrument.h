@@ -113,7 +113,16 @@ class Instrument {
       str_[s].prepare(fs_, def_->lowestHz);
       str_[s].setDef(def_->strings[s], def_->loss);
       LossDef lv = def_->loss;
-      for (float* r : {&lv.lowRate, &lv.highRate, &lv.fingerLow, &lv.fingerHigh}) *r /= def_->vertT60;
+      // The vertical polarisation decays vertT60 x slower; its treble
+      // vertHighT60 x (0: as the low end), and the finger's low loss
+      // vertFinger x more (the bass: its late stage is the low partials, and
+      // the finger damps it much more than the early stage).
+      const float hiT60 = def_->vertHighT60 > 0.f ? def_->vertHighT60 : def_->vertT60;
+      lv.lowRate /= def_->vertT60;
+      lv.fingerLow /= def_->vertT60;
+      lv.highRate /= hiT60;
+      lv.fingerHigh /= hiT60;
+      lv.fingerLow *= def_->vertFinger;
       vert_[s].prepare(fs_, def_->lowestHz);
       vert_[s].setDef(def_->strings[s], lv);
     }

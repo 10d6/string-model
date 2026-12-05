@@ -13,6 +13,10 @@ room; each note on the string it was recorded on, tools/iowa.py):
 python3 tools/pizz_decay.py --iowa ~/data/iowa/cello/wav/pizz [--dyn mf,ff] [--param id=value ...]
 The viola against both Iowa violas (folders comma-separated):
 python3 tools/pizz_decay.py --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz
+The bass (--cache FILE keeps the recordings' side, so a refit takes ~1 min;
+--quiet drops the per-note rows; the open strings and stopped notes by pitch
+are summarised as in instrument-research's bass doc §7.5):
+python3 tools/pizz_decay.py --iowa ~/data/iowa/bass/wav/pizz,~/data/iowa/bass-runs/wav/pizz --cache ~/data/pizz_krutz.json --quiet
 """
 import glob
 import os
@@ -49,31 +53,51 @@ def iowa_main(args):
             k, v = args[i + 1].split("=")
             over[k] = float(v)
     vel = {"pp": 40, "mf": 80, "ff": 115}
-    err, rows = [], []
-    files = [(d, f) for d in dirs for f in sorted(os.listdir(d))]
-    for d, f in files:
-        info = iowa.parse(f)
-        if not info or info[2] not in dyns:
-            continue
-        sr, x = iowa.load(os.path.join(d, f))
-        for n, st, dyn, t0, t1 in iowa.iowa_notes(os.path.join(d, f)):
-            if t1 - t0 < 1.3:
+    cache = args[args.index("--cache") + 1] if "--cache" in args else ""
+    import json
+    jobs = []
+    if cache and os.path.exists(cache):
+        jobs = [tuple(j) for j in json.load(open(cache))]
+    else:
+        for d, f in [(d, f) for d in dirs for f in sorted(os.listdir(d))]:
+            info = iowa.parse(f)
+            if not info or info[2] not in dyns:
                 continue
-            seg = x[int(max(0, t0 - 0.05) * sr):int(t1 * sr)]
-            r = rates(sr, seg)
-            srs, y = render({"patch": "init", "length": 2.0,
-                             "params": {"instrument": inst_index.get(info[0], 1), "artic": 4, "room.mix": 0, "string.select": st + 1, **over},
-                             "events": [{"t": 0.05, "on": n, "vel": vel[dyn]}, {"t": 1.9, "off": n}]})
-            sy = rates(srs, y)
-            rows.append((dyn, n, st, sy, r))
-            for i in range(3):
-                if not (np.isnan(sy[i]) or np.isnan(r[i])):
-                    err.append(abs(sy[i] - r[i]) / (10 if i == 2 else 30))
-    print("dyn note str   early synth/real   late synth/real   level@1s synth/real")
-    for dyn, n, st, sy, r in rows:
-        print(f"{dyn:3s} {n:4d}  {'CGDA'[st]}   {sy[0]:6.0f}/{r[0]:6.0f}     {sy[1]:6.0f}/{r[1]:6.0f}     {sy[2]:6.1f}/{r[2]:6.1f}")
-    a = np.array([[*sy, *r] for _, _, _, sy, r in rows])
+            sr, x = iowa.load(os.path.join(d, f))
+            for n, st, dyn, t0, t1 in iowa.iowa_notes(os.path.join(d, f)):
+                if t1 - t0 < 1.3:
+                    continue
+                seg = x[int(max(0, t0 - 0.05) * sr):int(t1 * sr)]
+                jobs.append((info[0], dyn, n, st, [float(v) for v in rates(sr, seg)]))
+        if cache:
+            json.dump(jobs, open(cache, "w"))
+    err, rows = [], []
+    for inst, dyn, n, st, r in jobs:
+        srs, y = render({"patch": "init", "length": 2.0,
+                         "params": {"instrument": inst_index.get(inst, 1), "artic": 4, "room.mix": 0, "string.select": st + 1, **over},
+                         "events": [{"t": 0.05, "on": n, "vel": vel[dyn]}, {"t": 1.9, "off": n}]})
+        sy = rates(srs, y)
+        rows.append((dyn, n, st, sy, r, inst))
+        for i in range(3):
+            if not (np.isnan(sy[i]) or np.isnan(r[i])):
+                err.append(abs(sy[i] - r[i]) / (10 if i == 2 else 30))
+    names = {"bass": "EADG"}
+    if "--quiet" not in args:
+        print("dyn note str   early synth/real   late synth/real   level@1s synth/real")
+        for dyn, n, st, sy, r, inst in rows:
+            print(f"{dyn:3s} {n:4d}  {names.get(inst, 'CGDA')[st]}   {sy[0]:6.0f}/{r[0]:6.0f}     {sy[1]:6.0f}/{r[1]:6.0f}     {sy[2]:6.1f}/{r[2]:6.1f}")
+    a = np.array([[*sy, *r] for _, _, _, sy, r, _ in rows])
     med = np.nanmedian(a, 0)
+    # by class: open strings, and stopped notes by f0 (the bass doc's §7.5 bands)
+    opens = {"bass": (28, 33, 38, 43), "viola": (48, 55, 62, 69)}.get(rows[0][5] if rows else "", (36, 43, 50, 57))
+    classes = [("open", lambda n, st: n == opens[st])]
+    for lo, hi in ((0, 80), (80, 200), (200, 400), (400, 5000)):
+        classes.append((f"stopped {lo}-{hi} Hz", lambda n, st, lo=lo, hi=hi: n != opens[st] and lo <= 440 * 2 ** ((n - 69) / 12) < hi))
+    for name, sel in classes:
+        m = np.array([sel(n, st) for _, n, st, _, _, _ in rows])
+        if m.sum():
+            mm = np.nanmedian(a[m], 0)
+            print(f"  {name:20s} early {mm[0]:5.0f}/{mm[3]:5.0f}  late {mm[1]:5.0f}/{mm[4]:5.0f}  level@1s {mm[2]:6.1f}/{mm[5]:6.1f}   ({m.sum()})")
     print(f"median: early {med[0]:.0f}/{med[3]:.0f} dB/s, late {med[1]:.0f}/{med[4]:.0f} dB/s, level@1s {med[2]:.1f}/{med[5]:.1f} dB")
     print(f"score (lower is better): {np.mean(err):.2f} over {len(rows)} notes")
 

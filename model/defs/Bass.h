@@ -43,8 +43,10 @@ inline const InstrumentDef& bass() {
         // and the finger takes ~45% of the treble's loss (on the recordings,
         // open strings lose ~60% of what stopped notes do at 0.5-1.4 kHz).
         // The Wurlitzer bass agrees (stopped Q per band 87 / 204 / 168 / 228,
-        // the synth 108 / 188 / 191 / 196).
-        {4.5f, 52.f, 1450.f, 0.8f, 46.f, 0.1f},
+        // the synth 108 / 188 / 191 / 196). 11.5: low 4.5 -> 3.0 with the
+        // vertical polarisation below (stopped notes under 80 Hz started at
+        // -46 dB/s, the recordings -30).
+        {3.0f, 52.f, 1450.f, 0.8f, 46.f, 0.1f},
         0.55f,  // hair length: a French bass bow's stick is ~66-70 cm (bass doc §4.2) [T]
         // The cello's force law (the violin's Demoucron law scaled by Z0,
         // forceZExp 1): 2.6x the cello C's force on the E. Schelleng's F_min
@@ -127,6 +129,24 @@ inline const InstrumentDef& bass() {
     // round up to a power of two, so at 96 kHz they reach ~12 Hz (a bend two
     // octaves under E1), in the same memory as the 40 Hz of the others.
     b.lowestHz = 30.f;
+    // Pizzicato's two stages (11.5; tools/pizz_decay.py --iowa, the Krutz
+    // singles and runs, 205 notes, against bass doc §7.5): the late stage is
+    // the vertical polarisation. On the recordings it is 4x slower than the
+    // early stage on open strings (-24 / -6 dB/s) and 2.6x on stopped notes
+    // (-55 / -21): the finger damps it much more than the early stage. So the
+    // vertical decays 6x slower than the horizontal in its low partials, 3x
+    // in its treble (the late stage is the low partials; at 6x the open
+    // strings' treble rang 2-3x too long in partial_q.py), with the finger's
+    // low loss 6x its share; 0.4 of the horizontal's level. Synth / real,
+    // early / late dB/s and level at 1 s: open -25 / -12 / -16.5 vs -32 / -6
+    // / -19 (11.4: late -20); stopped under 80 Hz -35 / -19 / -24 vs -30 /
+    // -19 / -25; 80-200 Hz -44 / -19 / -27 vs -54 / -20 / -32; 200-400 Hz -69
+    // / -24 / -36 vs -58 / -23 / -32. The Wurlitzer: score 0.51 (11.4 0.57),
+    // open -27 / -12 / -17 vs -26 / -11 / -19.
+    b.vertT60 = 6.f;
+    b.vertGain = 0.4f;
+    b.vertFinger = 6.f;
+    b.vertHighT60 = 3.f;
     // The output's brightness tilt (11.4; tools/brightness_spread.py
     // --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco, 79 pp/ff pairs):
     // the Krutz bass brightens only +1.3 / +1.4 dB at 2-4 / 4-8 kHz from pp to
