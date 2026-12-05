@@ -293,6 +293,47 @@ did, and the binomial p against chance):
   - look for what in the attack carries the body: the onset's noise colouring,
     the first periods' spectrum.
 
+## The attack's scale (December 2026)
+
+From PR "attack-scale" on, `tools/perceptual.py` scores the **attack and early
+windows against the held note's loudness**, not their own window's:
+- **Why.** The Philharmonia violas often start softly: in the first 80 ms after
+  the onset their loudness is 3–40 % of the sustain's, and many take 150–210 ms
+  to rise. The violin's mostly start at 60–120 %. Divided by a near-silent
+  window, any synth sound there came out as hundreds of percent: the viola's
+  attack median was 435 % on the listening tests' clips, against the violin's
+  32 %.
+- **Effect on the ratings.** Within one note, every version shares the
+  denominator, so the order of versions doesn't change: the attack still orders
+  71 % of the 80 rated pairs as the owner did. Across notes the rank correlation
+  improves a little (−0.27 → −0.35).
+- **What was rejected.** Moving the onset later (20, 15, 10 dB below the peak
+  instead of 25) was worse: 65, 61 and 59 % of pairs. The soft start is part of
+  what is heard.
+
+**Numbers before this change in this document are on the old scale.**
+Re-baselined at main 268b862 (0.5 and 1 s notes, as before):
+
+| | score | attack | early | sustain | old score (attack) | another take | a dynamic step |
+|---|---:|---:|---:|---:|---|---:|---:|
+| violin (448 notes) | 31.1 | 26.2 | 34.7 | 31.5 | 37.8 (40.1) | 18.0 | 21.6 |
+| viola (396) | 36.4 | 35.1 | 38.6 | 30.9 | 58.8 (74.8) | 26.1 | 31.9 |
+| cello (367) | 29.9 | 32.4 | 29.8 | 25.5 | 37.8 (55.8) | 16.6 | 16.4 |
+| bass (384) | 29.1 | 27.7 | 32.6 | 24.1 | 34.2 (42.5) | 15.3 | 17.6 |
+
+The sustain and release are unchanged. The viola's own take-to-take yardstick
+is still the largest (26 against 15–18): its recorded starts vary most.
+
+Viola by register:
+
+| | C3–F#3 | G3–B3 | C4–B4 | C5–B5 | C6+ |
+|---|---:|---:|---:|---:|---:|
+| score | 27.8 | 31.3 | 32.9 | 34.7 | 45.6 |
+| attack | 32.8 | 30.2 | 32.8 | 34.1 | 44.9 |
+
+Before, the score ran 41.9 / 40.3 / 48.4 / 65.4 / 88.1. The top register is
+still the furthest, now for its dull sustain (−12.8 high) more than its attack.
+
 ## Attacks and sustains by register (the cello, `tools/attack_sustain.py`)
 
 The owner, after 8.6: the cello's attacks sound soft, and its sustains at the top and bottom
