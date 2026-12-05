@@ -11,7 +11,8 @@ listener hears the recording as the reference, then rates unlabelled versions of
 (nothing like it) to 100 (can't tell it apart), in a random order:
 
   recording  the reference itself, hidden (a listener who can't find it is guessing)
-  anchor     the recording low-passed at 1 kHz: a known, clearly audible flaw
+  anchor     the recording low-passed at 1 kHz (the bass at 400 Hz: at 1 kHz its first test's
+             F#1 anchor was rated 89): a known, clearly audible flaw
   modelled   the synth as it is (Output: Modelled)
   pickup     Output: Pickup, the string's force with no body: the averaged spectrum barely
              tells it from Modelled on the violin, viola and bass; the fluctuation terms do
@@ -61,6 +62,7 @@ INSTRUMENT = {"violin": 0, "cello": 1, "viola": 2, "bass": 3}
 # the lowest note each plays; trials come from its first two and a half octaves, where a
 # listener hears a single note most surely
 LOW = {"violin": 55, "viola": 48, "cello": 36, "bass": 28}
+ANCHOR_HZ = {"violin": 1000, "viola": 1000, "cello": 1000, "bass": 400}
 VEL = {"pianissimo": 20, "piano": 40, "mezzo-piano": 60, "mezzo-forte": 80, "forte": 100, "fortissimo": 120}
 SHORT = {"pianissimo": "pp", "piano": "p", "mezzo-piano": "mp", "mezzo-forte": "mf", "forte": "f", "fortissimo": "ff"}
 VERSIONS = {"modelled": {"out.mode": 3}, "pickup": {"out.mode": 2}, "library": {"out.mode": 0},
@@ -158,7 +160,7 @@ def main():
             n = int(min(held + 0.6, MAXLEN) * SR)
             ref = clip(x, R.on, n)
             versions = {"recording": ref,
-                        "anchor": sig.sosfilt(sig.butter(8, 1000, fs=SR, output="sos"), ref)}
+                        "anchor": sig.sosfilt(sig.butter(8, ANCHOR_HZ[inst], fs=SR, output="sos"), ref)}
             for name, params in VERSIONS.items():
                 y = render(tool, inst, midi(note), VEL[dyn], held, params, tmp)
                 versions[name] = clip(y, E.analyse(y, SR).on, n)

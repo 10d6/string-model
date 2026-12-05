@@ -198,7 +198,57 @@ listener directly, never to a public page.**
     python3 -I tools/listen/make_test.py --out ~/listen/strings.html     # 1.5 min
     python3 -I tools/listen/analyze.py ~/listen/strings.json results.json
 
-Results: pending (the first test, seed 1, main at 45d393e).
+**First test** (seed 1, main at 45d393e; the owner, 5 December 2026). The hidden
+recording was found in 12 of 12 trials and the anchor rated 40 on average. The
+one exception was the bass F#1 anchor, rated 89: a 1 kHz low-pass barely touches
+a low bass note, so the bass's anchor is now 400 Hz. 64 of 72 versions were rated;
+the page let a trial pass with untouched sliders, and now it doesn't. Mean ratings:
+
+| version | rating | score | sustain | common dB | diff dB |
+|---|---:|---:|---:|---:|---:|
+| recording (hidden) | 99.9 | 0 | 0 | 0 | 0 |
+| Modelled | **77.4** | 54.3 | 21.6 | 6.3 | 4.9 |
+| Vibrato 45 ct | 73.2 | 51.0 | 22.6 | 5.3 | 2.6 |
+| Library Mic | 60.4 | 60.7 | 20.0 | 8.6 | 6.7 |
+| Pickup | 43.1 | 68.5 | 33.8 | 10.5 | 7.5 |
+| anchor | 39.8 | 38.0 | 35.5 | 2.1 | 2.1 |
+
+Among the synth's versions, the pairs in one trial each term orders as the owner
+did (50 pairs):
+- the score 64 %, attack 70 %, early 64 %, sustain 66 %;
+- common 61 %, diff 66 %, rate 33 %.
+
+Rank correlations run from −0.15 to −0.33; rate's is +0.33, the wrong way. With
+one listener and 50 pairs, ±7 % is noise, so none of the scored terms beats the
+others. The three questions:
+- **Pickup vs Modelled:** the Pickup was rated lower in all 8 trials with both
+  rated, by 7–71 points: the body is clearly heard. In this draw the averaged
+  sustain got 7 of 8 too; diff got 6 of 8.
+  - Where the two disagreed, the owner sided with the sustain on two bass notes
+    (F#1, A2: diff called the Pickup closer) and with diff on the viola E4.
+  - So the blind spot found on the violin, viola and bass over all notes wasn't
+    in these trials, and on the bass diff was the one that missed.
+- **Library Mic vs Modelled:** Library Mic was rated lower in 5 of 6 (−2 to
+  −62; the bass F#1 the exception, +14). Sustain and diff both got 4 of 6.
+- **Vibrato 45 ct vs 26:** within ±4 points in 8 of 9 trials (the viola E4: −34).
+  The owner heard no difference, while diff called the deeper vibrato much closer
+  (2.6 against 4.9 dB).
+  - **diff is far more sensitive to vibrato depth than the ear.** So the synth's
+    "5 dB too steady" sustain against the recordings isn't, by this test, a
+    reason to deepen the vibrato.
+
+**What follows.** The score stays as it is. common and diff are diagnostics: they
+say *how* a sustain moves, and they separate the body when it is missing. They
+don't go into the score, and nothing is fitted to them. rate is dropped. The
+attack term ordered the most pairs (70 %), even with the viola E4's attack score
+inflated (280 %) while the owner rated that Modelled at 85. That suggests the
+ratings follow the gross differences (body, Library Mic's colour), and this test
+can't separate the terms more finely. A second test would need:
+- more trials where the sustain and diff disagree (chosen from `phil_check`'s
+  per-note results);
+- a few same-build pairs that differ only in body sharpness;
+- every version rated.
+
 
 ## Attacks and sustains by register (the cello, `tools/attack_sustain.py`)
 

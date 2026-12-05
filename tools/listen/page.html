@@ -159,6 +159,10 @@ $("ref").onclick = () => play(0);
 $("stop").onclick = stop;
 $("back").onclick = () => { if (trial > 0) show(trial - 1); };
 $("next").onclick = () => {
+  const t = TRIALS[trial];
+  if (t.stimuli.some(s => state.ratings[`${trial}:${s.version}`] === undefined)) {
+    $("hint").textContent = "Rate every version before going on (move each slider, even to leave it at 50)."; return;
+  }
   if (trial + 1 < TRIALS.length) { show(trial + 1); return; }
   stop(); $("trial").hidden = true; $("done").hidden = false; $("out").value = results();
 };
