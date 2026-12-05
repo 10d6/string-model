@@ -783,6 +783,41 @@ research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`
   - The dense band's start (400 vs the bass doc's 200 Hz) doesn't move the
     pizzicato's two-stage decay (`pizz_decay.py`, 205 notes, score 0.63 both;
     `main` 0.63: the body's changes leave the pizzicato as it was).
+- 11.4, radiation and output:
+  - The brightness tilt per instrument (`InstrumentDef::tiltDb`; the
+    violin's 5 dB per octave of force stays the default). The Krutz runs'
+    pp/ff pairs (`brightness_spread.py --instrument bass --iowa`, 79 notes,
+    which adds 60-250 and 250-500 Hz bands for the bass) brighten only
+    +1.3 / +1.4 dB at 2-4 / 4-8 kHz; the violin's tilt gave the bass +2.5 /
+    +4.4; 1 dB gives +1.0 / +1.6. The low end's share moves as the
+    recordings' does.
+  - The radiation target as the cello's: the Pickup's measure above 800 Hz
+    and the library curve plus the Modelled output's residual below, each
+    the mean of the Krutz singles and runs (`radiation_target.py`'s bands
+    now reach ~31 Hz for low notes). Every half octave within ±2 dB (11.1:
+    2-6 dB too loud at 125-500 Hz, 5 dB too quiet at 8-9 kHz).
+  - The low cut at 53 Hz (50 let E1-G1 through 6-18 dB too strong): steady
+    C1-F1 fundamentals within ~1 dB of the Krutz singles; F#1-A#1 8-12 dB
+    strong (one or two takes each; the two basses disagree there: the
+    Philharmonia's B1-C2 fundamentals are 6-8 dB above the Krutz's).
+    Measured 0.3-0.8 s after onset (`fundamental_strength.py`, the
+    Philharmonia), E1-F1 are 21-29 dB weak: the synth's lowest fundamentals
+    build up late (attacks, 11.6).
+  - Directivity: the bassist's back shade 4 dB (10 left the back 13-20 dB
+    under the front above 1 kHz; Brown: ~5 dB overall). 500 Hz front and
+    back within 1 dB; omnidirectional below 250 Hz.
+  - Per string, the recordings have the bass doc's colours (slope of
+    partials 2-24, re the strings' mean: E -1.3, A 0, D +0.3, G +0.9 dB per
+    octave of harmonic number); the synth's E is the brightest (+1.2, G
+    -0.6): its window keeps the bow near the bridge (11.2). The treble loss
+    per string hardly moves a bowed note (E 0.55 / G 1.1: +1.0 / -0.3) and
+    an output shelf can't reach the E's partials (below 1 kHz): left for a
+    pitch-relative tilt per string.
+  - No fuller-low-end preset: Air Resonance +6 dB lifts E1-F#1 only ~2 dB
+    (the Wurlitzer's are 10-15 dB stronger than this bass's) and overshoots
+    A1-D2; the low cut isn't a control.
+  - Radiation gain 0.93 (Modelled +1.5 dB over Library Mic (Smooth) at
+    300 Hz-5 kHz), room power and bus trims remeasured.
 - Cost: start-up natively unchanged (~0.1 s); in the browser, sound 225 ms
   after the first keys (`main` 200); the bass's scenario renders 5.1x real
   time in the browser (the cello's 5.7x); an 8-part multi takes 124 MB (101

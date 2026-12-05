@@ -105,9 +105,19 @@ inline const InstrumentDef& bass() {
         {0.4f, 0.3f, 1.0f, 0.8f},  // ff lift (calibrate_force.py): the D and G need more at ff (their fast bows), the A less
         {-0.3f, -0.2f, 0.f, 0.f},  // pp lift (calibrate_force.py): the E's and A's pp windows lie a little below the law's force
         {26.f, 22.f, 17.f, 14.f},  // open-string allowance (open_strings.py --instrument bass, 11.2): the heavy strings flatten most
+        // The radiation target (11.4): the library curve below 800 Hz plus the
+        // Modelled output's residual there, the Pickup's measure above (both
+        // against the Iowa Krutz singles and runs, averaged; tools/combine_target.py,
+        // docs/MODEL.md "The double bass"): every half octave within ±2 dB of
+        // the recordings (the singles ±1.8, the runs ±2.8).
         data::kBassRadiationHz, data::kBassRadiationDb, data::kBassRadiationCount,
-        50.f,   // below A0 (67 Hz): E1-G1's fundamentals radiate 26-32 dB under their second harmonics (bass doc §7.4) [T]
-        1.21f,  // Modelled vs Library Mic (Smooth), 300 Hz-5 kHz: the same +1.5 dB as the violin's [T]
+        // Low cut: the target drops 22 dB between 51.4 and 48.4 Hz (bass doc
+        // §7.4), and at 50 Hz the Chebyshev's corner let E1-G1 through 6-18 dB
+        // too strong. At 53 Hz C1-F1's fundamentals (re partials 2-4, steady
+        // notes) are within ~1 dB of the Krutz singles (C#1 -6); F#1-A#1 stay
+        // 8-12 dB strong (one or two takes each; at 56 Hz E1-F1 went 4 dB weak).
+        53.f,
+        0.93f,  // Modelled vs Library Mic (Smooth), 300 Hz-5 kHz: the same +1.5 dB as the violin.s (11.4) [T]
         1.04f,  // bass doc §2.1 (¾ size; 1.02-1.11 m)
         {1.f, 1.f, 1.f, 1.f},  // all four wound (steel rope core) [T]
         0.25e-3f,              // [T]
@@ -117,12 +127,22 @@ inline const InstrumentDef& bass() {
     // round up to a power of two, so at 96 kHz they reach ~12 Hz (a bend two
     // octaves under E1), in the same memory as the 40 Hz of the others.
     b.lowestHz = 30.f;
+    // The output's brightness tilt (11.4; tools/brightness_spread.py
+    // --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco, 79 pp/ff pairs):
+    // the Krutz bass brightens only +1.3 / +1.4 dB at 2-4 / 4-8 kHz from pp to
+    // ff (bass doc §7.2: no brightening), the violin's 5 dB tilt gave +2.5 /
+    // +4.4; 1 dB gives +1.0 / +1.6 (0: +0.6 / +0.8; 2: +1.4 / +2.3). The low
+    // end's share moves as the recordings' (-0.3 vs -0.5 / -0.3).
+    b.tiltDb = 1.f;
     // Radiation (bass doc §8): omnidirectional to ~200 Hz, a body ~1.1 m tall;
     // below 200 Hz strongest low and to the front, 200-750 Hz near +11
     // degrees, above 750 Hz to the front and up (Pätynen & Lokki). The
     // bassist stands behind and a little left of the bass: the cello's shades,
-    // weaker (Brown: the front ~5 dB above the back overall; considerable
-    // back radiation near 500 Hz) [T].
+    // the back's much weaker (Brown: the front ~5 dB above the back overall;
+    // considerable back radiation near 500 Hz). 11.4 (radiation_lab
+    // directivity): with backDb 10 the back sat 13-20 dB under the front above
+    // 1 kHz; at 4 dB, 500 Hz front -0.1 / back -1.0 dB re the sphere mean, and
+    // 7-9 dB front over back above 1 kHz; omnidirectional below 250 Hz (DI 0.9 dB).
     b.shape.lowestHz = 40.f;
     b.shape.monopoleHz = 200.f;
     b.shape.radius = 0.6f;
@@ -137,7 +157,7 @@ inline const InstrumentDef& bass() {
     }
     b.shape.headCos = 0.77f;
     b.shape.torsoDb = 0.f;
-    b.shape.backDb = 10.f;
+    b.shape.backDb = 4.f;
     b.shape.backHz = 300.f;
     b.shape.backCos = 0.f;
     b.shape.smoothShare = 0.4f;

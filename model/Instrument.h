@@ -251,8 +251,7 @@ class Instrument {
  private:
   static constexpr int kControl = 16;  // host samples per control tick
   static constexpr float kWindDirect = 1.f;  // winding noise straight to the bridge [T]
-  static constexpr float kTiltDb = 5.f;
-  static constexpr float kHarmLP = 3.f;  // harmonics' low-pass, x the sounding pitch [T]      // dB (at the top) per octave of bow force re mf [T]
+  static constexpr float kHarmLP = 3.f;  // harmonics' low-pass, x the sounding pitch [T]
   static constexpr float kTiltMax = 9.f;     // dB
   // First-order high shelf: x + (g - 1) x highpass(x) at fc.
   struct Shelf {
@@ -394,10 +393,11 @@ class Instrument {
     // rises linearly with log bow force). With the loss shelves the string
     // gives about half of the recordings' p -> f brightening by itself (VSCO
     // G3-E5 median, 2-4/4-8/8-16 kHz: +1.3/+2.9/+3.4 dB of +2.5/+6.4/+8.0); the
-    // output is tilted for the rest, outside the loop: kTiltDb per octave of
+    // output is tilted for the rest, outside the loop: tiltDb per octave of
     // force re mf, half on a shelf at 2.5 kHz, half at 7 kHz [T, fitted to
-    // VSCO p/f: +3.0/+6.1/+8.2 dB].
-    const float tiltDb = std::clamp(kTiltDb * perf_.brightness(), -kTiltMax, kTiltMax);
+    // VSCO p/f: +3.0/+6.1/+8.2 dB]. Per instrument (InstrumentDef::tiltDb):
+    // the bass brightens much less.
+    const float tiltDb = std::clamp(def_->tiltDb * perf_.brightness(), -kTiltMax, kTiltMax);
     const float g = std::pow(10.f, 0.5f * tiltDb / 20.f);
     tilt_[0].set(2500.f, g, host_);
     tilt_[1].set(7000.f, g, host_);
