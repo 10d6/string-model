@@ -10,8 +10,9 @@ The ear model is 10d6/piano's (tools/measure/perceptual.py) and 10d6/string-mode
 every 2 ms, Zwicker-form specific loudness above the threshold of hearing, a ~1 dB tolerance.
 What's new is how the sustained part is compared (docs/evaluation/README.md):
 
-  attack   0-80 ms after each signal's own onset, frame by frame (as string-model)
-  early    80-250 ms, frame by frame
+  attack   0-80 ms after each signal's own onset, frame by frame (as string-model), in % of
+           the held note's loudness over as many frames
+  early    80-250 ms, frame by frame, likewise
   sustain  the time-averaged loudness pattern (as string-model): the spectrum
   common   how much the whole note's loudness fluctuates (2-32 Hz): the bow's unsteadiness,
            a player's swells, tremolo. dB, synth re recording.
@@ -181,8 +182,8 @@ def compare(r, m, sus=None, sus_m=None, level_match=True, spl=100.0):
     Nr, Nm = specific_loudness(r.P, r.centres, spl), specific_loudness(Pm, m.centres, spl)
     res = {}
 
-    def add(name, R, M):
-        ref = R.sum()
+    def add(name, R, M, ref=None):
+        ref = R.sum() if ref is None else ref
         if ref <= 0:
             return
         diff = M - R
@@ -192,11 +193,18 @@ def compare(r, m, sus=None, sus_m=None, level_match=True, spl=100.0):
             b = (r.centres >= f0) & (r.centres < f1)
             res[f"{name}_{rn}"] = round(float(100 * diff[..., b].sum() / ref), 2)
 
+    # attack and early are scored against the held note's loudness, not their own window's: a
+    # soft start (the Philharmonia violas swell for 150-200 ms) has almost no loudness of its
+    # own, and dividing by it gave hundreds of percent (string-model docs/EVALUATION.md)
+    h0, h1 = r.on + _fr(0.25), r.rel - _fr(0.05)
+    held = Nr[h0:h1] if h1 - h0 > _fr(0.1) else Nr[r.on:max(r.rel, r.on + 1)]
+    per_frame = held.sum(axis=1).mean()
+
     def framewise(name, t0, t1):
         a0, a1 = r.on + _fr(t0), m.on + _fr(t0)
         n = min(_fr(t1 - t0), len(Nr) - a0, len(Nm) - a1)
         if n > 2:
-            add(name, Nr[a0:a0 + n], Nm[a1:a1 + n])
+            add(name, Nr[a0:a0 + n], Nm[a1:a1 + n], n * per_frame)
 
     framewise("attack", 0.0, 0.08)
     framewise("early", 0.08, 0.25)

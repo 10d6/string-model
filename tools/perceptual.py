@@ -21,7 +21,9 @@ Windows, each aligned on its own signal's onset (or release):
            settled tone by its spectrum
   release  0-300 ms from the release (where the level has fallen 10 dB from the peak), frame
            by frame
-The distance in a window is the audible difference over the recording's loudness there, in %;
+The distance in a window is the audible difference over the recording's loudness there, in %
+(for the attack and early windows, over the held note's loudness for as many frames: a soft
+start has little loudness of its own);
 the score is the mean of the attack, early and sustain windows a note has. The release is
 reported but not scored: two takes of one note differ by ~50 % there (the yardstick), since a
 player ends a short and a long note differently. Signed low (< 500 Hz), mid (0.5-4 kHz) and
@@ -164,15 +166,26 @@ def distance(Pr, rr, Pm, rm):
     fr = lambda s: int(round(s / HOP))
     res, scores = {}, []
 
-    def framewise(name, a0, b0, a1, b1):
+    s0r, s1r = onr + fr(0.25), relr - fr(0.05)
+    s0m, s1m = onm + fr(0.25), relm - fr(0.05)
+    # The attack and early windows are scored against the held note's loudness, not their own:
+    # a recording that starts softly (the Philharmonia violas swell for 150-200 ms) has almost
+    # no loudness in its first 80 ms, and dividing by that turned any sound there into hundreds
+    # of percent (the viola's attack median was 435 % on the listening test's clips, the
+    # violin's 32 %). Within one note the order of versions is unchanged; across notes the
+    # ratings agree slightly better (EVALUATION.md "Listening test").
+    held = Nr[s0r:s1r] if s1r - s0r > fr(0.1) else Nr[onr:max(relr, onr + 1)]
+    per_frame = held.sum(axis=1).mean()
+
+    def framewise(name, a0, b0, a1, b1, against_held=False):
         n = min(b0 - a0, b1 - a1, len(Nr) - a0, len(Nm) - a1)
         if n <= 2:
             return
         R, M = Nr[a0:a0 + n], Nm[a1:a1 + n]
-        add(name, R, M)
+        add(name, R, M, n * per_frame if against_held else None)
 
-    def add(name, R, M):
-        ref = R.sum()
+    def add(name, R, M, ref=None):
+        ref = R.sum() if ref is None else ref
         if ref <= 0:
             return
         diff = M - R
@@ -184,10 +197,8 @@ def distance(Pr, rr, Pm, rm):
             b = (CENTRES >= f0) & (CENTRES < f1)
             res[f"{name}_{rn}"] = round(float(100 * diff[..., b].sum() / ref), 2)
 
-    framewise("attack", onr, onr + fr(0.08), onm, onm + fr(0.08))
-    framewise("early", onr + fr(0.08), onr + fr(0.25), onm + fr(0.08), onm + fr(0.25))
-    s0r, s1r = onr + fr(0.25), relr - fr(0.05)
-    s0m, s1m = onm + fr(0.25), relm - fr(0.05)
+    framewise("attack", onr, onr + fr(0.08), onm, onm + fr(0.08), against_held=True)
+    framewise("early", onr + fr(0.08), onr + fr(0.25), onm + fr(0.08), onm + fr(0.25), against_held=True)
     if s1r - s0r > fr(0.1) and s1m - s0m > fr(0.1):
         add("sustain", Nr[s0r:s1r].mean(axis=0, keepdims=True), Nm[s0m:s1m].mean(axis=0, keepdims=True))
     n_scored = len(scores)
