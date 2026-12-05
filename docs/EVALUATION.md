@@ -250,6 +250,49 @@ can't separate the terms more finely. A second test would need:
 - every version rated.
 
 
+**Second test** (seed 2, `--select disagree --versions modelled,pickup,smooth`; the
+owner, 5 December 2026). The trials were 12 notes where the averaged sustain and
+diff disagree about the Pickup: the sustain called it further on 5, diff on 7. A
+new version, **smooth**, is Modelled with Body Resonance 0. The hidden recording
+was found in 12 of 12 trials, and the anchor rated 26. Mean ratings: smooth 82,
+Modelled 80, Pickup 43, anchor 26.
+- **Pickup vs Modelled:** the Pickup was lower in all 12 trials (−5 to −65). On
+  these notes, where the two disagree, the averaged sustain got 5 of 12 and diff
+  7 of 12: both about chance. The attack term got 9 of 12.
+- **smooth vs Modelled:** tied in 6 trials, and smooth higher by 2–9 points in
+  the other 6 (never lower). Smoothing the body's low peaks and dips is barely
+  audible against these recordings, if anything slightly closer to them. One
+  listener's +2 to +9 is a hint, not a reason to change Body Resonance's default.
+
+**Both tests pooled** (80 pairs of synth versions; the pairs ordered as the owner
+did, and the binomial p against chance):
+
+| term | pairs | p | Pickup vs Modelled |
+|---|---:|---:|---:|
+| score | 64 % | 0.02 | 15/20 |
+| attack | **71 %** | < 0.001 | **16/20** |
+| early | 62 % | 0.03 | 13/20 |
+| sustain | 60 % | 0.09 | 12/20 |
+| common | 61 % | 0.07 | 13/20 |
+| diff | 61 % | 0.06 | 13/20 |
+| rate | 42 % | 0.18 | 12/20 |
+
+**What follows.**
+- **The body is always heard** (Pickup lower in 20 of 20 trials), yet **no
+  sustain term finds it reliably note by note**: neither the averaged spectrum
+  nor the fluctuation terms. diff's 86–95 % separation over all the Philharmonia
+  notes is a fact about the signals, not about what the ear uses.
+- **The attack term is the best single predictor** of the owner's ratings. That
+  is so even on the viola, where its values are implausibly large (above 400 %).
+  The body seems to be heard most in the note's first 80 ms.
+- The score stays as it is. common, diff and rate are dropped as candidates for
+  it; `tools/earmodel.py` remains for diagnostics.
+- Measurement work worth doing next:
+  - fix the viola's attack term;
+  - weight the attack more in the score, which these 80 ratings can check;
+  - look for what in the attack carries the body: the onset's noise colouring,
+    the first periods' spectrum.
+
 ## Attacks and sustains by register (the cello, `tools/attack_sustain.py`)
 
 The owner, after 8.6: the cello's attacks sound soft, and its sustains at the top and bottom
