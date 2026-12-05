@@ -75,6 +75,8 @@ struct InstrumentDef {
   // energy to the body (the two-stage decay) [T].
   float vertT60 = 2.5f;          // x the string's own T60
   float vertGain = 1.f;          // its bridge force into the output, x the horizontal's
+  float vertHighT60 = 0.f;       // its treble's T60, x the string's (0: vertT60)
+  float vertFinger = 1.f;        // the finger's low loss in the vertical polarisation, x its share of vertT60
   float vertDetuneCents = 1.5f;  // slightly different stiffness/termination: slow beating
   float pluckAngleMin = 0.25f, pluckAngleMax = 0.8f;  // rad from the bowing plane
   // The force law across strings: x (Z0 / zRef)^forceZExp. Schelleng's

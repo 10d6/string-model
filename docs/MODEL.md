@@ -818,6 +818,35 @@ research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`
     A1-D2; the low cut isn't a control.
   - Radiation gain 0.93 (Modelled +1.5 dB over Library Mic (Smooth) at
     300 Hz-5 kHz), room power and bus trims remeasured.
+- 11.5, pizzicato:
+  - `pizz_decay.py` summarises open strings and stopped notes by f0 (the bass
+    doc's §7.5 classes) and takes `--cache` (the recordings' side, ~1 min a
+    refit).
+  - The vertical polarisation got three controls, all defaulting to the
+    others' behaviour (bit-identical): `vertHighT60` (its treble's T60
+    factor; 0 = vertT60), `vertFinger` (the finger's low loss in it, x its
+    share). On the recordings the finger damps the late stage much more than
+    the early one (stopped late 3.5x open's, early 2.3x), which one T60
+    factor for the whole string can't give.
+  - The bass: vertT60 6, vertHighT60 3, vertFinger 6, vertGain 0.4; the
+    horizontal's low loss 4.5 -> 3.0. Open strings ring on (late -12 dB/s
+    against the recordings' -6; 11.4 -20); stopped notes' late stage matches
+    at every pitch; the early stage still rises steadily with pitch where the
+    recordings jump between notes under 80 Hz (-30) and 80-200 Hz (-54), and
+    the score over all notes is flat across every setting tried (0.63-0.68:
+    11.4 0.63, this 0.65; the Wurlitzer 0.57 -> 0.51).
+  - Stopped partial Qs stay near 11.2's (150 Hz-2 kHz 193 / 199 / 210 vs the
+    recordings' 212 / 163 / 222); open strings' run 1.3-1.7x long, the price
+    of their ringing.
+  - 11.3 thought the vertical polarisation hid the body modes' extra loss;
+    with it 8 dB quieter, partials near the modes are still less damped
+    (0.56-0.87x), so that explanation doesn't hold.
+  - From instrument-research's new sources (Askenfelt 1982, Bissinger 2003):
+    a held bass's A0 at Q 15 and the two non-radiating modes, C1 at 41 Hz
+    and the neck mode at 62 Hz (in place of 177 and 414 Hz): the pizzicato
+    unchanged (0.65), the bowing window the same overall but the open E
+    missing slightly at three dynamics (C1 sits on its fundamental). Not
+    kept.
 - Cost: start-up natively unchanged (~0.1 s); in the browser, sound 225 ms
   after the first keys (`main` 200); the bass's scenario renders 5.1x real
   time in the browser (the cello's 5.7x); an 8-part multi takes 124 MB (101
