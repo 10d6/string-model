@@ -162,6 +162,44 @@ p-p (5–95 %), from the onset; the synth 17 (VSCO's calmer player), after
 0.25 s, none on open strings. Signed: the attack is too loud in the mids
 (+41) and highs (+15) for its sustain.
 
+## Listening test (the perceptual terms against the owner's ears)
+
+The perceptual score averages the sustain's spectrum, so it can't hear how the
+sound moves: the body (the Pickup scored as close as Modelled), shimmer and ring
+are its known blind spots. `tools/earmodel.py` (a copy of 10d6/instrument-research
+`tools/evaluation/earmodel.py`; its `docs/evaluation/README.md` has the survey and
+the checks) adds three sustain terms that don't depend on where the vibrato
+happens to be:
+- **common**: how much the whole note's loudness fluctuates (dB, synth re recording);
+- **diff**: how much bands fluctuate against each other (dB). Vibrato through the
+  body's peaks lands here;
+- **rate**: at what rates they fluctuate (%).
+
+On the Philharmonia 1.5 s notes (main at 6e94042), diff puts the Pickup further
+than Modelled on 93 % of violin notes, 95 % of viola, 73 % of cello and 86 % of
+bass. The averaged spectrum does so on 61, 62, 90 and 66 %. Whether the ear
+agrees is what this test asks, before any of these terms goes into a score.
+
+`tools/listen/make_test.py` builds a MUSHRA-style page. Each trial has:
+- a reference: a Philharmonia 1.5 s note, by default 4 violin, 3 viola, 2 cello
+  and 3 bass, from each instrument's lowest 2½ octaves, with a held part ≥ 1 s;
+- the same note, hidden;
+- an anchor: the note low-passed at 1 kHz;
+- the synth as Modelled, Pickup, Library Mic, and Modelled with Vibrato Depth
+  45 ct.
+
+Every version is level-matched to the reference over the held part.
+`tools/listen/analyze.py` then reports, per term, how well the ratings agree. It
+also answers the three questions trial by trial: is the Pickup heard as further
+than Modelled? Library Mic? Deeper vibrato? **The page holds Philharmonia samples:
+it is written outside the repo (the script refuses otherwise) and goes to the
+listener directly, never to a public page.**
+
+    python3 -I tools/listen/make_test.py --out ~/listen/strings.html     # 1.5 min
+    python3 -I tools/listen/analyze.py ~/listen/strings.json results.json
+
+Results: pending (the first test, seed 1, main at 45d393e).
+
 ## Attacks and sustains by register (the cello, `tools/attack_sustain.py`)
 
 The owner, after 8.6: the cello's attacks sound soft, and its sustains at the top and bottom
