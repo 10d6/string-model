@@ -103,6 +103,8 @@ LAB_HF=1 tools/bow_change_gap.sh 69                # automatic bow change gap
 python3 tools/perceptual.py --data ~/data/phil/wav [--json out.json]   # perceptual distance to the Philharmonia recordings (2.5 min)
 python3 tools/perceptual.py --compare a.json b.json [--by-note] # two builds: note by note, per dynamic
 python3 tools/perceptual.py --yardstick             # recording vs recording
+python3 -I tools/listen/make_test.py --out ~/listen/strings.html   # blind listening test vs the Philharmonia notes, all four instruments (private: never commit or publish the page)
+python3 -I tools/listen/analyze.py ~/listen/strings.json results.json   # ratings vs each perceptual term (docs/EVALUATION.md "Listening test")
 python3 tools/attack_sustain.py --phil ~/data/phil-cello/wav --bigcat ~/data/bigcat --iowa ~/data/iowa/cello/wav/arco --json a.json   # cello attacks and sustains by register (3.5 min)
 python3 tools/attack_sustain.py --compare a.json b.json        # two builds: what moved, per register and dynamic
 python3 -I tools/make_onsets.py ~/data/bigcat model/data/CelloOnsets.h   # the cello's recorded onsets (bigcat, CC0)
