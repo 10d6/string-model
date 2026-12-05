@@ -190,7 +190,16 @@ inline const InstrumentDef& bass() {
     b.shape.backDb = 4.f;
     b.shape.backHz = 300.f;
     b.shape.backCos = 0.f;
-    b.shape.smoothShare = 0.4f;
+    // Each mode's pattern is mostly random (the cello's 0.4 follows the
+    // smooth envelope for its narrow note-to-note spread, KB §12.1). With 0.4
+    // the modes' shared, same-sign residues added up at every slip: one sharp
+    // treble click per period, heard on C1-A1 (33-55 Hz) as a rattle, its
+    // crest (peak over RMS above 1 kHz, per 100 ms) 16-20 dB against the
+    // recordings' 11.5-13.4 (Philharmonia and Iowa Krutz, E1-A1); random
+    // signs spread each slip into a burst ringing ~10 ms, as in the
+    // recordings. 0.1: the E string 12.6-14.5 (recordings 12.3-13.4); 0
+    // overshoots up the range (8-10 dB from G2, the recordings 11-12) [T].
+    b.shape.smoothShare = 0.1f;
     // The hand (Simandl, in the neck positions): first, second and fourth
     // fingers a semitone apart, so the hand spans a whole tone and a half
     // position reaches a semitone below. A shift up lands on the first

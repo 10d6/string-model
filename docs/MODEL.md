@@ -819,6 +819,32 @@ research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`
     A1-D2; the low cut isn't a control.
   - Radiation gain 0.93 (Modelled +1.5 dB over Library Mic (Smooth) at
     300 Hz-5 kHz), room power and bus trims remeasured.
+  - After 11.6 (the owner: C1-A1 "a higher frequency sound repeating" at
+    ~15-25 Hz, gone with much less Pressure): every E-string note (C1-A1,
+    with vibrato A1 too) was a sharp treble click once per period. The
+    radiation's `smoothShare` (0.4, the cello's) gave all modes a shared,
+    same-sign residue, so they added up at each slip. Treble crest (peak
+    over RMS above 1 kHz, per 100 ms) 16-20 dB on C1-A1 against the
+    recordings' 11.5-13.4; at 0.1, 11-15. Much less Pressure had helped
+    because the E then slips twice per period: half the click, twice the
+    rate, an octave up. Not the cause, tried on the way: the E's force
+    trim (1.2 steadier at C1-D1 by period-to-period difference, but the
+    stick test puts its mf-ff windows a little above the law), the rosin
+    (`hFloor`, `hSpeed`, `tDrop`, mu: no clean E window anywhere), the bow's
+    width (12-20 mm), the E's treble loss, its torsion. The new research's
+    sound points (bass doc §6.2-6.5: β ≈ 1/7, β ≥ 1/13 on the E and A)
+    aren't reachable: the model's coupled E has Helmholtz only at β
+    0.045-0.09 near 0.1 m/s (`window_map.py --instrument bass`), as 11.2
+    found; its F_max at β 0.13 is ~1/5 of the doc's scaled figure.
+    The target refitted for the new patterns (they moved the front's
+    treble ~2.5 dB re the low band): the stored residual below 800 Hz
+    shifted by its median change (60-700 Hz, −2.5 dB; the monopole band
+    keeps 11.4's shape), the new residual above 800 Hz folded into the
+    Pickup's measure. Residual RMS 2.3 / 2.4 dB (singles / runs; main
+    2.15). Directivity: front over back 5-7 dB from 1 kHz as before, the
+    note-to-note spread at 1 kHz 5.0 → 6.0 dB. Room power and bus trims
+    remeasured. The E's treble stays 2-8 dB brighter than the recordings
+    (its bow near the bridge).
 - 11.5, pizzicato:
   - `pizz_decay.py` summarises open strings and stopped notes by f0 (the bass
     doc's §7.5 classes) and takes `--cache` (the recordings' side, ~1 min a
