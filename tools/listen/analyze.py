@@ -24,8 +24,8 @@ import numpy as np
 from scipy.stats import spearmanr
 
 TERMS = ["score", "attack", "early", "sustain", "common", "diff", "rate"]
-MODELS = ("modelled", "pickup", "library", "vibrato")
-PAIRS = [("pickup", "modelled"), ("library", "modelled"), ("vibrato", "modelled")]
+MODELS = ("modelled", "pickup", "library", "vibrato", "smooth")
+PAIRS = [("pickup", "modelled"), ("library", "modelled"), ("vibrato", "modelled"), ("smooth", "modelled")]
 
 
 def main():

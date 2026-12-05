@@ -19,6 +19,13 @@ listener hears the recording as the reference, then rates unlabelled versions of
   library    Output: Library Mic: nearest in averaged spectrum, steadiest in the sustain
   vibrato    Modelled with Vibrato Depth 45 ct (default 26): moves as much as the recordings
              do, in the fluctuation terms
+  smooth     Modelled with Body Resonance 0: the body's peaks and dips below 1.2 kHz smoothed
+             out, its overall shape kept (only the body's sharpness changes)
+
+--versions picks which (default: the first test's four). --select disagree draws, per
+instrument, notes where the averaged sustain and diff disagree about whether the Pickup is
+further than Modelled, half each way, so the ratings can tell the two apart: every candidate
+is rendered and scored first (a few minutes).
 
 Every version is rendered as tools/perceptual.py renders (the dynamic's velocity, Room 20 %,
 held as long as the recording's held part), aligned on its onset and level-matched to the
@@ -26,7 +33,7 @@ recording over the held part, so loudness isn't a cue. The distances of every ve
 written next to the page (<out>.json); tools/listen/analyze.py compares them with the ratings.
 
     python3 -I tools/listen/make_test.py --out ~/listen/strings.html [--trials violin=4,viola=3,cello=2,bass=3]
-        [--seed 1] [--render build/stringmodel_render]
+        [--seed 1] [--render build/stringmodel_render] [--versions modelled,pickup,smooth] [--select disagree]
 
 THE PAGE HOLDS PHILHARMONIA SAMPLES. They are free to use but must not be shared as samples:
 keep the page and its JSON out of the repository and off any public page; send it to the
@@ -65,8 +72,8 @@ LOW = {"violin": 55, "viola": 48, "cello": 36, "bass": 28}
 ANCHOR_HZ = {"violin": 1000, "viola": 1000, "cello": 1000, "bass": 400}
 VEL = {"pianissimo": 20, "piano": 40, "mezzo-piano": 60, "mezzo-forte": 80, "forte": 100, "fortissimo": 120}
 SHORT = {"pianissimo": "pp", "piano": "p", "mezzo-piano": "mp", "mezzo-forte": "mf", "forte": "f", "fortissimo": "ff"}
-VERSIONS = {"modelled": {"out.mode": 3}, "pickup": {"out.mode": 2}, "library": {"out.mode": 0},
-            "vibrato": {"out.mode": 3, "vib.depth": 45}}
+ALL_VERSIONS = {"modelled": {"out.mode": 3}, "pickup": {"out.mode": 2}, "library": {"out.mode": 0},
+                "vibrato": {"out.mode": 3, "vib.depth": 45}, "smooth": {"out.mode": 3, "body.resonance": 0}}
 NAMES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 
 
@@ -132,25 +139,44 @@ def main():
     p.add_argument("--trials", default="violin=4,viola=3,cello=2,bass=3")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--out", required=True)
+    p.add_argument("--versions", default="modelled,pickup,library,vibrato")
+    p.add_argument("--select", choices=["random", "disagree"], default="random")
     a = p.parse_args()
     out = Path(os.path.expanduser(a.out))
     if Path(__file__).resolve().parent.parent.parent in out.resolve().parents:
         sys.exit("the page holds Philharmonia samples: write it outside the repository")
     rnd = random.Random(a.seed)
     tool = os.path.abspath(a.render)
+    versions_wanted = {v: ALL_VERSIONS[v] for v in a.versions.split(",")}
     cases = []
-    for item in a.trials.split(","):
-        inst, n = item.split("=")
-        cands = pool(inst)
-        picked = []
-        while len(picked) < int(n) and cands:
-            c = rnd.choice(cands)
-            cands.remove(c)
-            x = load(c[2])
-            an = E.analyse(x, SR)
-            if (an.rel - an.on) * E.HOP >= 1.0:      # a held part long enough to judge a sustain
+    with tempfile.TemporaryDirectory() as tmp:
+        for item in a.trials.split(","):
+            inst, n = item.split("=")
+            cands = pool(inst)
+            rnd.shuffle(cands)
+            picked, ways = [], {True: 0, False: 0}
+            for c in cands:
+                if len(picked) >= int(n):
+                    break
+                x = load(c[2])
+                an = E.analyse(x, SR)
+                held = (an.rel - an.on) * E.HOP
+                if held < 1.0:                      # a held part long enough to judge a sustain
+                    continue
+                if a.select == "disagree":
+                    d = {v: E.compare(an, E.analyse(render(tool, inst, midi(c[0]), VEL[c[1]], held, ALL_VERSIONS[v], tmp), SR))
+                         for v in ("modelled", "pickup")}
+                    if "diff" not in d["pickup"] or "diff" not in d["modelled"]:
+                        continue
+                    sus = d["pickup"]["sustain"] > d["modelled"]["sustain"]
+                    dif = d["pickup"]["diff"] > d["modelled"]["diff"]
+                    if sus == dif or ways[dif] >= (int(n) + 1) // 2:
+                        continue
+                    ways[dif] += 1
+                    print(f"  {inst} {c[0]} {c[1]}: sustain says Pickup {'further' if sus else 'closer'}, diff "
+                          f"{'further' if dif else 'closer'}", flush=True)
                 picked.append((inst, *c, x, an))
-        cases += picked
+            cases += picked
     rnd.shuffle(cases)
 
     trials, manifest = [], []
@@ -161,7 +187,7 @@ def main():
             ref = clip(x, R.on, n)
             versions = {"recording": ref,
                         "anchor": sig.sosfilt(sig.butter(8, ANCHOR_HZ[inst], fs=SR, output="sos"), ref)}
-            for name, params in VERSIONS.items():
+            for name, params in versions_wanted.items():
                 y = render(tool, inst, midi(note), VEL[dyn], held, params, tmp)
                 versions[name] = clip(y, E.analyse(y, SR).on, n)
             stim = []
