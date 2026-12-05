@@ -123,6 +123,8 @@ python3 tools/iowa.py ~/data/iowa/bass/wav/arco/*.wav   # the Iowa bass layouts 
 python3 tools/partial_q.py --instrument bass --iowa ~/data/iowa/bass/wav/pizz,~/data/iowa/bass-runs/wav/pizz --dyn mf,ff --cache ~/data/pq_krutz.json   # bass losses (refits reuse the cache: ~1 min)
 python3 tools/calibrate_force.py --instrument bass; python3 tools/window_map.py --instrument bass --vb 0.05,0.1,0.2   # the bass's windows
 python3 tools/dynamic_range.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco   # pp/mf re ff per string, string balance (8 min)
+python3 tools/wolf_check.py --instrument bass --simple --string 1 --notes 41-43 --param body.coupling=2   # the bass's wolf (none at coupling 1; the Wolfy preset is 2)
+python3 tools/pizz_decay.py --iowa ~/data/iowa/bass/wav/pizz,~/data/iowa/bass-runs/wav/pizz   # bass pizzicato's two-stage decay (7 min)
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build build-web   # Release: without it the page is unoptimised (-O0)

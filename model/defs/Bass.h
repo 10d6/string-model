@@ -56,37 +56,45 @@ inline const InstrumentDef& bass() {
         // (Smooth) is as loud (60 Hz-8 kHz) as the violin's
         // tests/legato-scale.json [T].
         0.034f,
-        // The body at the bridge. No bass admittance has been measured (bass
-        // doc §10), so the frequencies are the modes the Iowa Krutz bass
-        // radiates (§3.1, §7.1: A0 67, T1 92, 130, ~177, 414 Hz) and the
-        // mobilities are estimated from its pizzicato (§7.5): stopped partials
-        // within 4% of T1 lose ~1.9x the shelf's rate, ~2.7/s more, which a
-        // string of Z0 ~2.7 kg/s at f0 ~60 Hz loses through a bridge
-        // conductance of ~0.008 s/kg (sigma = 2 Z0 G f0), ~0.015 at the peak
-        // of a Q 40 mode; near 130 Hz 1.4x (~0.006); near A0 less than the
-        // shelf (an air mode, weak at the bridge). 11.3 fits them to the
-        // excess loss itself [T]. These are 5-10x less mobile than the
-        // cello's modes: no wolf by default (the owner's choice; neither Iowa
-        // bass has one, §5).
+        // The body at the bridge (11.3). No bass admittance has been measured
+        // (bass doc §10); the modes are where the Iowa Krutz bass's pizzicato
+        // partials lose more than their neighbours (tools/partial_q.py, stopped
+        // partials within 3%: 82 Hz 1.4x, 92 (T1) 1.3x, 107 1.7x, 130 1.1x,
+        // 145 1.2x; A0 0.9x), which includes 82 and 107 Hz, where the
+        // radiation dips (bass doc §3.1, §7.1): modes that load the strings
+        // but radiate little. The mobilities can't be fitted from those
+        // ratios: in this model a mode damps the horizontal polarisation, and
+        // the slow vertical one carries the decay the tool measures (11.5 fits
+        // it). A fundamental right on T1 now decays 3x faster than its
+        // neighbours; at 0.06 the string and body modes split and the tracked
+        // partial decays slower. More mobile modes also cost bowing windows
+        // near them (at 0.015-0.02 the 82 Hz mode took the open E's at mp:
+        // tools/calibrate_force.py). So: low mobilities, broad modes (Q 20), T1
+        // the most mobile, and no wolf at Body Coupling 1 (the owner's choice;
+        // neither Iowa bass has one, §5; F#2 held at velocities 55-115 on the A
+        // and D strings: no beating). T1 is set by the wolf it gives at Body
+        // Coupling 2 (the "Double Bass, Wolfy" preset): F#2 on the A string
+        // beats 2.7-3.0 dB at 2.6-4.4 Hz at every velocity, the D's at some;
+        // at 0.02 (0.04 doubled) it beat only now and then. The Wolf
+        // Eliminator (on T1) removes it [T].
         {
             {67.f, 30.f, 0.006f},
-            {92.f, 40.f, 0.015f},
-            {130.f, 40.f, 0.006f},
+            {82.f, 20.f, 0.008f},
+            {92.f, 20.f, 0.03f},
+            {107.f, 20.f, 0.008f},
+            {130.f, 20.f, 0.006f},
+            {145.f, 20.f, 0.006f},
             {177.f, 40.f, 0.005f},
             {414.f, 40.f, 0.006f},
-            {0.f, 0.f, 0.f},
-            {0.f, 0.f, 0.f},
-            {0.f, 0.f, 0.f},
         },
-        5,
+        8,
         // Bridge hill: 0.5-1 kHz (Askenfelt; a French bass bridge's first mode
         // ~700 Hz clamped), the Iowa radiation's peak at 1.14 kHz; 0.9 kHz,
         // Q 2.5 (bass doc §3.2, §9) [T: the level].
         {900.f, 2.5f, 0.02f},
-        // Dense band from 400 Hz, every ~60 Hz [T]: the bass doc's statistical
-        // band from ~0.2 kHz is a guess like the cello doc's ~400 Hz, which
-        // doubled the cello's open-string decay rates: the pizzicato decides
-        // (11.3).
+        // Dense band from 400 Hz, every ~60 Hz [T]: from 200 Hz (the bass
+        // doc's guess) the pizzicato's two-stage decay doesn't move
+        // (tools/pizz_decay.py, 205 notes: the same score to two decimals).
         400.f, 3000.f, 60.f,
         0xba55u,
         // Force trim: string_lab sweep (stick test, 0.1 m/s) puts the E's window
@@ -200,9 +208,9 @@ inline const InstrumentDef& bass() {
       const float t[4] = {14.f, 4.5f, 3.f, 0.f};
       for (int i = 0; i < 4; ++i) b.stoppedTuneCents[i] = t[i];
     }
-    // The Wolf Eliminator acts on T1, the bass's most mobile low mode (bass
-    // doc §5: a bass wolf, where there is one, is near G#2).
-    b.wolfMode = 1;
+    // The Wolf Eliminator acts on T1 (92 Hz, F#2), the bass's most mobile
+    // low mode (bass doc §5).
+    b.wolfMode = 2;
     // Attacks from the air and the attack swell: the cello's [T: 11.6].
     b.attackLift = 1.f;
     b.attackLiftTau = 0.05f;
