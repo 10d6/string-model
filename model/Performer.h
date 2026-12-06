@@ -971,6 +971,13 @@ class Performer {
     {
       swellDb_ = c.swell * swellDepth(dyn_);
       swellT_ = swellLength(dyn_);
+      // Above a register (InstrumentDef::swellTPerOct; the viola's high notes).
+      if ((def_->swellTPerOct != 0.f || def_->swellDbPerOct != 0.f) && note_ >= 0) {
+        const float oct = std::max(0.f, (static_cast<float>(note_) - def_->swellPitchRef) / 12.f);
+        const float lo = def_->swellPitchMin, hi = def_->swellPitchMax;
+        swellT_ *= std::clamp(std::exp2(def_->swellTPerOct * oct), lo, hi);
+        swellDb_ *= std::clamp(std::exp2(def_->swellDbPerOct * oct), lo, hi);
+      }
       if (change && bowing_) {
         swellDb_ *= 0.4f * std::clamp((gapRaw_ - 0.12f) / 0.25f, 0.f, 1.f);
         swellT_ *= 0.5f;

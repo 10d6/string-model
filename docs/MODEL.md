@@ -647,6 +647,16 @@ research alone, with the violin's player:
     190-300. Now 40-95 ms above the C string (the C itself 96 vs the
     Philharmonia's 70). Soft attacks stay at ~150 ms, between the two
     players (Philharmonia 60-80, Iowa 330-440);
+  - by register (10.8, `InstrumentDef::swellTPerOct/swellDbPerOct`): scored
+    against the held note (EVALUATION.md "The attack's scale"), the high
+    notes started too loud too soon. Above C4 the swell grows x2^0.35 longer
+    and x2^0.8 deeper per octave, at most x2 (C6: 1.6x longer, 2x deeper);
+    below C4 it is unchanged. mp's depth is 14 dB, not the violin's 23 (the
+    violist's mp notes rise in 84 ms, faster than their p). Perceptual score
+    36.4 -> 33.7, C6+ 45.6 -> 40.2. The first 60 ms of the loud high notes
+    now sit where the recordings' do, but the last 3 dB take longer (C6+ loud
+    174 ms to within 3 dB, the recordings 86): the recordings' level arrives
+    early and their treble late, and shorter, deeper swells scored worse;
   - the held tone's bow noise (`BowNoise.h`), fitted with `bow_noise.py
     --instrument viola` on both Iowa violas (`model/data/ViolaBowNoise.h`,
     trim 22 dB as the cello's): the synth was 5-15 dB too clean at 1-4 kHz;

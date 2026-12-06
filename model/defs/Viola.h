@@ -148,9 +148,24 @@ inline const InstrumentDef& viola() {
     // (Philharmonia violist, measured only) and 190-300 ms (Iowa pre-2012,
     // no vibrato), the synth 18-67 ms [T].
     {
-      const float db[6] = {18.5f, 20.f, 23.f, 14.f, 12.f, 11.f};
+      const float db[6] = {18.5f, 20.f, 14.f, 14.f, 12.f, 11.f};
       for (int i = 0; i < 6; ++i) v.swellDb[i] = db[i];
     }
+    // mp at 14 dB, not the violin's 23 (10.8): the violist's mp notes rise
+    // faster than their p (84 against 195 ms; the synth's 164).
+    // ...and above C4 (10.8). Scored against the held note (EVALUATION.md
+    // "The attack's scale"), the high notes started too loud too soon: C6+
+    // loud was within 3 dB in 45 ms against the Philharmonia violist's 108,
+    // its attack's mids +14 % (soft +30 %). The swell grows x2^0.35 longer
+    // and x2^0.8 deeper per octave (at most x2): perceptual score 36.4 ->
+    // 33.7, attack 35.1 -> 32.2, C6+ 45.6 -> 40.2. Shorter and deeper scored
+    // worse (C6+ 47-49, the 80-250 ms window), though the time to within
+    // 3 dB now overshoots (C6+ loud 174 ms against 86: the recordings' level
+    // arrives early, their treble late) [T].
+    v.swellPitchRef = 60.f;
+    v.swellTPerOct = 0.35f;
+    v.swellDbPerOct = 0.8f;
+    v.swellPitchMax = 2.f;
     v.bowNoise = &violaBowNoise();
     v.bowNoiseTrimDb = 22.f;
     // The body-force term (the assistant presses harder on notes on a body
