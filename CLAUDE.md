@@ -111,6 +111,8 @@ python3 -I tools/make_onsets.py ~/data/bigcat model/data/CelloOnsets.h   # the c
 python3 -I tools/onset_level.py ~/data/bigcat      # the onsets' noise-to-tone ratio vs the recordings (fits InstrumentDef::onsetGain)
 python3 -I tools/bow_noise.py --iowa ~/data/iowa/cello/wav/arco --bigcat ~/data/bigcat   # the held tone's noise per string/dynamic/band vs the recordings (7 min; --header regenerates data/CelloBowNoise.h, then refit bowNoiseTrimDb)
 python3 tools/attack_sustain.py --instrument viola --phil ~/data/phil-viola/wav --iowa ~/data/iowa/viola-pre2012/wav/arco --json a.json   # viola attacks and sustains (2.5 min)
+python3 -I tools/make_onsets_iowa.py ~/data/iowa/viola-pre2012/wav/arco model/data/ViolaOnsets.h --single ~/data/iowa/viola/wav/arco   # the viola's recorded onsets (the Iowa violas)
+python3 -I tools/onset_level.py --instrument viola ~/data/iowa/viola-pre2012/wav/arco   # the viola onsets' level vs the Iowa runs (fits onsetGain, onsetTrimDb; 20 s)
 python3 -I tools/bow_noise.py --instrument viola --iowa ~/data/iowa/viola/wav/arco,~/data/iowa/viola-pre2012/wav/arco   # viola held-tone noise (--header model/data/ViolaBowNoise.h)
 python3 tools/partial_q.py --instrument viola --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz --dyn mf,ff   # viola losses vs both Iowa violas
 python3 tools/pizz_decay.py --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz   # viola pizzicato's two-stage decay

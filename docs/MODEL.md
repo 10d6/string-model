@@ -512,6 +512,7 @@ radiation; 8.6 attacks and the hand):
     masked by a first 80 ms 15-20 dB under the note): the treble's lag is gone on every
     string, the first 60 ms between the two cellists; the attacks' aperiodicity now runs
     over the recordings on loud notes (EVALUATION.md).
+  - The viola has its own (10.8, from the Iowa violas): MODEL.md "The viola".
 - The hand (8.6): thumb position from the octave up (the thumb across the
   strings; thumb to third finger a fourth, a semitone back; shifts down land
   three above the new place). `instrument_lab hand 3 24` (a two-octave
@@ -647,14 +648,65 @@ research alone, with the violin's player:
     190-300. Now 40-95 ms above the C string (the C itself 96 vs the
     Philharmonia's 70). Soft attacks stay at ~150 ms, between the two
     players (Philharmonia 60-80, Iowa 330-440);
+  - by register (10.8, `InstrumentDef::swellTPerOct/swellDbPerOct`): scored
+    against the held note (EVALUATION.md "The attack's scale"), the high
+    notes started too loud too soon. Above C4 the swell grows x2^0.35 longer
+    and x2^0.8 deeper per octave, at most x2 (C6: 1.6x longer, 2x deeper);
+    below C4 it is unchanged. mp's depth is 14 dB, not the violin's 23 (the
+    violist's mp notes rise in 84 ms, faster than their p). Perceptual score
+    36.4 -> 33.7, C6+ 45.6 -> 40.2. The first 60 ms of the loud high notes
+    now sit where the recordings' do, but the last 3 dB take longer (C6+ loud
+    174 ms to within 3 dB, the recordings 86): the recordings' level arrives
+    early and their treble late, and shorter, deeper swells scored worse;
   - the held tone's bow noise (`BowNoise.h`), fitted with `bow_noise.py
     --instrument viola` on both Iowa violas (`model/data/ViolaBowNoise.h`,
     trim 22 dB as the cello's): the synth was 5-15 dB too clean at 1-4 kHz;
     now within ~3 dB per octave band (250-500 Hz +3, 2-8 kHz −3). The bow
     noise no longer needs recorded onsets (the viola has none): the cello
     renders bit-identical;
-  - no recorded onsets (no CC0 viola onset recordings); tremolo at 10.3
-    reversals/s in the viola presets (the VSCO viola section, KB §11.2).
+  - no recorded onsets at first (no CC0 viola onset recordings; 10.8 added
+    the Iowa violas', below); tremolo at 10.3 reversals/s in the viola
+    presets (the VSCO viola section, KB §11.2).
+- Recorded onsets (10.8; `tools/make_onsets_iowa.py`, `model/data/ViolaOnsets.h`):
+  the owner heard little difference from the register-dependent swell alone and
+  asked for recorded attacks. The clips are made as the cello's (above, "Recorded
+  onsets"), from the Iowa pre-2012 viola's runs (pp/mf/ff, anechoic, no vibrato;
+  the 2012 viola's ff single notes where a note is missing). Those recordings are
+  free "without restrictions" but have no formal licence: get written confirmation
+  from Iowa before a commercial release, as for the other Iowa data, and more so
+  here, since the clips ship in the plugin and the page.
+  - The notes are found by level and named by their measured pitch (`iowa.py`'s
+    tracker loses most notes above C5). The bank: 16 notes a minor third apart,
+    C3-A6, at pp/mf/ff (velocities 45/80/110), each from the string the performer
+    plays it on. Two takes per note fill the two bow slots (the note and the
+    semitone above it), so repeated notes alternate as the cello's down and up
+    bows do. Odd takes (the clip as played, equalised into bridge force, 9 dB
+    over the same dynamic's within a fifth: the Iowa player's ff is far
+    scratchier than his mf, so a note's other dynamics are no reference; or a
+    click) give way to the nearest good take at the same dynamic. 1 ms bursts 8 dB
+    over their surrounding 20 ms are limited to it, and each note's two takes are
+    brought to one level (they are there for texture). 0.61 MB.
+  - A click on every other loud note around G4 (the owner heard it; MIDI 65-67,
+    "F5-G5" where middle C is called C5): the second take there, the Iowa G4 ff
+    on the D string, passed the odd-take check at the microphone (5 dB over its
+    partner) but came out 19 dB over it once equalised, its onset 2 dB over the
+    held note itself. Judging the clip as played caught it, and five others;
+    matching each pair's level took the remaining every-other-note swings
+    (up to 9 dB, G#4-C#5) to within ~2.5 dB.
+  - Level: `onsetGain` 0.5, trims C −3.2, G +6.6, D +3.0, A −4.9 dB
+    (`onset_level.py --instrument viola`: each string's median within 0.1 dB of
+    the Iowa runs; by dynamic within ~±8 dB, pp a little loud). Above C5 −12 dB
+    per octave (`InstrumentDef::onsetDbPerOct`, off for the cello): at full level
+    the C6+ attacks were 7-16 dB more aperiodic than both recordings.
+  - Measured (`attack_sustain.py`, the Philharmonia violist, synth − recording):
+    the attack's aperiodicity C4-B4 loud −9.7 → −3.6 dB, C5-B5 −14.1 → −5.2
+    (above 2 kHz −19.5 → −8.9, −28.7 → −15.1), soft C4-B4 −6.9 → −1.3, G3-B3
+    −12.7 → −3.6: the model's attacks were far too clean. Against the Iowa
+    player, whose attacks are cleaner, they now run a few dB over. The
+    perceptual score doesn't hear it (33.7 → 33.8): its attack term is a
+    loudness spectrum, and the grit is ~25-35 dB under the note.
+  - A shallower swell (Attack Swell 0.35, as the cello's onsets needed) scored
+    far worse here (37.0).
 - Fundamentals against the Philharmonia viola (`fundamental_strength.py
   --instrument viola`, mf/f): the C string's as weak as the recordings'
   (C3 −32 / −30, D3 −19 / −20 dB re partials 2-4); from G3 up 2-8 dB

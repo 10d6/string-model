@@ -160,6 +160,11 @@ def one(path, m):
     assert sr == SR
     if x.ndim > 1:
         x = x.mean(axis=1)
+    return one_x(x, m)
+
+
+def one_x(x, m):
+    """One clip from a mono 44.1 kHz recording that starts shortly before its attack."""
     on = onset(x)
     pre = int(PRE * SR)
     a = max(on - pre, 0)

@@ -119,6 +119,11 @@ struct InstrumentDef {
   // dynamics' lift (Performer: the margin follows the dynamic the note is at
   // now; 1 = all the way, 0 = the note's own dynamic's lift throughout) [T].
   float swellLift = 1.f;
+  // The swell above a register: its length and depth x 2^(per-octave rate x
+  // octaves above swellPitchRef (MIDI); none below it), each factor clamped
+  // to [swellPitchMin, swellPitchMax]. Off (0 per octave) unless set.
+  float swellPitchRef = 60.f, swellTPerOct = 0.f, swellDbPerOct = 0.f;
+  float swellPitchMin = 0.5f, swellPitchMax = 2.f;
   // Recorded onsets (Onsets.h): the bow's catch and scratch at a stroke's
   // start, added to the bridge force (none: the model's attack alone).
   // onsetGain scales a clip into bridge force: N per unit of the held note's
@@ -130,6 +135,8 @@ struct InstrumentDef {
   float onsetGain = 0.f;
   float onsetExp[4]{0.886f, 0.886f, 0.886f, 0.886f};
   float onsetTrimDb[4]{};
+  // ...and above a register: dB per octave above onsetPitchRef (MIDI; 0: off).
+  float onsetPitchRef = 72.f, onsetDbPerOct = 0.f;
   // The bow flattens stopped notes too, the heavier strings most; the player
   // hears it and places the finger a little higher: bowed stopped notes are
   // raised by this much (none plucked) [T]. Default none.
