@@ -28,8 +28,9 @@ from the repo root after `cmake --build build` (Release). Python tools take
 | Cello pizzicato decay | `python3 tools/pizz_decay.py --iowa ~/data/iowa/cello/wav/pizz` | score 0.71 over 122 notes (mf/ff); median early −44/−68 dB/s, late −21/−15 dB/s, level at 1 s −25.5/−29.7 dB (synth/real; 8.4: 0.69, −42, −22, −28.3) |
 | Viola pizzicato decay | `python3 tools/pizz_decay.py --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz` | score 0.89 over 90 notes (10.5: 0.92; the violin's second polarisation 1.50); median early −111/−107 dB/s, late −44/−29 dB/s, level at 1 s −55.8/−51.3 dB (synth/Iowa). Stopped partials' Q 126/103, 197/164, 278/224, 590/341 at 0.15–0.5, 0.5–1, 1–2, 2–4 kHz (synth/Iowa) |
 | Viola bridge admittance | `./build/admittance_lab viola <instrument-research>/data/bridge_admittance/maestre2013_viola.csv` | |Y_hh| third-octave bands 160 Hz–4 kHz, synth − measured: +0.9 +0.1 −1.9 −1.0 −1.5 −3.3 +4.8 +1.7 +0.6 −4.4 +1.0 −3.1 −2.3 +2.1 +4.1 dB, 2.6 dB rms (10.6's guessed body 5.8, up to +10 dB too mobile below 1 kHz). The violin, same rig: 2.8 dB rms (unfitted); the cello 6.8 (another instrument) |
-| Viola perceptual distance | `python3 tools/perceptual.py --instrument viola` (~/data/phil-viola/wav, 2 min) | score 58.8 (attack 74.8, early 42.1, sustain 30.9), 396 notes; by register, score: C3–F#3 41.9, G3–B3 40.3, C4–B4 48.4, C5–B5 65.4, C6+ 88.1 (the guessed body: 59.3; 41.8 / 39.7 / 48.8 / 68.5 / 87.9); sustain high −9.6 and −12.8 dB from C5 up (the top register is dull). Yardsticks: another take 48.0 (C string 44.1, C6+ 58.4), a dynamic step 71.3 |
-| Viola attacks (10.6) | `python3 tools/attack_sustain.py --instrument viola --phil ~/data/phil-viola/wav --iowa ~/data/iowa/viola-pre2012/wav/arco` | rise to within 3 dB of the held level (ms, recording/synth), loud: Philharmonia C string 70/96, G3–B3 88/94, C4–B4 83/57, C5–B5 101/57, C6+ 86/42; Iowa 190–300/40–90 (before 10.6's swell the synth's loud rises were 18–67). Soft: Philharmonia 60–80, Iowa 330–440, synth ~150 |
+| Viola perceptual distance | `python3 tools/perceptual.py --instrument viola` (~/data/phil-viola/wav, 2 min) | score 58.8 (attack 74.8, early 42.1, sustain 30.9), 396 notes; by register, score: C3–F#3 41.9, G3–B3 40.3, C4–B4 48.4, C5–B5 65.4, C6+ 88.1 (the guessed body: 59.3; 41.8 / 39.7 / 48.8 / 68.5 / 87.9); sustain high −9.6 and −12.8 dB from C5 up (the top register is dull). Yardsticks: another take 48.0 (C string 44.1, C6+ 58.4), a dynamic step 71.3. New scale (#67): 36.4; 10.8: **33.8** (attack 32.1), by register 28.2 / 30.4 / 32.3 / 31.8 / 40.1 |
+| Viola attacks (10.6) | `python3 tools/attack_sustain.py --instrument viola --phil ~/data/phil-viola/wav --iowa ~/data/iowa/viola-pre2012/wav/arco` | rise to within 3 dB of the held level (ms, recording/synth), loud: Philharmonia C string 70/96, G3–B3 88/94, C4–B4 83/57, C5–B5 101/57, C6+ 86/42; Iowa 190–300/40–90 (before 10.6's swell the synth's loud rises were 18–67). Soft: Philharmonia 60–80, Iowa 330–440, synth ~150. 10.8 (Philharmonia, synth − recording, loud): C5–B5 −55 → +33 ms, C6+ −48 → +88 ms; the first 60 ms re the held level C5–B5 +4.2 → −0.2, C6+ +6.4 → −1.2 dB (EVALUATION.md "The viola's attacks by register") |
+| Viola onsets' level (10.8) | `python3 -I tools/onset_level.py --instrument viola ~/data/iowa/viola-pre2012/wav/arco` | the onset 40–120 ms in re its note, synth − Iowa, median by string (pp / mf / ff): C +5.2 / −5.5 / −7.9, G +7.2 / −2.9 / −1.4, D +1.9 / −5.9 / +2.1, A −0.0 / +4.5 / −2.0 dB; each string 0.0 overall (before the roll-off above C5) |
 | Viola bow noise (10.6) | `python3 -I tools/bow_noise.py --instrument viola --iowa ~/data/iowa/viola/wav/arco,~/data/iowa/viola-pre2012/wav/arco` | held tone's noise re its harmonics, synth − Iowa per octave band 250 Hz–8 kHz: +3.5, +2.9, +0.6, −3.2, −3.2, −2.5 dB (before: 1–4 kHz 5–15 dB too clean) |
 | Viola fundamentals (10.6) | `python3 tools/fundamental_strength.py --instrument viola --data ~/data/phil-viola/wav` | 1st partial re 2–4 (dB, Philharmonia/synth): C3 −30.4/−31.9, D3 −20.3/−18.6, F3 −12.9/−26.3, G3 −5.6/+0.9, A3 −1.2/+1.6, C4 −9.2/+6.6, D4 −3.7/+3.9, G4 +1.9/+5.9, A4 −1.0/+2.9, C5 +3.9/+5.9, D5 −3.7/−1.5 (1–5 takes per note) |
 | Articulation pitch | `python3 tools/note_pitch.py tests/spiccato.json` (any scenario) | spiccato/sautillé within ~10–15 cents; the first note from rest can read flat in an 80 ms window |
@@ -333,6 +334,65 @@ Viola by register:
 
 Before, the score ran 41.9 / 40.3 / 48.4 / 65.4 / 88.1. The top register is
 still the furthest, now for its dull sustain (−12.8 high) more than its attack.
+
+**The viola's attacks by register (10.8).** On the new scale the high notes'
+attacks stood out: C6+ loud got within 3 dB of the held level in 45 ms against
+the violist's 108, and the attack window was too loud in the mids (C5–B5
++7 % loud and +20 % soft, C6+ +14 % and +30 %). Above C4 the swell now grows
+longer and deeper per octave (`InstrumentDef::swellTPerOct` 0.35,
+`swellDbPerOct` 0.8, at most ×2), and mp's swell is 14 dB, not 23 (the
+violist's mp notes rise in 84 ms, faster than their p's 195):
+
+| | C3–F#3 | G3–B3 | C4–B4 | C5–B5 | C6+ | all |
+|---|---:|---:|---:|---:|---:|---:|
+| score | 28.1 | 31.2 | 31.8 | 32.0 | 40.2 | **33.7** (36.4) |
+| attack | 33.0 | 28.9 | 30.1 | 30.6 | 37.0 | **32.2** (35.1) |
+| notes nearer | 13/56 | 14/41 | 50/95 | 53/100 | 81/104 | 211/396 |
+
+- By dynamic, on the changed notes (C4 up): pp nearer on 57 of 74 (score −1.9
+  to −6.5 per register); C6+ nearer at every dynamic (−6 to −10) but mp; C4–B5
+  at p, f and ff about even; mp from C5 up still a little further (+1.0, +3.6;
+  14 notes).
+- Tried and rejected (score, C6+): shorter below C4 as well (34.6–35.3; the C
+  string's attack 32.8 → 34.4–35.6); deeper only (34.2, 42.4); shorter and
+  deeper, the shape `attack_sustain.py`'s rise asks for (35.6–36.8, 46.7–48.7,
+  all of it in the 80–250 ms window); mp at 10 dB (the mp notes 29.5, against
+  30.5 at 16 dB and at main; a table dipping at mp would fit one player's habit).
+- **The two measures disagree about the swell's tail.** `attack_sustain.py`
+  (Philharmonia, synth − recording): the first 60 ms re the held level, loud
+  C5–B5 +4.2 → −0.2 dB, C6+ +6.4 → −1.2; but the time to within 3 dB now
+  overshoots, loud C5–B5 −55 → +33 ms, C6+ −48 → +88, soft C6+ +90 → +295.
+  The recordings' level arrives early and their treble late (above 2 kHz
+  within 3 dB after 122–126 ms loud, 217–296 soft), and the frame-by-frame
+  score follows that slow opening. The owner's ears decide which matters.
+
+**Then recorded onsets (10.8, the owner: "I can't hear much of a difference").**
+The Iowa violas' onsets (MODEL.md "The viola"), on top of the swell above:
+
+| | score | attack | C3–F#3 | G3–B3 | C4–B4 | C5–B5 | C6+ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| main (36.4) → swell only | 33.7 | 32.2 | 28.1 | 31.2 | 31.8 | 32.0 | 40.2 |
+| + onsets, full level everywhere | 34.4 | 32.4 | 28.2 | 30.4 | 32.3 | 31.7 | 41.9 |
+| + onsets, −12 dB/oct above C5 | **33.8** | **32.1** | 28.2 | 30.4 | 32.3 | 31.8 | 40.1 |
+| + onsets, Attack Swell 0.35 | 37.0 | 37.2 | 27.3 | 31.0 | 34.2 | 34.7 | 47.3 |
+| + onsets, Bow Catch 0.5 | 34.1 | 32.2 | 28.0 | 31.0 | 31.7 | 32.0 | 40.4 |
+
+The score barely hears the onsets (their grit sits ~25–35 dB under the note, and
+the attack term is a loudness spectrum). `attack_sustain.py` does: the attack's
+aperiodicity (`scratch`, full band / above 2 kHz, synth − recording, dB):
+
+| | Philharmonia, before → after | Iowa pre-2012, before → after |
+|---|---|---|
+| C3–F#3 soft | −12.6 → −9.8 / −3.4 → −4.3 | −9.3 → −6.0 / +6.4 → +4.1 |
+| G3–B3 soft | −12.7 → −3.6 / −7.7 → −2.9 | −8.3 → −4.6 / −0.3 → +4.2 |
+| C4–B4 loud | −9.7 → −3.6 / −19.5 → −8.9 | −4.2 → +1.8 / −0.7 → +4.9 |
+| C4–B4 soft | −6.9 → −1.3 / −14.5 → −6.6 | −8.1 → −0.7 / +1.2 → +8.3 |
+| C5–B5 loud | −14.1 → −5.2 / −28.7 → −15.1 | −4.3 → +5.7 / −1.1 → +2.1 |
+
+(at full level above C5; the roll-off then took C6+ loud from +6.9 to −2.0 against
+the Philharmonia, +14.9 → +4.1 against Iowa; C6+ soft stays 6–9 dB over both, as
+it was before the onsets.) The two players differ: the synth now sits between them
+or near the Philharmonia in most registers, where it was far cleaner than both.
 
 ## Attacks and sustains by register (the cello, `tools/attack_sustain.py`)
 

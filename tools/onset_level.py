@@ -16,6 +16,9 @@ and prints the median of synth - rec per string and dynamic: what InstrumentDef:
 (and onsetString) should change by. Room 0, no vibrato.
 
     python3 -I tools/onset_level.py ~/data/bigcat [--render build/stringmodel_render] [--param id=v]
+    python3 -I tools/onset_level.py --instrument viola ~/data/iowa/viola-pre2012/wav/arco   (the Iowa
+            runs make_onsets_iowa.py takes its clips from: pp/mf/ff at velocities 45/80/110, notes
+            found as it finds them)
 """
 import argparse
 import json
@@ -35,6 +38,8 @@ SR = 48000
 LEAD = 0.2
 VEL = {"p": 40, "mp": 60, "mf": 80, "f": 100}
 OPEN = [36, 43, 50, 57]  # C G D A
+INSTRUMENT = {"cello": 1, "viola": 2}
+INST = "cello"
 
 
 def string_of(m):
@@ -47,7 +52,7 @@ def string_of(m):
 
 
 def render(tool, m, vel, catch, params, tmp):
-    p = {"instrument": 1, "room.mix": 0, "vib.depth": 0, "bow.catch": catch}
+    p = {"instrument": INSTRUMENT[INST], "room.mix": 0, "vib.depth": 0, "bow.catch": catch}
     p.update(params)
     sp = os.path.join(tmp, f"{m}_{vel}_{catch}.json")
     wp = sp.replace(".json", ".wav")
@@ -65,7 +70,7 @@ def db(x):
 def one(job):
     path, m, dyn, tool, params, tmp = job
     # the recording: residual 0-80 ms after the onset re the held harmonics
-    x, _ = sf.read(path, dtype="float64")
+    x = path if isinstance(path, np.ndarray) else sf.read(path, dtype="float64")[0]
     on = MO.onset(x)
     a = max(on - int(MO.PRE * MO.SR), 0)
     seg = x[a:a + MO.SR]
@@ -88,13 +93,52 @@ def one(job):
     return m, dyn, rec, syn
 
 
+def main_iowa(a, params):
+    """The viola: every other note of the Iowa runs (pp/mf/ff)."""
+    import make_onsets_iowa as MI
+    global VEL, OPEN
+    VEL = dict(zip(MI.DYNS, MI.DYN_VEL))
+    OPEN = [MI.OPEN[k] for k in "CGDA"]
+    jobs = []
+    with tempfile.TemporaryDirectory() as tmp:
+        seen = set()
+        for f in sorted(os.listdir(a.bigcat)):
+            if f.endswith(".wav"):
+                for m, sl, dyn, clip in MI.run_notes(os.path.join(a.bigcat, f)):
+                    # the string the performer plays it on, every other semitone
+                    if m % 2 == 0 and string_of(m) == "CGDA".index(sl) and (m, dyn) not in seen:
+                        seen.add((m, dyn))
+                        jobs.append((clip, m, dyn, a.render, params, tmp))
+        with Pool(os.cpu_count() or 2) as pool:
+            res = pool.map(one, jobs)
+    report(res)
+
+
+def report(res):
+    print(f"{'note':>4s} {'dyn':3s} {'rec':>6s} {'synth':>6s} {'diff':>6s}")
+    for m, dyn, rec, syn in sorted(res):
+        print(f"{m:4d} {dyn:3s} {rec:6.1f} {syn:6.1f} {syn - rec:+6.1f}")
+    print("\nmedian synth - rec (dB) by string x dynamic:")
+    print("string  " + " ".join(f"{k:>6s}" for k in VEL) + "    all")
+    for s, name in enumerate("CGDA"):
+        row = [np.median([sy - re for m, dy, re, sy in res if string_of(m) == s and dy == k] or [np.nan]) for k in VEL]
+        al = np.median([sy - re for m, dy, re, sy in res if string_of(m) == s] or [np.nan])
+        print(f"{name:6s}  " + " ".join(f"{v:+6.1f}" for v in row) + f" {al:+6.1f}")
+    print(f"all     {np.median([sy - re for *_, re, sy in res]):+6.1f}")
+
+
 def main():
+    global INST
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("bigcat")
+    ap.add_argument("bigcat", help="bigcat (the cello), or the Iowa viola runs (--instrument viola)")
+    ap.add_argument("--instrument", default="cello", choices=list(INSTRUMENT))
     ap.add_argument("--render", default="build/stringmodel_render")
     ap.add_argument("--param", action="append", default=[])
     a = ap.parse_args()
     params = {kv.split("=")[0]: float(kv.split("=")[1]) for kv in a.param}
+    INST = a.instrument
+    if INST == "viola":
+        return main_iowa(a, params)
     d = os.path.join(a.bigcat, "Samples", "sus")
     jobs = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -115,16 +159,7 @@ def main():
             continue
         keep.append((m, dyn, rec, syn))
     res = keep
-    print(f"{'note':>4s} {'dyn':3s} {'rec':>6s} {'synth':>6s} {'diff':>6s}")
-    for m, dyn, rec, syn in sorted(res):
-        print(f"{m:4d} {dyn:3s} {rec:6.1f} {syn:6.1f} {syn - rec:+6.1f}")
-    print("\nmedian synth - rec (dB) by string x dynamic:")
-    print("string  " + " ".join(f"{k:>6s}" for k in VEL) + "    all")
-    for s, name in enumerate("CGDA"):
-        row = [np.median([sy - re for m, dy, re, sy in res if string_of(m) == s and dy == k] or [np.nan]) for k in VEL]
-        al = np.median([sy - re for m, dy, re, sy in res if string_of(m) == s])
-        print(f"{name:6s}  " + " ".join(f"{v:+6.1f}" for v in row) + f" {al:+6.1f}")
-    print(f"all     {np.median([sy - re for *_, re, sy in res]):+6.1f}")
+    report(res)
 
 
 if __name__ == "__main__":
