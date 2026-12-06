@@ -12,9 +12,33 @@
 
 #include "../InstrumentDef.h"
 #include "../data/ViolaBowNoise.h"
+#include "../data/ViolaOnsets.h"
 #include "../data/ViolaRadiation.h"
 
 namespace sm {
+
+// The Iowa MIS violas' onsets (free of restrictions; tools/make_onsets_iowa.py).
+inline const OnsetBank& violaOnsets() {
+  static const OnsetBank b = [] {
+    OnsetBank o;
+    o.data = viola_onsets::kData;
+    o.scale = viola_onsets::kScale;
+    o.hz = viola_onsets::kHz;
+    o.midi = viola_onsets::kMidi;
+    o.dynVel = viola_onsets::kDynVel;
+    o.env = viola_onsets::kEnv;
+    o.envLen = viola_onsets::kEnvLen;
+    o.envRate = static_cast<float>(viola_onsets::kEnvRate);
+    o.notes = viola_onsets::kNotes;
+    o.dyns = viola_onsets::kDyns;
+    o.bows = viola_onsets::kBows;
+    o.len = viola_onsets::kLen;
+    o.pre = viola_onsets::kPre;
+    o.rate = static_cast<float>(viola_onsets::kRate);
+    return o;
+  }();
+  return b;
+}
 
 // The held tone's missing bow noise (tools/bow_noise.py --instrument viola:
 // both Iowa violas' arco against this synth, 10.6).
@@ -166,6 +190,22 @@ inline const InstrumentDef& viola() {
     v.swellTPerOct = 0.35f;
     v.swellDbPerOct = 0.8f;
     v.swellPitchMax = 2.f;
+    // Recorded onsets (10.8; MODEL.md "Recorded onsets"): the Iowa violas'
+    // (tools/make_onsets_iowa.py). Level fitted with tools/onset_level.py
+    // --instrument viola: the onset 40-120 ms in re its note, synth against
+    // the Iowa runs, median per string within 0.1 dB (at the cello's 0.19 it
+    // was 8.5 dB short; the G 6.6 dB shorter than the rest, the A 4.9 over).
+    // Above C5 -12 dB per octave: the Iowa player's high ff attacks are
+    // raucous, and at full level the synth's C6+ attacks came out 7-16 dB
+    // more aperiodic than both recordings (attack_sustain.py) [T].
+    v.onsets = &violaOnsets();
+    v.onsetGain = 0.5f;
+    {
+      const float trim[4] = {-3.2f, 6.6f, 3.f, -4.9f};
+      for (int i = 0; i < 4; ++i) v.onsetTrimDb[i] = trim[i];
+    }
+    v.onsetPitchRef = 72.f;
+    v.onsetDbPerOct = -12.f;
     v.bowNoise = &violaBowNoise();
     v.bowNoiseTrimDb = 22.f;
     // The body-force term (the assistant presses harder on notes on a body

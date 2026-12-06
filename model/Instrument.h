@@ -475,7 +475,11 @@ class Instrument {
     const float k = def_->onsetGain * std::pow(10.f, def_->onsetTrimDb[s] / 20.f);
     float cap = def_->strings[s].z0 * std::pow(std::max(ev.levelRatio, 1e-3f), def_->onsetExp[s]);
     if (!ev.rebow) cap *= kAirHeadroom;
-    const float amount = ic.bowCatch * k * (ev.rebow ? kRebowCatch : 1.f);
+    float amount = ic.bowCatch * k * (ev.rebow ? kRebowCatch : 1.f);
+    if (def_->onsetDbPerOct != 0.f) {  // above a register (InstrumentDef::onsetDbPerOct)
+      const float oct = std::log2(std::max(target_[s].noteHz, 20.f) / 440.f) + (69.f - def_->onsetPitchRef) / 12.f;
+      if (oct > 0.f) amount *= std::pow(10.f, def_->onsetDbPerOct * oct / 20.f);
+    }
     const float fadeEnd = ev.art == kSpiccato || ev.art == kSautille ? kShortCatch : 0.f;
     const float hz = target_[s].noteHz;
     const int midi = static_cast<int>(std::lround(69.f + 12.f * std::log2(std::max(hz, 20.f) / 440.f)));

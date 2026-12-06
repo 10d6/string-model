@@ -135,6 +135,8 @@ struct InstrumentDef {
   float onsetGain = 0.f;
   float onsetExp[4]{0.886f, 0.886f, 0.886f, 0.886f};
   float onsetTrimDb[4]{};
+  // ...and above a register: dB per octave above onsetPitchRef (MIDI; 0: off).
+  float onsetPitchRef = 72.f, onsetDbPerOct = 0.f;
   // The bow flattens stopped notes too, the heavier strings most; the player
   // hears it and places the finger a little higher: bowed stopped notes are
   // raised by this much (none plucked) [T]. Default none.
