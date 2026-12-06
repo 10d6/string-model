@@ -717,3 +717,45 @@ room, at dynamics 0.25 / 0.55 / 0.85. Since the ponticello force law
   recover (the re-press ends the old press) and report it, rather than
   modelling it as something valid (a second, overlapping press), which
   made the stuck note survive the player's natural fix.
+
+## The bass against the new scale (December 2026)
+
+`tools/perceptual.py --instrument bass` at main 7055a1a (384 Philharmonia notes):
+score 29.1, attack 27.7, early 32.6, sustain 24.1. Two things stood out.
+
+**The release** (not in the score) read +19 to +38 dB in the low band on the E
+and A strings and C2–B2, as if the low notes boomed on after the bow left.
+They don't. Most Philharmonia samples are faded to digital silence within ~0.5 s
+of the release, so the window reads the fade. Against the Iowa singles, whose
+tails are untrimmed, the synth dies as fast as the real bass
+(`tools/release_decay.py`, 31 notes; dB re the held level, 0.1/0.2/0.3/0.5 s
+after the release):
+
+| | below 250 Hz | above 250 Hz |
+|---|---|---|
+| Iowa singles | −11 / −16 / −21 / −25 | −15 / −21 / −25 / −34 |
+| synth | −12 / −17 / −22 / −32 | −19 / −26 / −32 / −44 |
+
+The synth's treble dies a little faster. Not changed.
+
+**The attack**, scored against the held note, is soft and slow from pp to f
+against the Philharmonia: the first 80 ms 5–11 dB under in the mid band, the
+rise 130–245 ms against the recordings' 90–150 (ff: 39 ms against 78, the E's
+raucous start). The Philharmonia is measuring-only, so the swell was checked
+against the three fittable recordings (`attack_sustain.py`, early window re the
+sustain, synth / recording):
+
+| | pp | mf | ff |
+|---|---|---|---|
+| Krutz singles (ff only) | | | A −9.2 / −11.0, D −9.6 / −12.5, G+ −9.7 / −10.3 |
+| Krutz runs (11.6's fit) | A −16.7 / −16.8, D −19.0 / −17.4, G+ −15.8 / −17.7 | A −17.7 / −10.4, D −17.1 / −17.1, G+ −14.9 / −16.3 | within ~3 dB |
+| Wurlitzer runs (pre-2012) | A −16.7 / −13.7, D −19.4 / −12.3, G+ −15.7 / −13.6 | A −18.4 / −10.5, D −17.2 / −18.0, G+ −14.8 / −18.2 | within ~1 dB |
+
+All three agree with the swell within a few dB, and at ff the Krutz singles
+start slightly *softer* than the synth. The Philharmonia player, starting loud
+and fast at every dynamic, is the outlier among the four basses. A pp swell
+3 dB shallower brought the Wurlitzer within 0–3 dB but put the Krutz runs 1–5 dB
+over and made pp starts 3–8 dB scratchier against both (mean error 2.6 → 2.2
+dB): not kept. The swell stays as 11.6 fitted it. Whether the Philharmonia's
+quicker start is the better one to play is an ear question (the attack term
+predicts the owner's ratings best), not one the fittable data can settle.
