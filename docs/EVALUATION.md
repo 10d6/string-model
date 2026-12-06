@@ -394,6 +394,13 @@ the Philharmonia, +14.9 → +4.1 against Iowa; C6+ soft stays 6–9 dB over both
 it was before the onsets.) The two players differ: the synth now sits between them
 or near the Philharmonia in most registers, where it was far cleaner than both.
 
+A click on every other loud note (the owner, around G4): onset level re the held
+note per stroke, four strokes at velocity 110, before → after the fixes to the
+bank (MODEL.md "The viola"): F4–G4 −20 / +2 dB alternating (a 23 dB swing, the
+onset over the note) → −21 to −16 dB, within 1.6 dB; G#4–C#5 swings of 7–9 dB →
+≤ 2.5 dB. No 1 ms burst over 5.7 dB above its surroundings at 105/115/127, F4–G4
+or F5–G5, the same as main. Perceptual score unchanged (33.8).
+
 ## Attacks and sustains by register (the cello, `tools/attack_sustain.py`)
 
 The owner, after 8.6: the cello's attacks sound soft, and its sustains at the top and bottom

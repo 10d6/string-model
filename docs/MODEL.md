@@ -680,10 +680,19 @@ research alone, with the violin's player:
     C3-A6, at pp/mf/ff (velocities 45/80/110), each from the string the performer
     plays it on. Two takes per note fill the two bow slots (the note and the
     semitone above it), so repeated notes alternate as the cello's down and up
-    bows do. Odd takes (9 dB over the same dynamic's within a fifth: the Iowa
-    player's ff is far scratchier than his mf, so a note's other dynamics are no
-    reference; or a click) give way to the nearest good take at the same dynamic.
-    0.61 MB.
+    bows do. Odd takes (the clip as played, equalised into bridge force, 9 dB
+    over the same dynamic's within a fifth: the Iowa player's ff is far
+    scratchier than his mf, so a note's other dynamics are no reference; or a
+    click) give way to the nearest good take at the same dynamic. 1 ms bursts 8 dB
+    over their surrounding 20 ms are limited to it, and each note's two takes are
+    brought to one level (they are there for texture). 0.61 MB.
+  - A click on every other loud note around G4 (the owner heard it; MIDI 65-67,
+    "F5-G5" where middle C is called C5): the second take there, the Iowa G4 ff
+    on the D string, passed the odd-take check at the microphone (5 dB over its
+    partner) but came out 19 dB over it once equalised, its onset 2 dB over the
+    held note itself. Judging the clip as played caught it, and five others;
+    matching each pair's level took the remaining every-other-note swings
+    (up to 9 dB, G#4-C#5) to within ~2.5 dB.
   - Level: `onsetGain` 0.5, trims C −3.2, G +6.6, D +3.0, A −4.9 dB
     (`onset_level.py --instrument viola`: each string's median within 0.1 dB of
     the Iowa runs; by dynamic within ~±8 dB, pp a little loud). Above C5 −12 dB
