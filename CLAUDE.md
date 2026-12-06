@@ -132,6 +132,7 @@ python3 tools/brightness_spread.py --instrument bass --iowa ~/data/iowa/bass-run
 python3 tools/attack_sustain.py --instrument bass --phil ~/data/phil-bass/wav --iowa ~/data/iowa/bass-runs/wav/arco --json a.json   # bass attacks and sustains by register (10 min; the swell)
 python3 -I tools/bow_noise.py --instrument bass --iowa ~/data/iowa/bass/wav/arco,~/data/iowa/bass-runs/wav/arco   # bass held-tone noise (20 min; --header model/data/BassBowNoise.h, then refit bowNoiseTrimDb)
 python3 tools/treble_crest.py --data ~/data/phil-bass/wav [render ...]   # how click-like the bass's treble is per note vs the Philharmonia (after changing the radiation's patterns)
+python3 tools/release_decay.py [render ...]   # how fast a bass note dies after the release vs the Iowa singles' untrimmed tails (the Philharmonia's are faded)
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build build-web   # Release: without it the page is unoptimised (-O0)
