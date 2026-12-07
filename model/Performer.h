@@ -537,6 +537,8 @@ class Performer {
   float forceOn(int s) const { return force_[s]; }
   // Bow force re mf on the players' line, in octaves (smoothed; 0 unbowed).
   float brightness() const { return bright_; }
+  float dynamic() const { return dyn_; }
+  bool pizzicato() const { return art_ == kPizzicato; }
   float bowVelocity() const { return vb_; }
   int currentString() const { return str_; }
   int chordSize() const { return chordN_; }

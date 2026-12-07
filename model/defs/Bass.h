@@ -218,6 +218,23 @@ inline const InstrumentDef& bass() {
     b.hand.stayReach = 5;
     b.hand.thumbFrom = 11.f;
     b.hand.thumbReach = 5.f;
+    // The E and A (December 2026; docs/EVALUATION.md "Period doubling and
+    // slip regularity"): Rosin Noise at half the control, their contact point
+    // 0.07 / 0.06 to 0.15 (was 0.03-0.075 / 0.04-0.12), and a level law on
+    // their output. The windows below were measured with the full Rosin
+    // Noise, which on these strings breaks the Helmholtz motion where
+    // bassists bow (beta ~1/7, bass doc §4): with half of it the open E at
+    // beta 0.14, 0.1 m/s holds clean Helmholtz from 1.4 to 5.6 N (the bass
+    // doc's scaled window: 2.8-10.6 N), and the E-string attacks no longer
+    // spend 0.3-0.5 s period-doubled (the 15-25 Hz flutter heard as
+    // roughness; tools/attack_doubling.py: 9 of 42 Krutz notes before, none
+    // after). Away from the bridge the E has no window at a fast bow either
+    // (0.2-0.3 m/s: multiple slipping at 4-64 N), so its bowing can't get
+    // louder: the level law (InstrumentDef::levelDbPerDyn) gives the E and A
+    // the Krutz runs' pp/mf re ff and string balance (tools/dynamic_range.py:
+    // E -9.1 / -4.2, +3.0 re the G; recordings -8.6 / -3.5, +3.1). The D and
+    // G keep the full noise (clean at it: 0 of 46) [T].
+    // The text below is the earlier fit, kept for its measurements.
     // The playability assistant on these strings (11.2; tools/calibrate_force.py
     // --instrument bass, the stick test, and tools/window_map.py --instrument
     // bass). The coupled windows: the E speaks cleanly only with a slow bow
@@ -251,14 +268,18 @@ inline const InstrumentDef& bass() {
     b.vbPP = 0.05f;
     b.vbGrowth = 2.1f;
     {
-      const float floorA[4] = {0.03f, 0.04f, 0.045f, 0.035f}, floorB[4] = {0.f, 0.2f, 0.1f, 0.1f}, ceil[4] = {0.075f, 0.12f, 0.12f, 0.12f};
+      const float floorA[4] = {0.07f, 0.06f, 0.045f, 0.035f}, floorB[4] = {0.f, 0.2f, 0.1f, 0.1f}, ceil[4] = {0.15f, 0.15f, 0.12f, 0.12f};
       const float vbMax[4] = {0.12f, 0.15f, 0.3f, 0.3f}, ppScale[4] = {2.f, 2.f, 1.4f, 1.4f};
+      const float levelSlope[4] = {24.f, 22.f, 0.f, 0.f}, levelTrim[4] = {4.5f, 2.7f, 0.f, 0.f};
       for (int s = 0; s < 4; ++s) {
         b.betaFloorA[s] = floorA[s];
         b.betaFloorB[s] = floorB[s];
         b.betaCeil[s] = ceil[s];
         b.vbMax[s] = vbMax[s];
         b.vbPPScale[s] = ppScale[s];
+        b.rosinScale[s] = s < 2 ? 0.5f : 1.f;
+        b.levelDbPerDyn[s] = levelSlope[s];
+        b.levelTrimDb[s] = levelTrim[s];
       }
     }
     b.limitBeta = true;

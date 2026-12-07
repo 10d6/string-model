@@ -100,6 +100,25 @@ struct InstrumentDef {
   // betaCeil unless the floor is higher. Off (limitBeta false) for the violin.
   bool limitBeta = false;
   float betaFloorA[4]{}, betaFloorB[4]{}, betaCeil[4]{0.3f, 0.3f, 0.3f, 0.3f};
+  // Rosin Noise per string, x the control (Instrument: the friction's noise
+  // during slips). On a heavy string the same share of the friction breaks
+  // the Helmholtz motion where players bow (the bass E at beta 1/7: raucous
+  // at every force with 0.12, a 1.4-5.6 N window at 0.06; docs/MODEL.md
+  // "The double bass") [T].
+  float rosinScale[4]{1.f, 1.f, 1.f, 1.f};
+  // A level law on the output, per string, for strings whose bowing can't
+  // get louder in the model (the bass E and A: no window at a fast bow, and
+  // near the bridge their attacks period-double): the string's share of the
+  // bridge force x levelTrimDb[s] + levelDbPerDyn[s] (d - 0.75) dB, d the
+  // dynamic (0.75: velocity 110 at the default Dynamics and Velocity ->
+  // Dynamics). The bridge itself feels the true force. Off when every
+  // levelDbPerDyn and levelTrimDb is 0 [T].
+  float levelDbPerDyn[4]{}, levelTrimDb[4]{};
+  bool levelLaw() const {
+    for (int s = 0; s < 4; ++s)
+      if (levelDbPerDyn[s] != 0.f || levelTrimDb[s] != 0.f) return true;
+    return false;
+  }
   // The body mode a wolf eliminator acts on (index into modes; -1: none).
   int wolfMode = -1;
   // Attacks from the air (KB §7.2; cello doc §4.2): starting from rest needs

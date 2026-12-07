@@ -958,6 +958,30 @@ research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`
     flattening grows with force). VSCO's onsets weren't tried: the attacks
     aren't too clean (their scratch at most ~9 dB under the recordings',
     the E's over them).
+- **The E and A after the period-doubling fix** (December 2026;
+  docs/EVALUATION.md "Period doubling and slip regularity"). The E-string
+  attacks spent 0.3-0.5 s period-doubled, a 20 Hz flutter the owner heard as
+  roughness. Two causes: Rosin Noise at 0.12 breaks the E's Helmholtz motion
+  at the bassists' contact point (beta 1/7: raucous at 1.4-16 N; at 0.06 a
+  1.4-5.6 N window), and the contact-point limits fitted to that shrunken
+  window put the E at beta 0.03 and the 40 N clamp. Now
+  `InstrumentDef::rosinScale` halves the noise on the E and A, their contact
+  point is 0.07 / 0.06 to 0.15, and a level law (`levelDbPerDyn`,
+  `levelTrimDb`) scales each string's share of the output, not the bridge's
+  force, with the dynamic: away from the bridge the model's E has no window
+  at a fast bow (0.2-0.3 m/s), so its bowing can't get louder. Plucks are
+  untouched by the law (gains 1, bit-identical). The radiation residual
+  below 800 Hz moved by −4.2 dB (the string's low end is fuller away from the
+  bridge; data/README.md). Measured: no period-doubled attack among 42 Krutz
+  notes (9 before); `calibrate_force.py` mean margin 0.35 (0.15), every E and
+  A cell straddling 0; pp/mf re ff and balance within ~0.7 dB of the Krutz
+  runs; radiation residual within ~±3 dB per half octave on both Iowa sets;
+  open strings under the bow within 8 cents (the E at d 0.85 −7.9, was −0.2).
+  Left: the E has no window at a fast bow (why is option 3 of the owner's
+  plan: the friction's heating on a heavy string, the torsion's constants,
+  the bow hair's compliance, KB §3.5); the D has half the recordings' dynamic
+  range (pp −4.4 against −9.5); every held note is ~10 dB more periodic than
+  the Iowa basses'.
 - Cost: start-up natively unchanged (~0.1 s); in the browser, sound 225 ms
   after the first keys (`main` 200); the bass's scenario renders 5.1x real
   time in the browser (the cello's 5.7x); an 8-part multi takes 124 MB (101

@@ -109,6 +109,11 @@ class Instrument {
     fs_ = host_ * static_cast<float>(os_);
     dec_.prepare(os_);
     def_ = &def;
+    levelLaw_ = def.levelLaw();
+    lvlOn_ = levelLaw_;
+    lvlPizz_ = false;
+    for (int s = 0; s < 4; ++s)
+      lvl_[s] = std::pow(10.f, (def.levelTrimDb[s] + def.levelDbPerDyn[s] * (0.55f - 0.75f)) / 20.f);
     for (int s = 0; s < 4; ++s) {
       str_[s].prepare(fs_, def_->lowestHz);
       str_[s].setDef(def_->strings[s], def_->loss);
@@ -329,7 +334,7 @@ class Instrument {
       // A finger landing or lifting (slurs) taps the string at the finger.
       st.setFingerNoise(wn + tap_[s]);
       direct += st.z0() * wn;
-      Sv[s] = 2.f * st.z0() * st.step(vb, fb, ic.friction, ic.noise, noise, damp, pluck_[s]);
+      Sv[s] = 2.f * st.z0() * st.step(vb, fb, ic.friction, ic.noise * def_->rosinScale[s], noise, damp, pluck_[s]);
       S += Sv[s];
       // Intonation: slip onsets mark periods in Helmholtz motion.
       const bool sl = st.slipping();
@@ -346,6 +351,11 @@ class Instrument {
       uPrev_ = 0.f;
       return 0.f;
     }
+    if (levelLaw_ && perf_.pizzicato() != lvlPizz_) {
+      lvlPizz_ = perf_.pizzicato();
+      for (int s = 0; s < 4; ++s) lvl_[s] = levelWant(s);
+      lvlOn_ = !lvlPizz_;
+    }
     float force;
     if (coupled && bridge_.weighted()) {
       // Per-string mode strengths (Bridge.h): each string sees its own
@@ -358,8 +368,11 @@ class Instrument {
         Fv[s] = Sv[s] - str_[s].z0() * uv[s];
         um = std::max(um, std::fabs(uv[s]));
       }
-      force = Fv[0] + Fv[1] + Fv[2] + Fv[3];
       bridge_.advanceWeighted(Fv);
+      if (lvlOn_)
+        force = lvl_[0] * Fv[0] + lvl_[1] * Fv[1] + lvl_[2] * Fv[2] + lvl_[3] * Fv[3];
+      else
+        force = Fv[0] + Fv[1] + Fv[2] + Fv[3];
       uPrev_ = um;
     } else {
       float u = 0.f;
@@ -371,6 +384,10 @@ class Instrument {
         if (active_[s]) str_[s].finish(u);
       force = S - zs * u;
       if (coupled) bridge_.advance(force);
+      if (lvlOn_) {
+        force = 0.f;
+        for (int s = 0; s < 4; ++s) force += lvl_[s] * (Sv[s] - str_[s].z0() * u);
+      }
       uPrev_ = u;
     }
     // Vertical polarisations (plucks only): on a rigid bridge, into the output.
@@ -410,6 +427,14 @@ class Instrument {
     const float g = std::pow(10.f, 0.5f * tiltDb / 20.f);
     tilt_[0].set(2500.f, g, host_);
     tilt_[1].set(7000.f, g, host_);
+    // The level law (InstrumentDef::levelDbPerDyn), glided over ~20 ms; not
+    // for plucks (their level already follows the velocity: process() snaps
+    // the gains when the articulation turns).
+    if (levelLaw_) {
+      const float a = 1.f - std::exp(-static_cast<float>(kControl) / (0.02f * host_));
+      for (int s = 0; s < 4; ++s) lvl_[s] += a * (levelWant(s) - lvl_[s]);
+      lvlOn_ = !lvlPizz_;  // plucks: every gain is 1, and the plain sum keeps them bit-identical
+    }
     // Harmonics sound purer than a stopped note at the same pitch: partials
     // 3-6 are 5-12 dB weaker in the Philharmonia recordings (harmonic vs
     // arco-normal, same pitch: mics and body cancel), while the touched
@@ -531,6 +556,14 @@ class Instrument {
   int sinceSlip_[4]{};
   bool prevSlip_[4]{};
   float dcX_ = 0.f, dcY_ = 0.f, dcR_ = 0.999f;
+  bool levelLaw_ = false;              // def_->levelLaw(), set in setDef
+  float lvl_[4]{1.f, 1.f, 1.f, 1.f};   // the level law's gains now
+  bool lvlPizz_ = false;               // plucking when the gains were last snapped
+  bool lvlOn_ = false;                 // the level law scales the output now
+  float levelWant(int s) const {
+    if (perf_.pizzicato()) return 1.f;
+    return std::pow(10.f, (def_->levelTrimDb[s] + def_->levelDbPerDyn[s] * (perf_.dynamic() - 0.75f)) / 20.f);
+  }
   uint32_t rng_ = 0x9e3779b9u;
 };
 

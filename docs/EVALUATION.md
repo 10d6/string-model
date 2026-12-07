@@ -657,6 +657,14 @@ room, at dynamics 0.25 / 0.55 / 0.85. Since the ponticello force law
   meter" re-took pickups to the tip and forced the downbeat down-bow with 20%
   of the bow left: it ran out mid-note and rebowed (an extra note). A
   harness that logs mid-note reversals (`bowing_lab`) catches this.
+- **Check a model's limits against the research, not only against itself.**
+  The bass's contact-point limits were fitted to windows the full Rosin Noise
+  had shrunk; the stick test then passed every row. A window at the players'
+  contact point against the research's scaled figure would have caught it
+  ("Period doubling and slip regularity").
+- **A listening scale needs a reference and one meaning.** Rough, buzzy and
+  real pull apart; rate them separately, hide a real recording among the
+  clips, and repeat one clip to see how steady the ratings are.
 - **Allowances should apply only where they're true.** The open-string
   flattening allowance applied to every open string, so it had to stay at 60%
   to keep unbowed strings ringing in sympathy. Applied only while bowed, it
@@ -826,3 +834,95 @@ over and made pp starts 3–8 dB scratchier against both (mean error 2.6 → 2.2
 dB): not kept. The swell stays as 11.6 fitted it. Whether the Philharmonia's
 quicker start is the better one to play is an ear question (the attack term
 predicts the owner's ratings best), not one the fittable data can settle.
+
+## Period doubling and slip regularity (December 2026)
+
+The owner heard the violin, viola and bass as rough in their low ranges, the
+bass "as if volume-modulated at 15–25 Hz", and turning Pressure down helped
+without sounding right. None of the perceptual tools had flagged it.
+
+**What it was, on the bass.** The E-string notes' attacks spent 0.3–0.5 s
+period-doubled: half-harmonic energy ((n + ½) f0) as strong as the harmonics,
+a flutter at f0/2 (20.6 Hz on the E, 23 on the F♯). The Iowa basses keep it
+20–40 dB under the harmonics from the first 0.1 s. Two causes, both needed:
+
+- Rosin Noise at 0.12 broke the open E's Helmholtz motion where bassists bow
+  (β ≈ 1/7, bass doc §4): raucous at every force from 1.4 to 16 N at
+  0.1 m/s. At 0.06 the window there is 1.4–5.6 N, as the bass doc's scaled
+  figure (2.8–10.6 N at 0.1 m/s). The same noise gave 9–30 % slip jitter on
+  the held bass E, A and D (`instrument_lab hold`), the viola C at ff and the
+  cello C and F.
+- The bass's contact-point limits (11.2) were fitted to windows measured with
+  that noise, so the E was played at β 0.03 and the 40 N clamp, and its
+  attacks swept through settings with no window.
+
+The fix (Rosin Noise ×0.5 on the E and A, their contact point 0.07 / 0.06 to
+0.15, and a level law on the output because the model's E has no window at a
+fast bow to get louder with: docs/MODEL.md "The double bass") was judged in
+blind listening rounds 4 (velocity 110 and 75; rough / buzzy / real, 0–10):
+
+| | now | Rosin Noise 0.06 only | both | Iowa recording |
+|---|---|---|---|---|
+| loud | 8 / 5 / 4 | 8 / 6 / 4 | 4 / 3 / 7 | 3 / 3 / 8 |
+| medium | 8 / 4 / 4 | 9 / 2 / 3 | 5 / 3 / 6 | 3 / 2 / 8 |
+
+`tools/attack_doubling.py` against the Krutz runs (median per string and
+dynamic, dB; half-harmonics in the worse of 0.1–0.35 / 0.3–0.55 s after the
+onset, recording / main / this change):
+
+| | pp | mf | ff |
+|---|---|---|---|
+| E | −28.3 / −35.5 / −35.6 | −27.1 / **−3.0** / −42.5 | −30.2 / **−1.1** / −35.8 |
+| A | −26.4 / −39.2 / −40.4 | −26.4 / −35.3 / −38.6 | −35.0 / −47.1 / −48.2 |
+
+Period-doubled notes (above −15 dB): 9 of 42 on main, none after. The D and G
+were clean at the full noise (0 of 46) and are unchanged. The cello has none
+(0 of 49 on its C and G) and its numbers don't move with Rosin Noise 0.06 or
+0.03, so it is unchanged too.
+
+`tools/dynamic_range.py` (Krutz runs; synth / recordings, dB): E pp −9.1 / −8.6,
+mf −4.2 / −3.5; A pp −7.7 / −7.8, mf −3.6 / −3.9; ff balance re the G: E +3.0 /
++3.1, A +1.5 / +1.9 (main: E pp −4.7, mf −0.8, balance +3.9; A pp −1.1, mf
++0.0, +1.2; the D, unchanged, still has half the recordings' range: pp −4.4 /
+−9.5).
+
+Away from the bridge the string's low end is fuller: the radiation residual
+below 800 Hz was moved by −4.2 dB (data/README.md), after which it is within
+~±3 dB per half octave on both Iowa sets (main: ±2.8). Plucks share the
+radiation, so the bass's pizzicato is 4.2 dB lighter below 800 Hz too.
+`calibrate_force.py --instrument bass`: mean margin 0.35 (main 0.15), every E
+and A cell straddling 0. `open_strings.py --instrument bass`: within 8 cents
+(the E at d 0.85 −7.9, was −0.2).
+
+Still open: every held bass note is ~10 dB more periodic than the Iowa basses'
+(aperiodicity −34 to −43 dB against −25 to −30): their noise between the
+harmonics is more than the friction and Bow Noise make.
+
+**Why the tools missed it.**
+
+- `calibrate_force.py` checks the force law against the model's own window,
+  and that window had been measured with the noise that shrank it: every row
+  passed because the limits had been fitted to it. Nothing compared the window
+  with the research's (the bass doc's 1.4–5.3 N at β 1/7, 5 cm/s).
+- Its stick test counts a note as Helmholtz up to 25 % period-to-period jitter
+  and doesn't look at flattening.
+- `instrument_lab attacks` showed the E never reaching Helmholtz within 0.5 s
+  at d 0.9, but with no recording to judge it against.
+- `perceptual.py` compares averaged ERB spectra: on a 41 Hz note the
+  half-harmonics sit 20 Hz from the harmonics, below its resolution there, and
+  the doubling lasts only the attack. Its time terms smooth at 20 ms.
+- Standard roughness models (ECMA-418-2, Daniel & Weber, via `mosqito`) on
+  held notes put the synth's low notes level with the recordings: they are
+  fitted to steady amplitude-modulated tones.
+
+**The listening rounds that found it** (private pages, not in the repo): one
+knockout per clip (each candidate mechanism removed in turn) and a Pressure
+ladder; then separate rough / buzzy / real scales with a real recording hidden
+on each page. A single "rough" scale without a reference didn't work: the
+owner read it as "toward most real" at first, and the smoothest clips were
+often the least real ("buzzy instead of rough"). With the hidden recording the
+violin's G string and the viola's C string rated at or above the Iowa and VSCO
+recordings (violin 5/1/7 vs 4/1/7; viola 4/2/8 vs 7/5/6) and the bass clearly
+below (7/3/5 vs 3/2/9), which pointed at the bass. On shared pitches the synth's
+cello (C3–F3) rated buzzier than the real cello (6 vs 2): its harmonics 16–40
+are 7.6 dB stronger there. Not yet looked at.
