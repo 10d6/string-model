@@ -189,10 +189,14 @@ inline const InstrumentDef& cello() {
     c.shape.backCos = 0.f;
     // The cello's fine pattern changes less from note to note than the
     // violin's (max directivity across tones 1.2-3.2 dB vs 2.2-8.1, KB §12.1):
-    // part of each mode's power follows the smooth envelope. 0.4 (spread
-    // ~3.5-5 dB, radiation_lab directivity): more narrows the treble's
-    // stereo (L/R correlation 0.7-6 kHz 0.49 here, 0.76 at 0.6).
-    c.shape.smoothShare = 0.4f;
+    // part of each mode's power follows the smooth envelope. Was 0.4; 0.1
+    // since the owner's round 6 (docs/EVALUATION.md "The cello's buzz"): the
+    // smooth share's modes all start in phase, so each slip's treble arrived
+    // as one click per period (crest above 1 kHz 12-15 dB against the Iowa
+    // and bigcat cellos' 8-11), heard as buzz on C3-A3. At 0.1 the crest is
+    // within 1-2 dB of both. The cost: the spread across notes at 2-4 kHz
+    // ~5.6-6 dB (was ~5), a wider treble stereo, the bass's trade in 11.6.
+    c.shape.smoothShare = 0.1f;
     // The hand (in the neck positions): the four fingers span a minor third
     // (first to fourth finger), a forward extension a major third; a shift
     // lands on the third finger (two above the hand's place) going up, the
