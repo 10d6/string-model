@@ -270,7 +270,7 @@
     "artic.tremRate": "Bow strokes per second for Tremolo (each stroke is one direction). Players measure around 12 per second.",
     "bow.velSens": "How much key velocity changes each note's dynamics. At 0 every note follows the Dynamics knob; higher lets you shape phrases from the keys.",
     "bow.atPressure": "How much aftertouch (key pressure) adds bow pressure, for a growl or crunch on demand.",
-    "bow.noise": "The bow hair's rosin noise: the slight hiss and grain of a real bow. 0 is a clean, synthetic string.",
+    "bow.noise": "The bow hair's rosin noise: the slight grain of a real bow, in the friction itself, so it also unsettles the string's motion (the bass's heavy E and A take half of it). 0 is a clean, synthetic string. Bow Noise is the added rasp of the hair; Bow Catch, the recorded note starts.",
     "vib.depth": "Vibrato width in cents (peak to peak) at a medium dynamic. Louder notes vibrate a little wider and faster, as players do. Open strings get none.",
     "vib.rate": "Vibrato speed. Players use about 5 to 7 Hz; it drifts a little from cycle to cycle.",
     "vib.delay": "How long a note sounds straight before the vibrato starts; it then fades in over about a third of a second. Recorded players vibrate from the start of the note, so the default is short (0.1 s).",

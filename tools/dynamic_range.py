@@ -6,7 +6,9 @@ each string's ff re the highest string's, for the synth and the recordings.
 Levels: the RMS of each note's steady middle (Iowa: the same notes found in
 the runs, by pitch; files read raw, not normalised).
 
-    python3 tools/dynamic_range.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco [--offsets 2,4,6]
+    python3 tools/dynamic_range.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco [--offsets 2,4,6] [--cache c.json]
+
+--cache keeps the recordings' levels (finding the notes in the runs takes most of the time).
 """
 import argparse, os, sys, json, subprocess, tempfile
 import numpy as np
@@ -46,13 +48,19 @@ def main():
     ap.add_argument("--iowa", required=True)
     ap.add_argument("--render", default="build/stringmodel_render")
     ap.add_argument("--offsets", default="2,4,6", help="semitones above each open string (synth)")
+    ap.add_argument("--cache", help="json file for the recordings' levels (written if missing)")
     a = ap.parse_args()
     inst = INSTRUMENTS[a.instrument]
     opens, names = OPEN_STRINGS[a.instrument]
     offs = [int(o) for o in a.offsets.split(",")]
     real = {(s, d): [] for s in range(4) for d in VEL}
     d0 = os.path.expanduser(a.iowa)
-    for f in sorted(os.listdir(d0)):
+    cached = a.cache and os.path.exists(a.cache)
+    if cached:
+        for k, v in json.load(open(a.cache)).items():
+            s_, d_ = k.split(":")
+            real[(int(s_), d_)] = v
+    for f in (sorted(os.listdir(d0)) if not cached else []):
         info = iowa.parse(f)
         if not info or info[2] not in VEL:
             continue
@@ -62,6 +70,8 @@ def main():
                 continue
             m0, m1 = t0 + 0.3 * (t1 - t0), t0 + 0.7 * (t1 - t0)
             real[(s, dyn)].append(db(x[int(m0 * sr):int(m1 * sr)]))
+    if a.cache and not cached:
+        json.dump({f"{s_}:{d_}": v for (s_, d_), v in real.items()}, open(a.cache, "w"))
     syn = {(s, d): [synth_level(a.render, inst, s, opens[s] + o, VEL[d]) for o in offs] for s in range(4) for d in VEL}
     med = lambda v: float(np.median(v)) if v else float("nan")
     print("per string, first fifth: pp and mf re ff (synth / recordings, dB), notes counted in the recordings")

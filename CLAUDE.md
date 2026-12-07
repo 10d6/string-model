@@ -126,7 +126,8 @@ python3 tools/fundamental_strength.py --instrument bass --data ~/data/phil-bass/
 python3 tools/iowa.py ~/data/iowa/bass/wav/arco/*.wav   # the Iowa bass layouts (2012 singles: labelled by pitch, not name)
 python3 tools/partial_q.py --instrument bass --iowa ~/data/iowa/bass/wav/pizz,~/data/iowa/bass-runs/wav/pizz --dyn mf,ff --cache ~/data/pq_krutz.json   # bass losses (refits reuse the cache: ~1 min)
 python3 tools/calibrate_force.py --instrument bass; python3 tools/window_map.py --instrument bass --vb 0.05,0.1,0.2   # the bass's windows
-python3 tools/dynamic_range.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco   # pp/mf re ff per string, string balance (8 min)
+python3 tools/dynamic_range.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco --cache ~/data/dr_bass_runs.json   # pp/mf re ff per string, string balance (8 min; ~1 min once cached)
+python3 tools/attack_doubling.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco [--json a.json]   # period-doubled attacks and the held tone's regularity per string/dynamic vs the Iowa runs (6 min the first time, then ~10 s; --compare a.json b.json; cello: --iowa ~/data/iowa/cello/wav/arco)
 python3 tools/wolf_check.py --instrument bass --simple --string 1 --notes 41-43 --param body.coupling=2   # the bass's wolf (none at coupling 1; the Wolfy preset is 2)
 python3 tools/pizz_decay.py --iowa ~/data/iowa/bass/wav/pizz,~/data/iowa/bass-runs/wav/pizz --cache ~/data/pizz_krutz.json --quiet   # bass pizzicato's two-stage decay: open and stopped by pitch (7 min, then ~1 min cached)
 python3 tools/radiation_target.py --iowa ~/data/iowa/bass/wav/arco build/stringmodel_render - 3   # bass radiation residual (and bass-runs; data/README.md has the target's recipe)
