@@ -964,6 +964,43 @@ played notes at 2 / 4 kHz 6.0 / 5.6 dB (5.0 / 4.8), the KB's cello 1.2–3.2;
 a wider treble stereo (`radiation_lab`: L/R difference above 4 kHz 6–7.5 dB,
 was 2–4).
 
+## Unsteady takes (December 2026, `tools/take_quality.py`)
+
+The owner heard Iowa takes drift in pitch, slip, and wander between ponticello and tasto.
+`take_quality.py` measures each take's held part (pitch tracked, 20 ms frames): its pitch re
+the label, drift (the pitch smoothed over 250 ms, max − min), wobble, glitches (sudden level
+drops or 2–8 kHz bursts) and wander (sd of the treble tilt, 2–6 kHz re 0.2–1 kHz). A take is
+flagged at |pitch| > 60 cents, drift > 25 cents, glitch > 1/s or wander > 3 dB.
+
+| source | takes | drift median / p90 (cents) | wander median / p90 (dB) | flagged |
+|---|---|---|---|---|
+| bigcat cello (curated) | 136 | 5.3 / 13.0 | 1.4 / 2.3 | 6 % |
+| Iowa cello | 201 | 10.4 / 22.6 | 1.5 / 2.6 | 11 % |
+| Iowa viola 2012 / pre-2012 | 83 / 135 | 8.4 / 16.6, 5.1 / 17.6 | 1.1 / 2.4, 0.9 / 2.1 | 13 % / 9 % |
+| Iowa bass 2012 / runs | 100 / 273 | 7.8 / 22.1, 10.3 / 24.4 | 1.8 / 2.9 | 16 % / 21 % |
+
+The synth's own wander is ~0.3 dB: far steadier than any recording (a performer's habit
+still to model). The Iowa players drift about twice as much as bigcat's; their tone colour
+wanders no more once a note is cut where its bow comes off (the treble falls first: the
+first version, cutting on level alone, read 3.3 dB and flagged 69 % of the Iowa cello).
+
+What it changed:
+- `tools/iowa.py`: a 2012 bass single is labelled by its held pitch, not its first frames
+  (an attack settling a semitone above where it starts was named low: sulA.A2 read as G2,
+  sulA.Ab3 as F#3; 12 of 100 notes moved).
+- `bow_noise.py --screen` (with `--rows` to reuse a run's measurements) and
+  `make_onsets_iowa.py --screen` skip flagged takes. Refitted from screened takes: the noise
+  tables' audible cells (above −60 dB) moved by a median of −0.3 to −0.4 dB (cello, viola,
+  bass; at most 2.2, 4.0 and 10.6 dB, the last the bass G's soft 125 Hz band, −68 → −57); the
+  viola onsets changed five clips (C#6–Bb6 on the A string), the per-string onset levels
+  unchanged (`onset_level.py`). Renders change 41–58 dB under the signal: the fits were
+  already robust (medians over many takes, harmonics tracked along the drifting pitch).
+  The violin bit-identical.
+
+Lesson: unsteady references mostly cost in listening, not in fits made of medians. Prefer
+curated takes (bigcat, VSCO, Philharmonia for measuring) as the sound to aim at; keep Iowa
+for what only an anechoic recording gives (the body, plucks' decays), screened.
+
 ## The bass E at a fast bow (December 2026)
 
 The E had no Helmholtz window at a fast bow (string_lab, beta 0.09: multiple

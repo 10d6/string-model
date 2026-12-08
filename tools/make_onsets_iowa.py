@@ -24,7 +24,7 @@ string at pp, mf and ff, one note after another with gaps. Where a note is missi
    fifth, or a click) are replaced by the nearest good take at the same dynamic (the note's other take first).
 
     python3 -I tools/make_onsets_iowa.py ~/data/iowa/viola-pre2012/wav/arco model/data/ViolaOnsets.h
-            [--single ~/data/iowa/viola/wav/arco] [--wav DIR]
+            [--single ~/data/iowa/viola/wav/arco] [--wav DIR] [--screen]
 """
 import argparse
 import os
@@ -126,7 +126,11 @@ def main():
     ap.add_argument("header")
     ap.add_argument("--single", default="")
     ap.add_argument("--wav", default="")
+    ap.add_argument("--screen", action="store_true",
+                    help="leave out unsteady takes (tools/take_quality.py on each clip's held part)")
     a = ap.parse_args()
+    if a.screen:
+        import take_quality as TQ
     pool = {}  # (midi, string, dyn) -> clip of the recording (the first take found)
     for d, tag in [(a.runs, "runs"), (a.single, "2012")]:
         if not d:
@@ -138,6 +142,11 @@ def main():
             for m, sl, dyn, clip in found:
                 if tag == "2012" and any(k[0] == m and k[2] == dyn for k in pool):
                     continue  # the runs' player first
+                if a.screen:
+                    fl = [f_ for f_ in TQ.flags(TQ.measure(clip, SR, m, PRE_CUT, len(clip) / SR)) if f_ != "short"]
+                    if fl:
+                        print(f"{f}: {m} {dyn} left out ({', '.join(fl)})", file=sys.stderr)
+                        continue
                 pool.setdefault((m, sl, dyn), (clip, tag, f))
             print(f"{f}: {len(found)} notes {[n[0] for n in found]}", file=sys.stderr)
 

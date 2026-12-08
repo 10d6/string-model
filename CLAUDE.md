@@ -109,11 +109,12 @@ python3 tools/attack_sustain.py --phil ~/data/phil-cello/wav --bigcat ~/data/big
 python3 tools/attack_sustain.py --compare a.json b.json        # two builds: what moved, per register and dynamic
 python3 -I tools/make_onsets.py ~/data/bigcat model/data/CelloOnsets.h   # the cello's recorded onsets (bigcat, CC0)
 python3 -I tools/onset_level.py ~/data/bigcat      # the onsets' noise-to-tone ratio vs the recordings (fits InstrumentDef::onsetGain)
-python3 -I tools/bow_noise.py --iowa ~/data/iowa/cello/wav/arco --bigcat ~/data/bigcat   # the held tone's noise per string/dynamic/band vs the recordings (7 min; --header regenerates data/CelloBowNoise.h, then refit bowNoiseTrimDb)
+python3 tools/take_quality.py --instrument cello --iowa ~/data/iowa/cello/wav/arco --bigcat ~/data/bigcat --list   # each take's steadiness: pitch, drift, slips, wandering tone (EVALUATION.md "Unsteady takes"; the fitting tools' --screen skips flagged takes)
+python3 -I tools/bow_noise.py --iowa ~/data/iowa/cello/wav/arco --bigcat ~/data/bigcat --screen   # the held tone's noise per string/dynamic/band vs the recordings (7 min; --header regenerates data/CelloBowNoise.h, then refit bowNoiseTrimDb)
 python3 tools/attack_sustain.py --instrument viola --phil ~/data/phil-viola/wav --iowa ~/data/iowa/viola-pre2012/wav/arco --json a.json   # viola attacks and sustains (2.5 min)
-python3 -I tools/make_onsets_iowa.py ~/data/iowa/viola-pre2012/wav/arco model/data/ViolaOnsets.h --single ~/data/iowa/viola/wav/arco   # the viola's recorded onsets (the Iowa violas)
+python3 -I tools/make_onsets_iowa.py ~/data/iowa/viola-pre2012/wav/arco model/data/ViolaOnsets.h --single ~/data/iowa/viola/wav/arco --screen   # the viola's recorded onsets (the Iowa violas)
 python3 -I tools/onset_level.py --instrument viola ~/data/iowa/viola-pre2012/wav/arco   # the viola onsets' level vs the Iowa runs (fits onsetGain, onsetTrimDb; 20 s)
-python3 -I tools/bow_noise.py --instrument viola --iowa ~/data/iowa/viola/wav/arco,~/data/iowa/viola-pre2012/wav/arco   # viola held-tone noise (--header model/data/ViolaBowNoise.h)
+python3 -I tools/bow_noise.py --instrument viola --iowa ~/data/iowa/viola/wav/arco,~/data/iowa/viola-pre2012/wav/arco --screen   # viola held-tone noise (--header model/data/ViolaBowNoise.h)
 python3 tools/partial_q.py --instrument viola --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz --dyn mf,ff   # viola losses vs both Iowa violas
 python3 tools/pizz_decay.py --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz   # viola pizzicato's two-stage decay
 python3 tools/radiation_target.py --iowa ~/data/iowa/viola/wav/arco build/stringmodel_render - 3   # viola radiation residual (every half octave within ~±3 dB)
@@ -133,7 +134,7 @@ python3 tools/pizz_decay.py --iowa ~/data/iowa/bass/wav/pizz,~/data/iowa/bass-ru
 python3 tools/radiation_target.py --iowa ~/data/iowa/bass/wav/arco build/stringmodel_render - 3   # bass radiation residual (and bass-runs; data/README.md has the target's recipe)
 python3 tools/brightness_spread.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco   # the bass's pp->ff colour vs the Krutz runs (InstrumentDef::tiltDb)
 python3 tools/attack_sustain.py --instrument bass --phil ~/data/phil-bass/wav --iowa ~/data/iowa/bass-runs/wav/arco --json a.json   # bass attacks and sustains by register (10 min; the swell)
-python3 -I tools/bow_noise.py --instrument bass --iowa ~/data/iowa/bass/wav/arco,~/data/iowa/bass-runs/wav/arco   # bass held-tone noise (20 min; --header model/data/BassBowNoise.h, then refit bowNoiseTrimDb)
+python3 -I tools/bow_noise.py --instrument bass --iowa ~/data/iowa/bass/wav/arco,~/data/iowa/bass-runs/wav/arco --screen   # bass held-tone noise (20 min; --header model/data/BassBowNoise.h, then refit bowNoiseTrimDb)
 python3 tools/treble_crest.py --data ~/data/phil-bass/wav [render ...]   # how click-like the bass's treble is per note vs the Philharmonia (after changing the radiation's patterns)
 python3 tools/release_decay.py [render ...]   # how fast a bass note dies after the release vs the Iowa singles' untrimmed tails (the Philharmonia's are faded)
 

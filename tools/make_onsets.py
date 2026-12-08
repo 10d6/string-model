@@ -104,7 +104,7 @@ def track_f0(x, f_guess, hop=0.0025):
                 est.append((j + d) * SR / nfft / k)
                 wt.append(S[j])
         times.append((i + n / 2) / SR)
-        f0s.append(np.average(est, weights=wt) if est else np.nan)
+        f0s.append(np.average(est, weights=wt) if est and sum(wt) > 0 else np.nan)
     times, f0s, lev = map(np.array, (times, f0s, lev))
     f0s[lev < lev.max() - 40] = np.nan
     ok = np.isfinite(f0s)
