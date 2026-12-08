@@ -117,6 +117,7 @@ class Instrument {
     for (int s = 0; s < 4; ++s) {
       str_[s].prepare(fs_, def_->lowestHz);
       str_[s].setDef(def_->strings[s], def_->loss);
+      str_[s].setSlipDrop(def_->hFloor);
       LossDef lv = def_->loss;
       // The vertical polarisation decays vertT60 x slower; its treble
       // vertHighT60 x (0: as the low end), and the finger's low loss

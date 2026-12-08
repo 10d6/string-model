@@ -41,6 +41,7 @@ Stats run(int s, float note, float vb, float fb, float beta, FrictionModel model
   str.prepare(kFs, std::min(60.f, labInstrument().lowestHz));
   const InstrumentDef& inst = labInstrument();
   str.setDef(inst.strings[s], inst.loss);
+  str.setSlipDrop(inst.hFloor);
   tuneFriction(str);
   if (std::getenv("LAB_HEAT")) str.thermal.heatScale = static_cast<float>(std::atof(std::getenv("LAB_HEAT")));
   if (std::getenv("LAB_TDROP")) str.thermal.tDrop = static_cast<float>(std::atof(std::getenv("LAB_TDROP")));
@@ -153,6 +154,7 @@ int main(int argc, char** argv) {
         str.prepare(kFs, std::min(60.f, labInstrument().lowestHz));
         const InstrumentDef& inst = labInstrument();
         str.setDef(inst.strings[s], inst.loss);
+        str.setSlipDrop(inst.hFloor);
         tuneFriction(str);
         const bool stopped = static_cast<int>(note) != inst.strings[s].openNote;
         str.setGeometry(hz, hz, beta, stopped);

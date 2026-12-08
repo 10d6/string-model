@@ -114,9 +114,9 @@ inline const InstrumentDef& bass() {
         // (F ~ Z0^1.47 across the bass's strings): the heavier strings a little
         // more (calibrate_force.py, 11.2: 1.2 on the E left its ff raucous).
         {1.55f, 1.3f, 1.13f, 1.f},
-        {0.4f, 0.3f, 1.0f, 0.8f},  // ff lift (calibrate_force.py): the D and G need more at ff (their fast bows), the A less
-        {-0.3f, -0.2f, 0.f, 0.f},  // pp lift (calibrate_force.py): the E's and A's pp windows lie a little below the law's force
-        {26.f, 22.f, 17.f, 14.f},  // open-string allowance (open_strings.py --instrument bass, 11.2): the heavy strings flatten most
+        {1.0f, 0.9f, 1.6f, 1.4f},  // ff lift (calibrate_force.py): the D and G need more at ff (their fast bows), the A less; 11.x +0.6 (the faster ff bow)
+        {-0.3f, -0.4f, 0.f, 0.f},  // pp lift (calibrate_force.py): the E's and A's pp windows lie a little below the law's force
+        {15.f, 12.f, 14.f, 11.f},  // open-string allowance (open_strings.py --instrument bass, 11.2; 11.x: 26/22/17/14 -> these, the slip drop flattens less): the heavy strings flatten most
         // The radiation target (11.4): the library curve below 800 Hz plus the
         // Modelled output's residual there, the Pickup's measure above (both
         // against the Iowa Krutz singles and runs, averaged; tools/combine_target.py,
@@ -162,8 +162,11 @@ inline const InstrumentDef& bass() {
     // the Krutz bass brightens only +1.3 / +1.4 dB at 2-4 / 4-8 kHz from pp to
     // ff (bass doc §7.2: no brightening), the violin's 5 dB tilt gave +2.5 /
     // +4.4; 1 dB gives +1.0 / +1.6 (0: +0.6 / +0.8; 2: +1.4 / +2.3). The low
-    // end's share moves as the recordings' (-0.3 vs -0.5 / -0.3).
-    b.tiltDb = 1.f;
+    // end's share moves as the recordings' (-0.3 vs -0.5 / -0.3). 11.x: with
+    // the bass's own dynamics law the faster ff bow brightens by itself:
+    // 0.5 dB gives +1.1 / +1.7, the low end -2.1 / -1.3 (recordings -0.5 /
+    // -0.3; the tilt barely moves it: the ff bow's own spectrum).
+    b.tiltDb = 0.5f;
     // Radiation (bass doc §8): omnidirectional to ~200 Hz, a body ~1.1 m tall;
     // below 200 Hz strongest low and to the front, 200-750 Hz near +11
     // degrees, above 750 Hz to the front and up (Pätynen & Lokki). The
@@ -234,6 +237,23 @@ inline const InstrumentDef& bass() {
     // the Krutz runs' pp/mf re ff and string balance (tools/dynamic_range.py:
     // E -9.1 / -4.2, +3.0 re the G; recordings -8.6 / -3.5, +3.1). The D and
     // G keep the full noise (clean at it: 0 of 46) [T].
+    // The slip drop (hFloor 0.6, MODEL.md "The bass's slip drop") then gave
+    // the E and A windows at a fast bow (0.22 m/s: beta 0.11-0.2 from 2-14 N
+    // up; before, 25-80 N near the bridge and none beyond beta 0.13), so the
+    // bass now plays the bass doc's recipe (§6.5) instead of the violin's
+    // law: its own v_b / beta law (ratioA, ratioB) and speed (5 cm/s x
+    // e^(2d)), at velocities 45 / 80 / 110 v_b 0.11 / 0.16 / 0.22 m/s and
+    // beta ~0.15 / 0.13 / 0.11 (clamped to betaCeil). The level law is only
+    // the string balance now (no slope; levelTrimDb +4.2 dB on all four, so
+    // ff stays as loud as before, pizzicato untouched). Measured (11.x):
+    // pp / mf re ff E -9.0 / -4.2, A -8.9 / -4.1, D -7.8 / -4.1, G -9.0 /
+    // -4.2 dB (Krutz runs -8.6 / -3.5, -7.8 / -3.9, -9.5 / -3.2, -9.8 /
+    // -2.2; the D and G had half that range); ff balance re the G +2.9, +1.9,
+    // +1.1 (+3.1, +1.9, +1.0); calibrate_force.py mean margin 0.57 at
+    // d 0.3-0.9, all straddling 0 (d 0: one-step misses on five notes, as
+    // before); f - p brightening at 2-4 / 4-8 kHz +1.1 / +1.7 dB (Krutz
+    // +1.3 / +1.4; before -0.1 / 0.0), tiltDb 1 -> 0.5; no period-doubled
+    // attack (attack_doubling.py: 0 of 42).
     // The text below is the earlier fit, kept for its measurements.
     // The playability assistant on these strings (11.2; tools/calibrate_force.py
     // --instrument bass, the stick test, and tools/window_map.py --instrument
@@ -266,11 +286,13 @@ inline const InstrumentDef& bass() {
     b.forceZExp = 1.0f;
     b.bodyForceK = 4.f;
     b.vbPP = 0.05f;
-    b.vbGrowth = 2.1f;
+    b.vbGrowth = 2.0f;
+    b.ratioA = 0.24f;
+    b.ratioB = 2.87f;
     {
-      const float floorA[4] = {0.07f, 0.06f, 0.045f, 0.035f}, floorB[4] = {0.f, 0.2f, 0.1f, 0.1f}, ceil[4] = {0.15f, 0.15f, 0.12f, 0.12f};
-      const float vbMax[4] = {0.12f, 0.15f, 0.3f, 0.3f}, ppScale[4] = {2.f, 2.f, 1.4f, 1.4f};
-      const float levelSlope[4] = {24.f, 22.f, 0.f, 0.f}, levelTrim[4] = {4.5f, 2.7f, 0.f, 0.f};
+      const float floorA[4] = {0.07f, 0.06f, 0.045f, 0.035f}, floorB[4] = {0.f, 0.2f, 0.1f, 0.1f}, ceil[4] = {0.17f, 0.17f, 0.13f, 0.15f};
+      const float vbMax[4] = {0.25f, 0.25f, 0.3f, 0.3f}, ppScale[4] = {1.f, 1.f, 1.f, 1.f};
+      const float levelSlope[4] = {0.f, 0.f, 0.f, 0.f}, levelTrim[4] = {2.3f, 0.3f, 3.3f, 4.2f};
       for (int s = 0; s < 4; ++s) {
         b.betaFloorA[s] = floorA[s];
         b.betaFloorB[s] = floorB[s];
@@ -282,13 +304,17 @@ inline const InstrumentDef& bass() {
         b.levelTrimDb[s] = levelTrim[s];
       }
     }
+    b.hFloor = 0.6f;  // the E's window at 0.25 m/s (MODEL.md "The bass's slip drop")
     b.limitBeta = true;
     // The bow's flattening of stopped notes (Intonation Style 0, no vibrato,
     // held 0.9-1.9 s, velocities 45 / 80 / 110): E -9 / -15 / -22 cents, A
     // -4 to -5, D -1 to -5, G ~0. The player hears it and stops the note a
-    // little higher (only while bowed), as on the cello's C [T].
+    // little higher (only while bowed), as on the cello's C [T]. With the
+    // slip drop and the lighter, further bow (11.x) the E flattens ~10 cents
+    // less: refitted so each string averages ~0 over the three velocities
+    // (E -6 to +4, A -2 to +4, D -3 to +4, G within 1 cent).
     {
-      const float t[4] = {14.f, 4.5f, 3.f, 0.f};
+      const float t[4] = {4.f, 3.f, 2.f, 0.f};
       for (int i = 0; i < 4; ++i) b.stoppedTuneCents[i] = t[i];
     }
     // The Wolf Eliminator acts on T1 (92 Hz, F#2), the bass's most mobile
@@ -318,7 +344,7 @@ inline const InstrumentDef& bass() {
     // basses' noise per band: 25 [T]. The E at mf and ff is already noisier
     // than the recordings (its raucous starts), so its table adds ~nothing.
     b.bowNoise = &bassBowNoise();
-    b.bowNoiseTrimDb = 25.f;
+    b.bowNoiseTrimDb = 23.7f;  // 11.x: 25 -> 23.7, the held tone measured +1.3 dB over the recordings with the slip drop
     return b;
   }();
   return d;
