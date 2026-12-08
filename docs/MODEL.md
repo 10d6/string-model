@@ -566,6 +566,13 @@ radiation; 8.6 attacks and the hand):
   Modelled 1.5 dB above it at 300 Hz-5 kHz, as on the violin. The room
   (`room_power.py --instrument cello`): each Space's wet/direct power about
   half what it was, the front now louder than the sphere's mean.
+- **smoothShare 0.4 → 0.1** (December 2026; docs/EVALUATION.md "The cello's
+  buzz"): the smooth share's same-sign residues made each slip's treble one
+  click per period (crest above 1 kHz 12-15 dB, the Iowa and bigcat cellos
+  8-11), heard as buzz on C3-A3, as the bass's rattle before 11.6. At 0.1 the
+  crest is within 1-2 dB of both cellos, and the owner rated C3-A3 buzzy 3,
+  real 7 (was 6, 5). Paid for with the note-to-note spread above (2 / 4 kHz
+  6.0 / 5.6 dB, was 5.0 / 4.8) and a wider treble stereo.
 
 **The viola** (Phase 10; docs/PLAN.md "Phase 10: the viola"; research:
 instrument-research `viola_modelling_data.md`, "viola doc"). 10.1 is the

@@ -926,3 +926,40 @@ recordings (violin 5/1/7 vs 4/1/7; viola 4/2/8 vs 7/5/6) and the bass clearly
 below (7/3/5 vs 3/2/9), which pointed at the bass. On shared pitches the synth's
 cello (C3–F3) rated buzzier than the real cello (6 vs 2): its harmonics 16–40
 are 7.6 dB stronger there. Not yet looked at.
+
+## The cello's buzz (December 2026)
+
+On shared pitches the owner rated the synth's cello on C3–F3 buzzier than the
+Iowa cello (round 4: buzzy 6 against 2). Round 5 tested two suspects, a held
+tone that repeats too exactly (a 5 % bow-force wobble, KB §3.5) and a treble
+3–8 dB brighter than the Iowa cello (Brilliance −4 dB): the owner heard no
+difference between any of them (buzzy 6 throughout). The bigcat cello is
+brighter than the synth, so brightness was the two recordings' disagreement,
+not the synth's error.
+
+The two cellos agree on the treble's shape: a sharp click per period in the
+synth, a burst in both recordings. Crest above 1 kHz (dB, median; recording /
+smoothShare 0.4 / 0.2 / 0.1):
+
+| | C2–B2 | C3–B3 | C4–B4 |
+|---|---|---|---|
+| Iowa | 10.0 / 14.9 / 12.9 / 10.9 | 9.2 / 12.2 / 10.7 / 10.0 | 7.7 / 10.7 / 9.5 / 8.9 |
+| bigcat | 10.9 / 15.6 / 13.9 / 12.3 | 8.5 / 13.5 / 12.1 / 10.5 | 8.0 / 10.0 / 9.0 / 8.2 |
+
+Round 6 (rough / buzzy / real; both cellos hidden among the clips):
+
+| | now (0.4) | 0.2 | 0.1 | Iowa | bigcat |
+|---|---|---|---|---|---|
+| C3 E♭3 F♯3 A3 | 4 / 6 / 5 | 4 / 6 / 5 | **4 / 3 / 7** | 6 / 4 / 6 | 7 / 7 / 5 |
+| C2 E♭2 F♯2 A2 | 5 / 6 / 5 | 5 / 6 / 5 | 5 / 6 / 4 | 7 / 4 / 6 | 6 / 4 / 6 |
+
+So smoothShare 0.1 (as the bass's in 11.6). The C string's notes didn't move
+and both recordings beat every version there: still open. The owner finds
+neither recorded cello convincing as "real"; they serve as references for
+buzz and roughness, not for realism.
+
+Costs: `radiation_target.py --iowa` worst half octave −5.5 dB (main −4.4; the
+bands at 70–400 Hz ~1 dB lower); `radiation_lab directivity` spread across
+played notes at 2 / 4 kHz 6.0 / 5.6 dB (5.0 / 4.8), the KB's cello 1.2–3.2;
+a wider treble stereo (`radiation_lab`: L/R difference above 4 kHz 6–7.5 dB,
+was 2–4).
