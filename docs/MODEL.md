@@ -506,13 +506,39 @@ radiation; 8.6 attacks and the hand):
     soft 58 → 10 ms; the attacks' aperiodicity nearer both recordings in most registers
     (thumb position now 6 dB over). Not reached: G2–B2 (bigcat's onsets there are among its
     quietest, and what's left is the model's own harmonics darkening through the swell, the
-    string's speed and contact point: a change of its own). The violin has no onsets (none
+    string's speed and contact point: a change of its own). The violin had no onsets (none
     recorded yet): bit-identical.
   - Then the cello's swell depths ×0.35/0.75 (the owner, by ear: the onsets alone were
     masked by a first 80 ms 15-20 dB under the note): the treble's lag is gone on every
     string, the first 60 ms between the two cellists; the attacks' aperiodicity now runs
     over the recordings on loud notes (EVALUATION.md).
   - The viola has its own (10.8, from the Iowa violas): MODEL.md "The viola".
+  - The violin has its own since the Good-sounds PR: "The violin's recorded onsets" below.
+- **The violin's recorded onsets** (`tools/make_onsets_gs.py`, `model/data/ViolinOnsets.h`):
+  until now the violin had none (no CC0 violin onsets; the owner found the Iowa players'
+  attacks not useful on their own). The clips are made as the cello's and viola's, from the
+  Good-sounds dataset (MTG/UPF: professional teachers in a studio, close Neumann, notes rated
+  good; `tools/goodsounds.py`, docs/EVALUATION.md "Good-sounds"):
+  - Laia's good notes (73, G3-G6, about mf, one take per note, A = 442 Hz). Raquel's reference
+    notes have the same median scratch but vary more and their pitch is still settling
+    20-60 ms in (median 17 cents off the held note, Laia's 6): the wandering the owner disliked
+    in Iowa. One player, one violin.
+  - The bank: 13 notes a minor third apart, G3-G6, one layer (mf, velocity 80: the only
+    dynamic the set labels), the note and the semitone above in the two bow slots, so
+    repeated notes alternate. A take that starts with a tap or a breath is cut past it (the
+    onset must hold within 25 dB of the peak for 100 ms). Three takes with clicks give way to
+    a neighbour (G3, G#3, A#3 → B3). 0.17 MB.
+  - Level: per string from `onset_level.py --instrument violin` (the onset 40-120 ms in, re
+    its note, against the same takes): trims G −5.8, D +3.0, A +1.9, E +0.6 dB. Then
+    `onsetGain` 0.25, 6 dB under that match: the model's attack was already as aperiodic as
+    Laia's in its first 80 ms (its own irregular slipping before Helmholtz motion), and at the
+    matched level the clips added their scratch on top: 6-11 dB over hers above C4
+    (`attack_sustain.py --goodsounds`); at 0.25 0-4 dB over [T]. Bow Catch (0-2) still
+    scales it: 2 is the level match.
+  - The one layer plays at every velocity: a clip keeps its noise-to-tone ratio, so pp and ff
+    attacks are as scratchy re their notes as mf (the recordings' ff is scratchier: a
+    layered set would need labelled dynamics).
+  - The cello, viola and bass render bit-identical.
 - The hand (8.6): thumb position from the octave up (the thumb across the
   strings; thumb to third finger a fourth, a semitone back; shifts down land
   three above the new place). `instrument_lab hand 3 24` (a two-octave

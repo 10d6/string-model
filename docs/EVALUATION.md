@@ -1051,3 +1051,74 @@ The research's own Schelleng table (scaled from a cello D with the cello's
 bridge resistance) predicted a narrow E window, and the model agreed, so the
 missing window looked like physics; the classic curve showed the string could
 hold Helmholtz there, which pointed at the friction.
+
+## Good-sounds (December 2026)
+
+The owner found the Iowa players' tone wandering without purpose and their attacks not useful
+on their own. Good-sounds (MTG, Universitat Pompeu Fabra; Zenodo 4588740) is a second source
+for the violin and cello: single notes by professional teachers in the UPF/Phonos studio,
+48 kHz, A = 442 Hz, each rated good or deliberately bad (bad attack, pressure, bounce,
+ponticello, tasto, swells), some recorded on two or three microphones at once (a close
+Neumann, an AKG to the side, an iPhone). The cello's open strings are labelled by bow speed
+(slow, medium, fast) and contact point (tasto, middle, ponticello). `tools/goodsounds.py`
+reads it.
+
+**Licence.** The Zenodo record's rights field and UPF's own 2025 re-release (CORA,
+10.34810/DATA2314, violin and cello among five instruments) say CC BY 4.0; the Zenodo
+description's text says CC BY-NC 4.0. The violin's onsets ship from it (CC BY: attribute in
+the release notes and LICENSES.md). Before a commercial release, get MTG's confirmation that
+CC BY applies (or replace the clips).
+
+**Fetching** (the workspace can reach Zenodo; the whole zip is 14 GB, so read members by
+HTTP range requests): the metadata (`sounds.json`, `takes.json`, `packs.json`) from the
+record, then e.g. `good-sounds/sound_files/violin_laia_improvement_recordings/neumann/*.wav`
+into `~/data/goodsounds/` (the layout `goodsounds.py` expects). Packs used: violin
+`violin_raquel_reference` (mf, Neumann + AKG), `violin_laia_improvement_recordings`
+(Neumann); cello `cello_margarita_reference`, `cello_nico_improvement_recordings`.
+
+**Compared with the Iowa cello** (reference notes, middle of the held part; Iowa by
+`iowa.py`):
+
+| | level wobble (dB, detrended) | vibrato |
+|---|---:|---|
+| Good-sounds cello / violin (Neumann) | 0.43 / 0.39 | almost none (±2-3 cents) |
+| Iowa cello pp / mf / ff | 2.64 / 2.29 / 0.99 | none |
+
+The Good-sounds noise floor is ~40 dB under the note (a studio); Iowa's silences are gated,
+so its floor can't be read. Dynamics: the violin's good notes are all mf (or unlabelled);
+the cello's reference notes mf, its open strings p/mf/f. So Iowa stays the source for
+dynamics, losses and pizzicato, and the only anechoic one for radiation.
+
+**Microphone to microphone** (the same performance, AKG to the side re the close Neumann,
+third-octave bands of the held part, re 0.4-3 kHz; median over notes [interquartile range
+across notes]): the cello 0 to −3 dB up to 1.3 kHz, −2.6 [4.6] at 4 kHz, −4.8 [6.9] at
+6.3 kHz, −7.8 [5.7] at 8 kHz; the violin within ±2.5 dB below 1.3 kHz, −4.5 [5.8] at
+1.6 kHz, −7.5 [6.8] at 2.5 kHz, −5.5 [7.4] at 3.2 kHz. Moving the microphone moves a band by
+more than the ±3 dB the radiation targets are held to: a single-mic target fits that mic's
+place as much as the instrument.
+
+**The two violinists' attacks** (0-40 / 40-120 ms residual re the harmonics, and the pitch
+20-60 ms in re the held note; quartiles over notes): Raquel −13.9 / −9.8 / −1.0 dB, −24.9 /
+−21.4 / −16.1 dB, 5 / 17 / 32 cents; Laia −16.4 / −12.6 / −10.8, −25.1 / −22.4 / −19.3,
+3 / 6 / 13 cents. Same median, Raquel more variable and still settling in pitch. The
+onsets come from Laia (MODEL.md "The violin's recorded onsets").
+
+**The violin's attacks against Laia** (`attack_sustain.py --instrument violin --goodsounds
+~/data/goodsounds`, her 73 notes, synth − recording, median by register; scratch = the first
+80 ms' aperiodicity, full band / above 2 kHz):
+
+| Bow Catch (onsetGain 0.25 at 1) | G3-B3 | C4-B4 | C5-B5 | C6-B6 |
+|---|---|---|---|---|
+| none (main) | +3.3 / +2.9 | −0.6 / −0.7 | −2.0 / −1.6 | −1.7 / −2.1 |
+| 2 (the 40-120 ms level match) | +4.4 / +4.7 | +6.3 / +9.5 | +8.3 / +10.6 | +7.9 / +3.9 |
+| 1 (default) | +3.8 / +3.1 | +3.8 / +4.7 | −0.6 / +2.6 | +2.7 / +1.5 |
+| 0.5 | +3.4 / +3.0 | +1.0 / +1.4 | −1.4 / 0.0 | +0.1 / −0.7 |
+
+Against both players (141 notes, Bow Catch 2 → none): the attack's treble re its sustain
+(bright) and the first 60 ms (early) barely move. Their rise is slow: 190-290 ms to within
+3 dB of the held level against the synth's ~80 ms (the swell, fitted to the Philharmonia
+violinist); left, as a difference between players.
+
+Lesson: an onset level fitted in one window (40-120 ms, where the note is up) can overshoot
+in another (0-80 ms), because the synth's own attack is already aperiodic there. Check the
+aperiodicity of the first 80 ms as well as the level.

@@ -102,6 +102,14 @@ details: [MODEL.md](MODEL.md).
    next.
 3. Phase 7c (close mics: near field, bow-noise source, mic types and
    proximity, presets) when the owner asks for it.
+4. **Good-sounds** (docs/EVALUATION.md "Good-sounds"; the owner prefers its
+   playing to Iowa's): the violin's recorded onsets (done, the Good-sounds
+   PR); then the cello's attacks against it (its onsets and swell, now from
+   bigcat and Iowa); a second cello for the radiation target (Iowa and
+   Good-sounds averaged, the two mics' difference as the tolerance); its
+   repeated takes and two-mic pairs as yardsticks in `perceptual.py`; the
+   cello's open strings (bow speed x contact point) against the model's own;
+   the violin's held-tone bow noise (it has none: `BowNoise.h`).
 
 ## Waiting on synthkit
 

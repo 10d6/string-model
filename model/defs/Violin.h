@@ -4,11 +4,37 @@
 #pragma once
 
 #include "../InstrumentDef.h"
+#include "../data/ViolinOnsets.h"
 #include "../data/ViolinRadiation.h"
 
 namespace sm {
 
-inline const InstrumentDef& violin() {
+// The Good-sounds violin's onsets (MTG/UPF, CC BY 4.0; tools/make_onsets_gs.py):
+// the notes it rates good, close microphone, one (mf) layer.
+inline const OnsetBank& violinOnsets() {
+  static const OnsetBank b = [] {
+    OnsetBank o;
+    o.data = violin_onsets::kData;
+    o.scale = violin_onsets::kScale;
+    o.hz = violin_onsets::kHz;
+    o.midi = violin_onsets::kMidi;
+    o.dynVel = violin_onsets::kDynVel;
+    o.env = violin_onsets::kEnv;
+    o.envLen = violin_onsets::kEnvLen;
+    o.envRate = static_cast<float>(violin_onsets::kEnvRate);
+    o.notes = violin_onsets::kNotes;
+    o.dyns = violin_onsets::kDyns;
+    o.bows = violin_onsets::kBows;
+    o.len = violin_onsets::kLen;
+    o.pre = violin_onsets::kPre;
+    o.rate = static_cast<float>(violin_onsets::kRate);
+    return o;
+  }();
+  return b;
+}
+
+// The violin's data before its recorded onsets (set in violin() below).
+inline const InstrumentDef& violinBase() {
   // Z0 = mu*c from mid-range values of KB §2.1; ZR ~ 3.5 Z0 [T]
   // (cello D measured ZR/ZT ~ 3.3, KB §2.4).
   static const InstrumentDef d{
@@ -70,6 +96,25 @@ inline const InstrumentDef& violin() {
       {1.f, 1.f, 0.7f, 0.f},
       0.12e-3f,  // [T]
   };
+  return d;
+}
+
+inline const InstrumentDef& violin() {
+  static const InstrumentDef d = [] {
+    InstrumentDef v = violinBase();
+    // Recorded onsets (MODEL.md "The violin's recorded onsets"). Per string
+    // from tools/onset_level.py --instrument violin (the onset 40-120 ms in re
+    // its note, against the Good-sounds notes the clips come from): at 0.5
+    // the median was -0.5 dB, the G 5.8 over, the D 3.0 and the A 1.9 under.
+    // Overall 6 dB under that: the model's attack is already as aperiodic as
+    // Laia's in its first 80 ms (its own slipping), and at 0.5 the clips took
+    // it 6-11 dB over (attack_sustain.py --goodsounds); at 0.25, 0-4 dB [T].
+    v.onsets = &violinOnsets();
+    v.onsetGain = 0.25f;
+    const float trim[4] = {-5.8f, 3.f, 1.9f, 0.6f};
+    for (int i = 0; i < 4; ++i) v.onsetTrimDb[i] = trim[i];
+    return v;
+  }();
   return d;
 }
 
