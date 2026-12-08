@@ -123,6 +123,14 @@ def iowa_notes(path):
         t_from = b + 1
     if single and len(out) > 1:  # one note per file: the longest found
         out = [max(out, key=lambda o: o[4] - o[3])]
+    if single and inst == "bass" and out:
+        # labelled by its held pitch, not the first frames that matched: an
+        # attack that settles a semitone above where it starts was named low
+        n, s_, d_, t0, t1 = out[0]
+        a, b = int(t0 / hop) + int(0.3 / hop), int(t1 / hop)
+        held = m[a:b][(m[a:b] > 0) & (lv[a:b] > floor + 20)]
+        if len(held) >= 5:
+            out = [(int(round(np.median(held))), s_, d_, t0, t1)]
     return out
 
 
