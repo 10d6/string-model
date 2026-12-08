@@ -984,11 +984,32 @@ research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`
   A cell straddling 0; pp/mf re ff and balance within ~0.7 dB of the Krutz
   runs; radiation residual within ~±3 dB per half octave on both Iowa sets;
   open strings under the bow within 8 cents (the E at d 0.85 −7.9, was −0.2).
-  Left: the E has no window at a fast bow (why is option 3 of the owner's
-  plan: the friction's heating on a heavy string, the torsion's constants,
-  the bow hair's compliance, KB §3.5); the D has half the recordings' dynamic
-  range (pp −4.4 against −9.5); every held note is ~10 dB more periodic than
+  Left (both fixed by the slip drop, below): the E has no window at a fast
+  bow; the D has half the recordings' dynamic range (pp −4.4 against −9.5); every held note is ~10 dB more periodic than
   the Iowa basses'.
+- **The bass's slip drop** (December 2026; docs/EVALUATION.md "The bass E at
+  a fast bow"). Why the E had no window at a fast bow: the contact's
+  temperature follows the slip speed v_b / beta, not the force, so a bass E
+  bowed at 0.25 m/s runs at 35-55 K, past the enhanced friction's drop
+  (30 K). There the yield Y(T) is at its hot end and the only difference
+  between sticking and sliding is the slip drop h(u), whose floor 0.8 is a
+  guess (the paper's constants weren't available, KB §3.2a [T]); Schelleng's
+  F_min ~ Z0² v_b / (beta² delta-mu) left the E stuck in multiple slipping
+  up to ~80-115 N (string_lab: the classic curve, delta-mu 0.5, held
+  Helmholtz at 29-40 N with a slip fraction of exactly beta). Ruled out: a
+  per-string contact radius (larger on thicker strings: the fast window
+  opens, but the slow strokes barely heat and lose theirs), a rosin that
+  softens later (pp turns raucous, slip jitter 0.15 → 0.3), a thicker rosin
+  layer (its heat capacity cancels its convection). A deeper drop,
+  `InstrumentDef::hFloor` 0.6 on the bass (bass rosin is much stickier, bass
+  doc §4.1 [DB16]), keeps the sliding level and lifts the hot sticking one:
+  the E at 0.22 m/s holds Helmholtz from beta 0.11 to 0.2 (2-14 N up; the
+  bass doc's scaled table, 25-49 N near beta 1/13, is its pessimistic
+  bound), and the slow windows widen a little. So the bass now plays its doc's
+  recipe (§6.5) with its own dynamics law (`ratioA`, `ratioB`; the violin's
+  0.6, 3 elsewhere): pp ~0.11 m/s at beta ~0.15, ff 0.22 at ~0.11. The level
+  law is a string balance only. The violin, cello and viola are
+  bit-identical.
 - Cost: start-up natively unchanged (~0.1 s); in the browser, sound 225 ms
   after the first keys (`main` 200); the bass's scenario renders 5.1x real
   time in the browser (the cello's 5.7x); an 8-part multi takes 124 MB (101

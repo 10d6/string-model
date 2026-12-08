@@ -1398,7 +1398,7 @@ class Performer {
     computeDyn(c);
     const float d = dyn_;
     // Level law: L ≈ 7.7 ln(vb/beta) dB; pp..ff spans ~23 dB here.
-    const float ratio = 0.6f * std::exp(3.0f * d);
+    const float ratio = def_->ratioA * std::exp(def_->ratioB * d);
     // (vbMax: a string whose windows close at fast bows keeps a slower bow,
     // nearer the bridge, InstrumentDef::vbMax; it wins over the beta floor's
     // speed, so the bass E's ff gets its level from force, not speed. The

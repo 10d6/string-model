@@ -106,13 +106,27 @@ struct InstrumentDef {
   // at every force with 0.12, a 1.4-5.6 N window at 0.06; docs/MODEL.md
   // "The double bass") [T].
   float rosinScale[4]{1.f, 1.f, 1.f, 1.f};
+  // The enhanced friction's slip drop h(u) floor (ThermalFriction::hFloor,
+  // 0.8: a guess, Woodhouse & Galluzzo's fitted constants weren't available,
+  // KB §3.2a [T]). Once the contact is hot, h(u) is all that separates
+  // sticking from sliding friction, and Schelleng's F_min ~ Z0^2 / delta-mu:
+  // on the bass E bowed at 0.25 m/s (35-55 K) the 0.8 floor left no window
+  // below ~80 N. A deeper drop keeps the sliding level (Y's hot end is
+  // muDynamic / hFloor) and raises the hot sticking level (docs/MODEL.md
+  // "The bass's slip drop") [T]. Bass rosin is much stickier (bass doc §4.1).
+  float hFloor = 0.8f;
+  // The dynamics law's v_b / beta = ratioA exp(ratioB d) (Performer: L ~
+  // 7.7 ln(v_b / beta), Demoucron's violin: 0.6, 3). The bass plays further
+  // from the bridge (bass doc §6.5: pp beta 1/5-1/6, mf 1/7) [T].
+  float ratioA = 0.6f, ratioB = 3.0f;
   // A level law on the output, per string, for strings whose bowing can't
   // get louder in the model (the bass E and A: no window at a fast bow, and
   // near the bridge their attacks period-double): the string's share of the
   // bridge force x levelTrimDb[s] + levelDbPerDyn[s] (d - 0.75) dB, d the
   // dynamic (0.75: velocity 110 at the default Dynamics and Velocity ->
   // Dynamics). The bridge itself feels the true force. Off when every
-  // levelDbPerDyn and levelTrimDb is 0 [T].
+  // levelDbPerDyn and levelTrimDb is 0 [T]. (The bass uses only the trims
+  // since its slip drop: a string balance on bowed notes, hFloor below.)
   float levelDbPerDyn[4]{}, levelTrimDb[4]{};
   bool levelLaw() const {
     for (int s = 0; s < 4; ++s)

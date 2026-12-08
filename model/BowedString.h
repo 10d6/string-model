@@ -71,6 +71,8 @@ class BowedString {
     loss_ = l;
   }
   const StringDef& def() const { return def_; }
+  // The enhanced friction's slip drop floor (InstrumentDef::hFloor).
+  void setSlipDrop(float hFloor) { thermal.hFloor = thermal2.hFloor = hFloor; }
 
   void reset() {
     for (Delay* d : lines()) d->clear();

@@ -1000,3 +1000,54 @@ What it changed:
 Lesson: unsteady references mostly cost in listening, not in fits made of medians. Prefer
 curated takes (bigcat, VSCO, Philharmonia for measuring) as the sound to aim at; keep Iowa
 for what only an anechoic recording gives (the body, plucks' decays), screened.
+
+## The bass E at a fast bow (December 2026)
+
+The E had no Helmholtz window at a fast bow (string_lab, beta 0.09: multiple
+slipping at 0.25-0.3 m/s up to 80 N), so its bow was capped at 0.12 m/s and the
+bass played the violin's dynamics law near the bridge, its range made up by an
+output level law. Measured, base (`main`) → this:
+
+- string_lab, the E alone at beta 0.09, 0.3 m/s: enhanced friction (the synth's)
+  multiple slipping up to 80 N, Helmholtz at 115 N; the classic curve Helmholtz
+  at 29-40 N with a slip fraction of 0.087-0.090 (= beta); the thermal model
+  runs away (T 40-52 K, continuous slip). Contact 35-55 K, past the enhanced
+  model's 30 K drop: the slip drop h(u) alone separates sticking from sliding.
+- What else was tried (all string_lab and calibrate_force.py): a contact radius
+  growing with the string's diameter (x1.93 on the E: fast window 20-40 N, but
+  pp gone on most strings); a rosin softening at 50 K (fast window 8-28 N, pp
+  slip jitter 0.15 → 0.25-0.34, raucous); a thicker rosin layer (no change);
+  speed-dependent cooling x4-8 (works, but no physical basis). hFloor 0.6: the
+  fast window at 27-60 N in string_lab (beta 0.09), 2-14 N up at beta 0.11-0.2
+  in the coupled instrument; slow windows a little wider.
+- The bass's own law (bass doc §6.5): velocities 45 / 80 / 110 → v_b 0.11 /
+  0.16 / 0.22 m/s, beta ~0.15 / 0.13 / 0.11.
+- `calibrate_force.py --instrument bass`: mean margin 0.35 → 0.57 over all
+  cells; d 0.3-0.9 every cell straddles 0 (base: five misses, the D at mf and
+  ff); d 0 five one-step misses (base three).
+- `dynamic_range.py` (Krutz runs, synth / recordings): pp re ff E −9.1 → −9.0
+  (−8.6), A −7.7 → −8.9 (−7.8), D −4.4 → −7.8 (−9.5), G −5.7 → −9.0 (−9.8);
+  mf re ff −0.4 to −4.2 → −4.1 to −4.2 (−2.2 to −3.9); ff balance re the G E
+  +3.0 → +2.9 (+3.1), A +1.5 → +1.9 (+1.9), D +0.7 → +1.1 (+1.0). ff as loud as
+  before (levelTrimDb +4.2 dB on all strings; pizzicato untouched).
+- `brightness_spread.py --instrument bass`: f − p at 2-4 / 4-8 kHz −0.1 / 0.0 →
+  +1.1 / +1.7 dB (recordings +1.3 / +1.4; tiltDb 1 → 0.5); below 0.5 kHz +0.1 /
+  −0.1 → −2.1 / −1.3 (−0.5 / −0.3).
+- `attack_doubling.py`: no period-doubled attack (0 of 42, as before); every
+  cell still more periodic than the recordings, by a little less.
+- Pitch under the bow (Intonation Style 0, no vibrato): the E flattens ~10
+  cents less; allowances refitted (open 26/22/17/14 → 15/12/14/11, stopped E
+  14 → 4, A 4.5 → 3, D 3 → 2): every note within −6 to +7.5 cents (base −4 to
+  +8).
+- `radiation_target.py --iowa` (2012 singles), half-octave residual: within ±3
+  dB but 450-640 Hz (+3.1, was +1.0); 40-57 Hz −6.6 → −5.0.
+- `bow_noise.py --instrument bass`: synth − recordings median −0.1 → +1.3 dB
+  (1-2 kHz +5): bowNoiseTrimDb 25 → 23.7.
+- The violin, cello and viola renders bit-identical; key_tests, performer_fuzz
+  (bass, single and doubled), the stress test pass.
+
+Lesson: a friction law's guessed constant can masquerade as a physical limit.
+The research's own Schelleng table (scaled from a cello D with the cello's
+bridge resistance) predicted a narrow E window, and the model agreed, so the
+missing window looked like physics; the classic curve showed the string could
+hold Helmholtz there, which pointed at the friction.
