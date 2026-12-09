@@ -976,7 +976,7 @@ struct StringModel : Synth {
   // reference distance; tools/room_power.py).
   static constexpr float kRoomPower[sm::kInstrumentCount][5] = {
       {0.326f, 0.160f, 0.200f, 0.192f, 0.200f},  // violin
-      {0.191f, 0.200f, 0.226f, 0.171f, 0.160f},  // cello (tools/room_power.py --instrument cello)
+      {0.231f, 0.247f, 0.288f, 0.171f, 0.172f},  // cello (tools/room_power.py --instrument cello; refitted with the Good-sounds target)
       {0.148f, 0.146f, 0.196f, 0.208f, 0.216f},  // viola (tools/room_power.py --instrument viola)
       {0.088f, 0.147f, 0.184f, 0.120f, 0.097f},  // bass (tools/room_power.py --instrument bass; 11.4, refitted with smoothShare 0.1)
   };

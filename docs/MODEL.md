@@ -547,6 +547,15 @@ radiation; 8.6 attacks and the hand):
   --residual`): the cello's force is not 1/n at its low partials, and the
   1/n curve left 125-500 Hz ~3 dB strong. Modelled vs Iowa per half octave:
   within ±3 dB from 125 Hz to 9 kHz (EVALUATION.md).
+  Then (December 2026, the owner: a dull middle register) the mean of the
+  Modelled output's residuals against Iowa and the Good-sounds cellists
+  (`radiation_target.py --goodsounds`), octave-smoothed, added below 1 kHz
+  (`tools/shift_target.py`): −5 dB at 100-200 Hz, −3.3 at 400, −0.7 at 800.
+  Both cellos had had less low-mid than the synth (3 and 5-7 dB); the output
+  now sits between them, within ~2-3 dB of each from 100 Hz up.
+  `radiationGain` 1.21 → 1.60 keeps the loudness (EBU R128; the calibration
+  matches power, which the low-mids dominate). EVALUATION.md "Good-sounds:
+  the cello".
 - Directivity (KB §12.1, Pätynen & Lokki, Meyer): omni below ~300 Hz; the
   cellist's torso shades the rear half from the mid band up (a high shelf on
   each mic's output, centred at 350 Hz, 16 dB at the back: the low modes'

@@ -1051,3 +1051,81 @@ The research's own Schelleng table (scaled from a cello D with the cello's
 bridge resistance) predicted a narrow E window, and the model agreed, so the
 missing window looked like physics; the classic curve showed the string could
 hold Helmholtz there, which pointed at the friction.
+
+## Good-sounds: the cello (December 2026)
+
+The owner found the Iowa players' tone wandering without purpose and their attacks not useful
+on their own, and the cello less pleasing than the violin: a dull middle register, buzz on
+C3–F3 (as rated before), attacks slow to speak. Good-sounds (MTG, Universitat Pompeu Fabra;
+Zenodo 4588740; `tools/goodsounds.py`) is a third cello reference: single notes by
+professional teachers in the UPF/Phonos studio, close Neumann (some also an AKG to the side),
+48 kHz, A = 442 Hz, rated good or deliberately bad. Cello takes used: Margarita's reference
+notes (mf, C2–A4) and Nico's good notes (`cello_margarita_reference`,
+`cello_nico_improvement_recordings`, the Neumann; 133 notes).
+
+**Fetching:** the workspace reaches Zenodo; the zip is 14 GB, so read members by HTTP range
+requests (Python's `zipfile` over a seekable reader that sends `Range` headers). Metadata
+(`sounds.json`, `takes.json`, `packs.json`) and `good-sounds/sound_files/<pack>/<mic>/*.wav`
+go into `~/data/goodsounds/`.
+
+**Licence:** the Zenodo record's rights field and UPF's 2025 re-release (CORA,
+10.34810/DATA2314) say CC BY 4.0; the Zenodo description's text says CC BY-NC 4.0. Nothing
+from it ships as audio; the cello's radiation target is shifted by a mean that includes it
+(below). Before a commercial release, get MTG's confirmation that CC BY applies.
+
+**Against Iowa** (reference notes, the held part's middle): level wobble 0.43 dB (Iowa pp /
+mf / ff 2.64 / 2.29 / 0.99), almost no vibrato; noise floor ~40 dB under the note (a studio);
+the same performance on two mics differs by more than the ±3 dB radiation tolerance above
+1.3 kHz (AKG to the side re the close Neumann: −2.6 dB at 4 kHz, −7.8 at 8 kHz, interquartile
+range across notes 4.6–6.9 dB).
+
+**The dull middle.** `radiation_target.py` (now `--goodsounds DIR cello`), the Modelled
+output's residual per half octave (recording − synth, re 0.5–3 kHz):
+
+| | 100 | 141 | 200 | 283 | 400 | 566 | 800 | 1131 | 1600 | 2263 | 3200 | 4525 | 6400 Hz |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Iowa, main | −2.7 | −3.3 | −3.1 | −2.9 | −1.6 | −1.4 | −1.2 | +3.1 | −0.8 | +1.9 | +0.6 | +0.4 | −3.2 |
+| Good-sounds, main | −5.8 | −6.7 | −7.4 | −5.6 | −4.4 | −2.7 | −2.8 | −0.4 | −1.7 | +2.1 | +0.9 | −2.0 | −2.2 |
+| Iowa, now | +1.4 | +2.2 | +1.2 | +1.1 | +1.9 | +1.5 | −0.6 | +2.6 | −1.1 | +1.5 | +0.1 | +0.1 | −3.5 |
+| Good-sounds, now | −1.1 | −2.0 | −3.4 | −1.8 | −0.2 | −0.1 | −2.2 | −0.9 | −1.6 | +1.8 | +0.6 | −2.3 | −2.6 |
+
+Both cellos had less 100–450 Hz than the synth re the mid band (Iowa 3 dB, Good-sounds
+5–7). `tools/shift_target.py` moved the target by their mean, octave-smoothed, below 1 kHz
+(−5.1 / −4.8 / −3.3 / −2.3 / −0.7 dB at 100 / 200 / 400 / 566 / 800 Hz). Held notes'
+partials 4–15 re the note (`attack_sustain.py --goodsounds`): C3–B3 −5.6 / −7.9 dB → −1.8 /
+−3.8, C4–B4 −7.3 / −5.0 → −4.5 / −2.2. The calibration matches power, which the low-mids
+dominate, so the cello came out 2.4 LU quieter; `radiationGain` 1.21 → 1.60 puts it back
+(EBU R128 within 0.2 LU on four phrases). `room_power.py --instrument cello` refitted
+(Room / Chamber / Hall 0.191 / 0.200 / 0.226 → 0.231 / 0.247 / 0.288); the shared room
+within 0.11 dB.
+
+**The buzz (C3–F#3)**, against Good-sounds: the treble's crest above 1 kHz 9.8 dB on main,
+8.8 now, the cellists' 9.4 (smoothShare 0.1 had already closed it); partials 16–40 re 1–8
+−30.0 / −25.5 dB (main / now), theirs −26.4; how uneven the partials are (the sd of h1–40
+round a 7-harmonic running median) 5.5 / 5.4 dB, Good-sounds 5.0, Iowa 4.1. None of these is
+off any more; the low-mid excess was the one measure that was. For the owner's ears.
+
+**Attacks slow to speak.** `attack_sustain.py --goodsounds` (synth − recording, median by
+register; rise = within 3 dB of the held level, rise_hf the same above 2 kHz; the cellists'
+own in brackets):
+
+| | rise | rise_hf | early | scratch / >2 kHz |
+|---|---|---|---|---|
+| main C2–F#2 | +94 (72) | 0 (6) | −3.5 | +1.2 / +2.3 |
+| main G2–B2 | +58 (124) | +184 (23) | −0.9 | +0.6 / +4.7 |
+| main C3–B3 | +31 (123) | +84 (41) | −1.5 | −11.0 / −5.2 |
+| main C4–B4 | +8 (148) | +8 (116) | −0.6 | −12.0 / −9.6 |
+| Attack Swell 0.4 C3–B3 | −47 | −13 | +1.3 | −4.8 / −0.7 |
+| Bite 0.7 C3–B3 | +44 | +90 | −1.3 | −5.9 / −4.0 |
+| now C2–F#2 | +42 | −3 | −1.1 | +5.7 / +2.4 |
+| now G2–B2 | −9 | +75 | +2.0 | +3.4 / +5.1 |
+| now C3–B3 | −23 | +36 | +1.1 | −7.5 / −0.6 |
+| now C4–B4 | −22 | +44 | +1.5 | −11.3 / −9.0 |
+
+The swell held the treble back: a note starting quieter starts duller. The cello's swell
+depths are now 2/3 of what they were (as Attack Swell 0.5 would give; the control stays
+shared by the four instruments). Bite hardly moves it. The C3–C4 starts stay cleaner than
+these cellists' (bigcat's and Iowa's are cleaner than the synth's: the three disagree, so
+the onsets were left).
+
+Every violin, viola and bass render is bit-identical; the cello's change.
