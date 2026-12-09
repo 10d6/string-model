@@ -9,7 +9,7 @@ A = 442 Hz, some recorded by two or three microphones at once (the same performa
 the string (1 = the highest: the violin's G3 is on string 4) and, on the cello's open
 strings, the bow's speed and contact point.
 
-The layout (as fetched; only the packs you need, see docs/EVALUATION.md "Good-sounds"):
+The layout (as fetched; only the packs you need, see docs/EVALUATION.md "Good-sounds: the cello"):
   DIR/sounds.json, takes.json, packs.json    the metadata, from the Zenodo record
   DIR/good-sounds/sound_files/<pack>/<mic>/NNNN.wav
 
