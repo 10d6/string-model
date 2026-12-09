@@ -279,10 +279,12 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   others; studio, close Neumann + side AKG, A = 442 Hz, rated good or deliberately bad; cello
   open strings labelled by bow speed and contact point), fetched from Zenodo 4588740 by HTTP
   range requests into `~/data/goodsounds/` (docs/EVALUATION.md "Good-sounds: the cello" has
-  the packs and the layout). The owner prefers its players to Iowa's. Licence: CC BY 4.0 per
-  the record's rights field and UPF's CORA re-release, but the Zenodo description says
-  CC BY-NC: the cello's target is partly fitted to it, so get MTG's confirmation before a
-  commercial release.
+  the packs and the layout). The owner prefers its players to Iowa's. Licence: the Zenodo
+  record is ambiguous (CC BY 4.0 / CC BY-NC 4.0), and the owner wants no non-commercial
+  strings; the cello notes in MTG's own Freesound packs ("Cello single notes", 133 sounds:
+  the good notes the cello's target is fitted to; "other cello recordings"; "played
+  badly") are CC BY 3.0 per sound. Fit only to notes MTG released there, and credit it
+  (README).
 - **Bass data (outside the repo, never commit):** the two Iowa MIS basses in
   10d6/instrument-research `audio/iowa_mis/double_bass{,_runs,_pre2012}/`
   (free of restrictions, may be fitted; take pitch from measurement, the

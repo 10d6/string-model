@@ -1068,10 +1068,15 @@ requests (Python's `zipfile` over a seekable reader that sends `Range` headers).
 (`sounds.json`, `takes.json`, `packs.json`) and `good-sounds/sound_files/<pack>/<mic>/*.wav`
 go into `~/data/goodsounds/`.
 
-**Licence:** the Zenodo record's rights field and UPF's 2025 re-release (CORA,
-10.34810/DATA2314) say CC BY 4.0; the Zenodo description's text says CC BY-NC 4.0. Nothing
-from it ships as audio; the cello's radiation target is shifted by a mean that includes it
-(below). Before a commercial release, get MTG's confirmation that CC BY applies.
+**Licence:** the Zenodo record is ambiguous (its rights field and UPF's 2025 CORA re-release,
+10.34810/DATA2314, say CC BY 4.0; its description says CC BY-NC 4.0). But MTG itself
+published the cello notes used here on Freesound under CC BY 3.0, each sound separately:
+the pack "Cello single notes" (freesound.org/people/MTG/packs/20236, 133 sounds, both
+players' good notes; e.g. good-sounds-id 1961 = freesound 247488, 4595 = 358232), with
+"other cello recordings" (pack 20430, the open strings) and "played badly". The same
+recordings (48 kHz, 24-bit, close Neumann U87) as the Zenodo copies used here. CC BY asks
+only for credit (README). Use the Freesound packs' notes, not other Zenodo-only packs, for
+anything that ships.
 
 **Against Iowa** (reference notes, the held part's middle): level wobble 0.43 dB (Iowa pp /
 mf / ff 2.64 / 2.29 / 0.99), almost no vibrato; noise floor ~40 dB under the note (a studio);
@@ -1129,3 +1134,14 @@ these cellists' (bigcat's and Iowa's are cleaner than the synth's: the three dis
 the onsets were left).
 
 Every violin, viola and bass render is bit-identical; the cello's change.
+
+**Only open licences** (the owner: no non-commercial strings, even with no commercial plans).
+The two other cellos: Iowa (free of restrictions) and Karoryfer × bigcat (CC0). Main's
+Modelled output against bigcat (`radiation_target.py --bigcat ~/data/bigcat`): 100 / 141 /
+200 / 283 / 400 / 566 / 800 Hz −14.4 / −18.7 / −19.6 / −18.0 / −5.1 / −11.8 / −2.6 dB, but on
+4-12 harmonics a band, swinging −7 to −29 dB band to band: bigcat's close mic takes little
+low end, too unsteady to fit a low-mid balance. It and Iowa bracket the shift (Iowa alone
+−3, bigcat far more). On attacks the three disagree: against Iowa's and bigcat's players
+main's treble already arrived as early or earlier (the swell change rests on Good-sounds
+and the owner's ear). So the fit stays on Iowa and the Good-sounds cellists, whose notes
+are MTG's CC BY 3.0 Freesound release (above).

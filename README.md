@@ -101,3 +101,9 @@ scratch, with the notes taken out) are derived from the
 [Karoryfer x bigcat cello](https://github.com/sfzinstruments/karoryfer-bigcat.cello)
 (CC0 1.0; Karoryfer Lecolds and bigcat instruments, cellist Kamila Borowiak)
 by `tools/make_onsets.py`.
+
+The cello's radiation target is fitted in part to the Good-sounds cello notes
+(Music Technology Group, Universitat Pompeu Fabra; Romaní Picas, Parra Rodríguez,
+Dabiri, Tokuda, Hariya, Oishi and Serra, AES 138th Convention, 2015), released
+by MTG on Freesound as [Cello single notes](https://freesound.org/people/MTG/packs/20236/)
+under CC BY 3.0.

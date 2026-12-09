@@ -1,6 +1,8 @@
-"""Notes in the Good-sounds dataset (MTG, Universitat Pompeu Fabra; Zenodo 4588740, CC BY 4.0
-per its rights field and UPF's CORA record 10.34810/DATA2314, though the Zenodo description
-says CC BY-NC 4.0: confirm before a commercial release). Keep the recordings outside the repo.
+"""Notes in the Good-sounds dataset (MTG, Universitat Pompeu Fabra; Zenodo 4588740). The Zenodo
+record's licence is ambiguous (CC BY 4.0 / CC BY-NC 4.0); MTG released the cello's notes on
+Freesound under CC BY 3.0 (packs "Cello single notes", "... (other cello recordings)", "...
+(played badly)"): fit only to notes released there (docs/EVALUATION.md "Good-sounds: the
+cello"). Keep the recordings outside the repo.
 
 Single notes, 48 kHz, played by professional players in the UPF/Phonos studio, tuned to
 A = 442 Hz, some recorded by two or three microphones at once (the same performance):
