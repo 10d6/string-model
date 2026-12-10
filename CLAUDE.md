@@ -139,6 +139,7 @@ python3 tools/treble_crest.py --data ~/data/phil-bass/wav [render ...]   # how c
 python3 tools/release_decay.py [render ...]   # how fast a bass note dies after the release vs the Iowa singles' untrimmed tails (the Philharmonia's are faded)
 python3 -I tools/sustain_wander.py build/stringmodel_render cello   # the held tone's slow life (level, brightness, partials, pitch) vs the Good-sounds players, vibrato off (Tone Wander; violin too)
 python3 -I tools/double_stop_beats.py build/stringmodel_render vib.depth=0   # beats in held double stops: depth, regularity, rate (the double-stop ear)
+python3 -I tools/double_stop_interval.py build/stringmodel_render   # how much a double stop's interval and shared partials move (frozen: a comb)
 python3 tools/goodsounds.py ~/data/goodsounds cello   # the Good-sounds takes present: pack, mic, class, dynamic (docs/EVALUATION.md "Good-sounds: the cello")
 python3 tools/radiation_target.py --goodsounds ~/data/goodsounds cello build/stringmodel_render - 3   # the cello's output vs the Good-sounds cellists, per band
 python3 tools/shift_target.py data/cello/radiation_target.csv iowa.txt gs.txt   # move a target by the mean residual below 1 kHz (then gen_radiation.py, radiation_lab calib, room_power.py)

@@ -85,6 +85,10 @@ struct PerformerControls {
   // wander"): 0.5 matches the Good-sounds players with vibrato off; 0 holds
   // the bow and fingers perfectly still (bit-identical to before).
   float wander = 0.5f;
+  // 0..1: Pitch Wander, each finger's own slow drift (Left Hand): 0.5 is
+  // the fitted amount, 0 none (the contact point's drift still moves a
+  // bowed string's pitch a little: Tone Wander).
+  float pitchWander = 0.5f;
   int forcedString = -1;      // -1 auto, else 0..3: play on this string when it reaches the note
   float slideNoise = 0.4f;    // 0..1: winding noise under a sliding finger
   // Articulation for new notes (KB §11.2, §11.5): 0 Arco, 1 Martelé,
@@ -112,6 +116,7 @@ struct StringTarget {
   float force = 0.f;       // N
   float damp = 0.f;        // 0..1: the bow resting on the string as a damper (a "stop" release)
   float ringLoss = 0.f;    // 1/s: Release Ring's damping after a lift (every partial)
+  float wanderCents = 0.f; // Pitch Wander's drift in hz/noteHz: a double stop's ear leaves it (Instrument)
   float slide = 0.f;       // m/s: the stopping finger's speed along the string (shifts)
   float touchQ = 0.f;      // harmonics: touch point, fraction of the vibrating length from the finger end (0 = none)
   float touchR = 0.f;      // touch resistance / Z0
@@ -533,7 +538,8 @@ class Performer {
         tune += def_->stoppedTuneCents[s] * 0.01f * (touchQ_[s] > 0.f ? 0.55f : 1.f);
       // Tone Wander: the finger's own slow drift, per string (not on an open
       // string, which has no finger).
-      if (stopped && lead) tune += 0.01f * wanderPitch(s);
+      const float wc = (stopped && lead) ? wanderPitch(s) : 0.f;
+      tune += 0.01f * wc;
       const float noteHz = mtof(n + tune, c.a4);
       float vib = 0.f;
       if (stopped && (lead || s == str_)) {
@@ -542,6 +548,7 @@ class Performer {
         vib = vibCents_ * std::sin(6.2831853f * vibPhase_) + withVib * vibDrift_;
       }
       out[s].noteHz = noteHz;
+      out[s].wanderCents = wc;
       out[s].hz = noteHz * std::pow(2.f, vib / 1200.f);
       out[s].stopped = stopped;
       out[s].force = force_[s];
@@ -1579,7 +1586,8 @@ class Performer {
   static constexpr float kWanderPitchSd = 0.3f, kWanderPitchTau = 0.5f;     // cents
   void wanderTick(const PerformerControls& c, float dt) {
     wanderAmt_ = 2.f * std::clamp(c.wander, 0.f, 1.f);
-    if (wanderAmt_ <= 0.f) {
+    pitchAmt_ = 2.f * std::clamp(c.pitchWander, 0.f, 1.f);
+    if (wanderAmt_ <= 0.f && pitchAmt_ <= 0.f) {
       wanderSpeed_ = wanderBeta_ = 1.f;
       swayAz_ = swayEl_ = 0.f;
       for (float& w : wPitchPub_) w = 0.f;
@@ -1608,7 +1616,7 @@ class Performer {
       wanderBeta_ = 1.f + wanderAmt_ * kWanderBetaSd * wB_;
       swayAz_ = wanderAmt_ * kSwayAzSd * wA_;
       swayEl_ = wanderAmt_ * kSwayElSd * wE_;
-      for (int s = 0; s < 4; ++s) wPitchPub_[s] = wanderAmt_ * kWanderPitchSd * wP_[s];
+      for (int s = 0; s < 4; ++s) wPitchPub_[s] = pitchAmt_ * kWanderPitchSd * wP_[s];
     }
   }
   float wanderForce(int s) const { return 1.f + wanderAmt_ * kWanderForceSd * wF_[s]; }
@@ -1737,6 +1745,7 @@ class Performer {
   // Tone Wander's state: unit-variance drifts, scaled when used.
   uint32_t wrng_ = 0x9e3779b9u;
   float wF_[4] = {0.f, 0.f, 0.f, 0.f}, wP_[4] = {0.f, 0.f, 0.f, 0.f}, wV_ = 0.f, wB_ = 0.f, wA_ = 0.f, wE_ = 0.f;
+  float pitchAmt_ = 0.f;
   float wanderAmt_ = 0.f, wanderSpeed_ = 1.f, wanderBeta_ = 1.f, wPubT_ = 0.f, swayAz_ = 0.f, swayEl_ = 0.f;
   float wPitchPub_[4] = {0.f, 0.f, 0.f, 0.f};
   uint32_t seed_ = 0x12345678u;  // rng_ at reset (Player 1's; reseed())

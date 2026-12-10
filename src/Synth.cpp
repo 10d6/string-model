@@ -124,7 +124,7 @@ struct StringModel : Synth {
   Param bowCatch;
   Param bowNoise;
   Param player, timingSpread, tuningSpread, vibVariation, habitVariation;
-  Param releaseRing, wander;
+  Param releaseRing, wander, pitchWander;
 
   void defineParams(ParamBuilder& b) override {
     instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola", "Double Bass"}).group("Instrument");
@@ -205,6 +205,8 @@ struct StringModel : Synth {
     releaseRing = b.add("bow.releaseRing").name("Release Ring").range(0, 100).def(100).unit("%").smoothing(0).group("Bow");
     // The held tone's slow life: bow and fingers drift (docs/MODEL.md "Tone wander").
     wander = b.add("bow.wander").name("Tone Wander").range(0, 100).def(50).unit("%").smoothing(0).group("Bow");
+    // Each finger's own slow pitch drift (docs/MODEL.md "Tone wander").
+    pitchWander = b.add("finger.wander").name("Pitch Wander").range(0, 100).def(50).unit("%").smoothing(0).group("Left Hand");
   }
 
   // The key check (checkKeys): the engine tells the page when a rule about
@@ -557,6 +559,7 @@ struct StringModel : Synth {
     pc_.releaseMode = ctx.choice(releaseMode);
     pc_.releaseRing = ctx.get(releaseRing) * 0.01f;
     pc_.wander = ctx.get(wander) * 0.01f;
+    pc_.pitchWander = ctx.get(pitchWander) * 0.01f;
     // String and Articulation as the instrument has them: a late Player takes
     // keyswitches in order among its waiting notes (handle()), so its view
     // follows the parameters only when no switch is waiting.

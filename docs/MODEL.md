@@ -1708,7 +1708,10 @@ performer's other choices are unchanged), at control rate, ×2 × Tone Wander:
 - its contact point, shared (sd 10%, τ 0.8 s): brightness, but it moves a
   bowed string's pitch (at 0.20 the cello wandered 1.1 cents, its players 0.34);
 - the force on each string (sd 5%, τ 0.6 s): little on its own;
-- each stopped string's finger (0.3 cents, τ 0.5 s);
+- each stopped string's finger (0.3 cents, τ 0.5 s): its own control,
+  `Pitch Wander` (`finger.wander`, Left Hand, default 50%; the owner wanted
+  it separate). At 0 the fingers hold still; the contact point's drift
+  still moves a bowed string's pitch (Tone Wander);
 - the player's sway against the mic (azimuth 4°, elevation 2°, τ 2 s): each
   partial moves through the radiation's patterns. The bow alone left the
   partials' own movement at a third of the players'; the close-miked
@@ -1740,11 +1743,24 @@ to its partner's measured period (`leaderFor`: an open string leads a stopped
 one, else the lower note) at the interval the player means, pure from
 Intonation Style 0.5 up (0: as the targets, equal temperament). Two open
 strings: the upper settles to the lower (`openPair`), standing in for pegs
-tuned by bowing the fifths (2-3 cents in the first ~0.1 s). Measured:
+tuned by bowing the fifths), ten times slower than a finger (~1 s): pegs are
+set, not played. Measured:
 every pair within 0.4 cents of pure (thirds −13.6 to −14.0, sixth +13.7,
 fifths +1.8 to +2.4 re ET); the beats left are slow phase drift from Tone
 Wander's independent strings (the strongest component at the measure's
 lowest bin, 0.3 Hz; `tools/double_stop_beats.py`).
+
+The owner then heard a comb-like colour in double stops (masked before by
+the beat). Held exactly pure, the partials the two notes share keep a fixed
+phase: some add, some partly cancel, a frozen comb. The ear had held the
+interval still: it removed the follower finger's own drift, and the open
+pair's settle tracked the bow's drift on each string as fast as a finger.
+Now the ear aims at pure but leaves each finger's Pitch Wander on top
+(`StringTarget::wanderCents`), and an open pair settles over ~1 s. The
+interval moves 0.56-1.05 cents (std, stopped pairs) and 0.85-2.53 (open
+fifths), where it was frozen to 0.56-1.76 with the cello's shared partials
+steady to 1.8-2.4 dB; now they move 3.1-6.5 dB, slowly (the strongest
+component 0.3-0.6 Hz; `tools/double_stop_interval.py`).
 
 **Intonation (the player's ear).** Bowing flattens the pitch, by about 10 cents
 at mf here. On stopped notes, the time between slip onsets is compared with

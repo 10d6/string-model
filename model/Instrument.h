@@ -571,10 +571,15 @@ class Instrument {
         // The interval the player means, toward pure: a sustained double stop
         // is tuned until it stops beating (Style 0.5 and up: pure; 0: as
         // the targets, equal temperament).
-        const float cents = 1200.f * std::log2(target_[s].noteHz / target_[p].noteHz);
+        // (Each finger's own drift, Pitch Wander, stays on top: the ear aims
+        // at pure but doesn't hold the interval still; held still, the
+        // partials the notes share froze into a comb.)
+        const float cents = 1200.f * std::log2(target_[s].noteHz / target_[p].noteHz)
+                            - target_[s].wanderCents + target_[p].wanderCents;
         const int semis = static_cast<int>(std::lround(cents / 100.f));
         const float pure = 100.f * static_cast<float>(semis) + Performer::justCents(semis);
-        const float aim = cents + std::clamp(ic.intonStyle / 0.5f, 0.f, 1.f) * (pure - cents);
+        const float aim = cents + std::clamp(ic.intonStyle / 0.5f, 0.f, 1.f) * (pure - cents)
+                          + target_[s].wanderCents - target_[p].wanderCents;
         const float w = lastPer_[p] * std::pow(2.f, -aim / 1200.f) * (target_[p].hz / target_[p].noteHz)
                         / (target_[s].hz / target_[s].noteHz);
         const float e2 = period / w;
@@ -582,7 +587,11 @@ class Instrument {
       }
     }
     // Flat (long period) -> raise the finger pitch. ~60 periods to settle.
-    corr_[s] += ic.intonation * 0.016f * 1200.f * std::log2(err);
+    // An open pair settles ten times slower (~1 s): pegs are set, not
+    // played, so the bow's own drift on each string still moves the
+    // fifth (tracked as fast as a finger, it froze the shared partials).
+    const float gain = target_[s].stopped ? 0.016f : 0.0016f;
+    corr_[s] += ic.intonation * gain * 1200.f * std::log2(err);
     corr_[s] = std::clamp(corr_[s], -60.f, 60.f);
   }
 
