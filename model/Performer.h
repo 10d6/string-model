@@ -81,6 +81,10 @@ struct PerformerControls {
   // (as by the hair and a hand resting on them) for up to
   // kRingHold (docs/MODEL.md "Release").
   float releaseRing = 1.f;
+  // 0..1: Tone Wander, the held tone's slow life (docs/MODEL.md "Tone
+  // wander"): 0.5 matches the Good-sounds players with vibrato off; 0 holds
+  // the bow and fingers perfectly still (bit-identical to before).
+  float wander = 0.5f;
   int forcedString = -1;      // -1 auto, else 0..3: play on this string when it reaches the note
   float slideNoise = 0.4f;    // 0..1: winding noise under a sliding finger
   // Articulation for new notes (KB §11.2, §11.5): 0 Arco, 1 Martelé,
@@ -147,6 +151,7 @@ class Performer {
   void reseed(uint32_t s) {
     seed_ = s;
     rng_ = s;
+    wrng_ = s ^ 0x9e3779b9u;
   }
 
   void reset() {
@@ -188,6 +193,12 @@ class Performer {
     now_ = 0.f;
     accent_ = 0.f;
     rng_ = seed_;
+    wrng_ = seed_ ^ 0x9e3779b9u;
+    for (int s = 0; s < 4; ++s) wF_[s] = wP_[s] = 0.f;
+    wV_ = wB_ = wA_ = wE_ = 0.f;
+    wPubT_ = swayAz_ = swayEl_ = 0.f;
+    for (float& w : wPitchPub_) w = 0.f;
+    wanderSpeed_ = wanderBeta_ = 1.f;
     for (float& w : pcWeight_) w = 0.f;
     keyCenter_ = 1;
     meter_ = -1.f;
@@ -398,7 +409,7 @@ class Performer {
     }
     for (int s = 0; s < 4; ++s) {
       const float base = templateForce_ >= 0.f ? templateForce_ : fTarget;
-      const float goal = (bowed_[s] && bowing_) ? std::min(base * fFactor_[s], fMax_[s]) : 0.f;
+      const float goal = (bowed_[s] && bowing_) ? std::min(base * fFactor_[s] * wanderForce(s), fMax_[s]) : 0.f;
       const float rate = goal > force_[s] ? landRate_ : liftRate_;
       force_[s] += (goal - force_[s]) * rate;
       if (force_[s] < 1e-4f && goal == 0.f) force_[s] = 0.f;
@@ -471,7 +482,7 @@ class Performer {
         pluckStart_[s] = -1.f;
       }
     }
-    return vb_;
+    return vb_ * wanderSpeed_;
   }
 
   // Per sample: the plucking finger's force on string s (N).
@@ -520,6 +531,9 @@ class Performer {
       // lighter, about half.
       if (stopped && lead && art_ != kPizzicato)
         tune += def_->stoppedTuneCents[s] * 0.01f * (touchQ_[s] > 0.f ? 0.55f : 1.f);
+      // Tone Wander: the finger's own slow drift, per string (not on an open
+      // string, which has no finger).
+      if (stopped && lead) tune += 0.01f * wanderPitch(s);
       const float noteHz = mtof(n + tune, c.a4);
       float vib = 0.f;
       if (stopped && (lead || s == str_)) {
@@ -551,7 +565,7 @@ class Performer {
     }
   }
 
-  float beta() const { return betaT_; }
+  float beta() const { return betaT_ * wanderBeta_; }
   float speedTarget() const { return vbT_; }  // m/s, the bow's target speed (labs)
   const OnsetEvent& onset() const { return onset_; }
   float forceOn(int s) const { return force_[s]; }
@@ -617,6 +631,7 @@ class Performer {
     // Smooth the continuous controls (~15 ms) on this fixed clock.
     prime(c);
     const float k = 1.f - std::exp(-dtControl / 0.015f);
+    wanderTick(c, dtControl);
     dynIn_ += (c.dynamics - dynIn_) * k;
     pressureIn_ += (c.pressure - pressureIn_) * k;
     contactIn_ += (c.contact - contactIn_) * k;
@@ -1160,11 +1175,14 @@ class Performer {
     return 1.955f * static_cast<float>(k);
   }
   // Pure intervals, cents from equal temperament, by semitones mod 12.
-  static float justCents(int semis) {
+ public:
+  static float justCents(int semis) {  // (also Instrument's double-stop ear)
     static constexpr float kJust[12] = {0.f, 11.7f, 3.9f, 15.6f, -13.7f, -2.0f, -9.8f, 2.0f, 13.7f, -15.6f, -3.9f, -11.7f};
     const int m = ((semis % 12) + 12) % 12;
     return kJust[m];
   }
+
+ private:
   // A chord's notes pure against one reference: an open string if it has one
   // (it can't be retuned), else its lowest note at its melodic tuning.
   void tuneChord(int n, const PerformerControls& c) {
@@ -1545,6 +1563,68 @@ class Performer {
     }
   }
 
+  // Tone Wander (docs/MODEL.md "Tone wander"): slow Ornstein-Uhlenbeck
+  // drifts, at control rate, from a generator of their own (the performer's
+  // other random choices draw the same numbers with or without it). Per
+  // string: the force (the hand's weight into each string differs) and the
+  // finger's pitch; shared: the bow's speed. Scaled by 2 x wander, so 0.5 is
+  // the fitted amount [T: fitted to the Good-sounds players, vibrato off].
+  static constexpr float kWanderForceSd = 0.05f, kWanderForceTau = 0.6f;    // x force
+  static constexpr float kWanderSpeedSd = 0.09f, kWanderSpeedTau = 1.0f;    // x bow speed
+  static constexpr float kWanderBetaSd = 0.10f, kWanderBetaTau = 0.8f;      // x contact point (beta)
+  // The player sways: the instrument turns and tilts against the mic, which
+  // moves each partial through the radiation's patterns (the Good-sounds
+  // players' partials move ~0.5-0.7 dB each, more than the bow explains).
+  static constexpr float kSwayAzSd = 4.f, kSwayElSd = 2.f, kSwayTau = 2.f;  // degrees
+  static constexpr float kWanderPitchSd = 0.3f, kWanderPitchTau = 0.5f;     // cents
+  void wanderTick(const PerformerControls& c, float dt) {
+    wanderAmt_ = 2.f * std::clamp(c.wander, 0.f, 1.f);
+    if (wanderAmt_ <= 0.f) {
+      wanderSpeed_ = wanderBeta_ = 1.f;
+      swayAz_ = swayEl_ = 0.f;
+      for (float& w : wPitchPub_) w = 0.f;
+      return;
+    }
+    const float kf = std::sqrt(6.f * dt / kWanderForceTau), ks = std::sqrt(6.f * dt / kWanderSpeedTau),
+                kp = std::sqrt(6.f * dt / kWanderPitchTau);
+    for (int s = 0; s < 4; ++s) {
+      wF_[s] += -wF_[s] / kWanderForceTau * dt + kf * wbipolar();
+      wP_[s] += -wP_[s] / kWanderPitchTau * dt + kp * wbipolar();
+    }
+    wV_ += -wV_ / kWanderSpeedTau * dt + ks * wbipolar();
+    wB_ += -wB_ / kWanderBetaTau * dt + std::sqrt(6.f * dt / kWanderBetaTau) * wbipolar();
+    const float kw = std::sqrt(6.f * dt / kSwayTau);
+    wA_ += -wA_ / kSwayTau * dt + kw * wbipolar();
+    wE_ += -wE_ / kSwayTau * dt + kw * wbipolar();
+    wanderSpeed_ = 1.f + wanderAmt_ * kWanderSpeedSd * wV_;
+    // The contact point, the fingers' pitch and the sway are published 20
+    // times a second: each change makes the strings redo their geometry and
+    // the radiation its patterns (every control tick, they doubled a held
+    // note's cost). They drift slowly: a 50 ms step is ~0.1 cent, ~0.1% beta,
+    // a few hundredths of a degree.
+    wPubT_ += dt;
+    if (wPubT_ >= 0.05f) {
+      wPubT_ = 0.f;
+      wanderBeta_ = 1.f + wanderAmt_ * kWanderBetaSd * wB_;
+      swayAz_ = wanderAmt_ * kSwayAzSd * wA_;
+      swayEl_ = wanderAmt_ * kSwayElSd * wE_;
+      for (int s = 0; s < 4; ++s) wPitchPub_[s] = wanderAmt_ * kWanderPitchSd * wP_[s];
+    }
+  }
+  float wanderForce(int s) const { return 1.f + wanderAmt_ * kWanderForceSd * wF_[s]; }
+  float wanderPitch(int s) const { return wPitchPub_[s]; }
+
+ public:
+  // The player's sway (degrees, added to the mic's azimuth and elevation).
+  float swayAz() const { return swayAz_; }
+  float swayEl() const { return swayEl_; }
+
+ private:
+  float wbipolar() {
+    wrng_ = wrng_ * 1664525u + 1013904223u;
+    return static_cast<float>(wrng_ >> 8) * (2.f / 16777216.f) - 1.f;
+  }
+
   float bipolar() {
     rng_ = rng_ * 1664525u + 1013904223u;
     return static_cast<float>(rng_ >> 8) * (2.f / 16777216.f) - 1.f;
@@ -1654,6 +1734,11 @@ class Performer {
   float noteAge_ = 0.f, now_ = 0.f, vibPhase_ = 0.f, vibCents_ = 0.f, vibRateNow_ = 5.5f, vibRateJit_ = 1.f,
         vibDepthJit_ = 1.f;
   uint32_t rng_ = 1;
+  // Tone Wander's state: unit-variance drifts, scaled when used.
+  uint32_t wrng_ = 0x9e3779b9u;
+  float wF_[4] = {0.f, 0.f, 0.f, 0.f}, wP_[4] = {0.f, 0.f, 0.f, 0.f}, wV_ = 0.f, wB_ = 0.f, wA_ = 0.f, wE_ = 0.f;
+  float wanderAmt_ = 0.f, wanderSpeed_ = 1.f, wanderBeta_ = 1.f, wPubT_ = 0.f, swayAz_ = 0.f, swayEl_ = 0.f;
+  float wPitchPub_[4] = {0.f, 0.f, 0.f, 0.f};
   uint32_t seed_ = 0x12345678u;  // rng_ at reset (Player 1's; reseed())
 };
 

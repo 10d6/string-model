@@ -124,7 +124,7 @@ struct StringModel : Synth {
   Param bowCatch;
   Param bowNoise;
   Param player, timingSpread, tuningSpread, vibVariation, habitVariation;
-  Param releaseRing;
+  Param releaseRing, wander;
 
   void defineParams(ParamBuilder& b) override {
     instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola", "Double Bass"}).group("Instrument");
@@ -203,6 +203,8 @@ struct StringModel : Synth {
     habitVariation = b.add("player.habits").name("Habit Variation").range(0, 100).def(50).unit("%").smoothing(0).group("Player");
     // How freely the strings ring after the bow lifts (docs/MODEL.md "Release").
     releaseRing = b.add("bow.releaseRing").name("Release Ring").range(0, 100).def(100).unit("%").smoothing(0).group("Bow");
+    // The held tone's slow life: bow and fingers drift (docs/MODEL.md "Tone wander").
+    wander = b.add("bow.wander").name("Tone Wander").range(0, 100).def(50).unit("%").smoothing(0).group("Bow");
   }
 
   // The key check (checkKeys): the engine tells the page when a rule about
@@ -554,6 +556,7 @@ struct StringModel : Synth {
     pc_.autoChange = ctx.on(autoChange);
     pc_.releaseMode = ctx.choice(releaseMode);
     pc_.releaseRing = ctx.get(releaseRing) * 0.01f;
+    pc_.wander = ctx.get(wander) * 0.01f;
     // String and Articulation as the instrument has them: a late Player takes
     // keyswitches in order among its waiting notes (handle()), so its view
     // follows the parameters only when no switch is waiting.
@@ -581,6 +584,7 @@ struct StringModel : Synth {
     ic_.friction = kModels[std::clamp(ctx.choice(friction), 0, 2)];
     ic_.noise = ctx.get(noise);
     ic_.intonation = ctx.get(intonation);
+    ic_.intonStyle = ctx.get(intonStyle);
     ic_.coupling = ctx.get(coupling);
     ic_.slideNoise = ctx.get(slideNoise);
     ic_.wolf = ctx.get(wolf);
@@ -625,8 +629,8 @@ struct StringModel : Synth {
         if (std::fabs(muteTarget - muteSmooth_) < 1e-3f) muteSmooth_ = muteTarget;
         ic_.mute = muteSmooth_;
         rs.mute = muteSmooth_;
-        cb.rad.control(rs);
-        if (ob) ob->rad.control(rs);
+        cb.rad.control(swayed(rs, cb.inst.performer()));
+        if (ob) ob->rad.control(swayed(rs, ob->inst.performer()));
       }
       radTick_ = (radTick_ + 1) & 15;
       // Asleep (below): the instrument runs its performer only, and wakes
@@ -921,6 +925,14 @@ struct StringModel : Synth {
   int quiet_ = 0;
 
   // One instrument with its own body outputs.
+  // Tone Wander's sway: the player turns against the mic. Quantised to
+  // 0.25 degrees, so the radiation re-evaluates its patterns only when the
+  // sway has moved (a few times a second), not every control tick.
+  static sm::RadiationSettings swayed(sm::RadiationSettings rs, const sm::Performer& p) {
+    rs.micAz += 0.05f * std::round(20.f * p.swayAz());
+    rs.micEl += 0.05f * std::round(20.f * p.swayEl());
+    return rs;
+  }
   struct Body {
     sm::Instrument inst;
     sm::Radiation rad;

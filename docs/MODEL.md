@@ -1694,6 +1694,58 @@ the overtone balance at a steady level, but the owner wasn't convinced either
 way: the recordings' sustain variation may have better explanations (the
 player's note shaping, vibrato through the body, the room). Not in the synth.
 
+**Tone wander** (`Tone Wander`, `bow.wander`, 0-100%, default 50%; the sustain
+PR). The owner: apart from the vibrato a held note has no long-term variety.
+Measured with vibrato off against the Good-sounds players (very steady
+teachers, close mic; `tools/sustain_wander.py`), main
+was 5-15x stiller on every count: level 0.03-0.08 dB (std, 50 ms frames,
+quadratic trend removed) against 0.43-0.54, brightness (partials 4-12 re
+1-3) 0.03-0.04 against 0.33-0.44, each partial's own level 0.04-0.05
+against 0.48-0.70, pitch 0.10-0.14 cents against 0.34-0.85. Now slow
+Ornstein-Uhlenbeck drifts, from a random generator of their own (so the
+performer's other choices are unchanged), at control rate, ×2 × Tone Wander:
+- the bow's speed, shared (sd 9%, τ 1 s): the level;
+- its contact point, shared (sd 10%, τ 0.8 s): brightness, but it moves a
+  bowed string's pitch (at 0.20 the cello wandered 1.1 cents, its players 0.34);
+- the force on each string (sd 5%, τ 0.6 s): little on its own;
+- each stopped string's finger (0.3 cents, τ 0.5 s);
+- the player's sway against the mic (azimuth 4°, elevation 2°, τ 2 s): each
+  partial moves through the radiation's patterns. The bow alone left the
+  partials' own movement at a third of the players'; the close-miked
+  recordings move each partial more than their bow explains. Quantised to
+  0.05° (the radiation re-evaluates its patterns at most every 16 control
+  ticks, `kMicEvery`); none on Library Mic.
+At 50%: cello level 0.45 dB (players 0.43), brightness 0.23 (0.33), partials
+0.45 (0.48), pitch 0.78 cents (0.34); violin 0.60 (0.54), 0.54 (0.44), 1.00
+(0.70), 0.52 (0.85). The cello's level moves more at 1-8 Hz than below 1 Hz
+(the players' is about even), from the speed and contact drifts through the
+string, not the sway. 0%: the wander adds nothing (the performer's other
+random choices are untouched). [T]
+- Cost: the contact point, the fingers' pitch and the sway are published 20
+  times a second: changed every control tick, they made the strings redo
+  their geometry and the radiation its patterns, doubling a held note's
+  cost. Now a held violin D4 renders 6% slower than without it.
+
+**Double stops are tuned by ear** (the sustain PR). The owner heard a beat
+"too strong and regular" with two notes. Double stops beat 12-18 dB deep at
+one rate; vibrato didn't smear it (one hand: both notes move together). Two
+causes:
+- Thirds and sixths were tuned 70% of the way to pure (Intonation Style
+  0.7): a third ~4 cents wide beats ~3 Hz.
+- Open fifths (violin D-A, cello C-G and D-A) sat 1.4-5 cents wide: each
+  string flattens less in a double stop (less force each) than the open
+  allowance assumes, and no finger can correct an open string.
+Now the intonation loop (`Instrument::onPeriod`) tunes a double-stopped string
+to its partner's measured period (`leaderFor`: an open string leads a stopped
+one, else the lower note) at the interval the player means, pure from
+Intonation Style 0.5 up (0: as the targets, equal temperament). Two open
+strings: the upper settles to the lower (`openPair`), standing in for pegs
+tuned by bowing the fifths (2-3 cents in the first ~0.1 s). Measured:
+every pair within 0.4 cents of pure (thirds −13.6 to −14.0, sixth +13.7,
+fifths +1.8 to +2.4 re ET); the beats left are slow phase drift from Tone
+Wander's independent strings (the strongest component at the measure's
+lowest bin, 0.3 Hz; `tools/double_stop_beats.py`).
+
 **Intonation (the player's ear).** Bowing flattens the pitch, by about 10 cents
 at mf here. On stopped notes, the time between slip onsets is compared with
 the wanted period, and the finger moves to correct it. The correction is
