@@ -17,14 +17,22 @@ per 1/6-octave band.
 or the viola's or bass's (the 2012 single notes, ff only; the pre-2012 runs), each
 note found by tools/iowa.py and rendered on its own string (pp as p, ff as f;
 mf skipped, as the violin's measure uses p and f only).
+--goodsounds: Good-sounds (tools/goodsounds.py; DIR is ~/data/goodsounds, the instrument
+after it, e.g. `--goodsounds ~/data/goodsounds cello`): the notes it rates good, close
+Neumann, studio, about mf (velocity 80), each on its labelled string where it has one.
+--bigcat: the Karoryfer x bigcat cello (CC0; DIR is ~/data/bigcat): its sustained down-bows,
+p/mp/mf/f (velocities as attack_sustain.py's), close-miked, no vibrato, cut mid-bow.
 """
 import glob, json, os, re, subprocess, sys, tempfile
 import numpy as np
 from scipy.io import wavfile
 
-argv = [a for a in sys.argv[1:] if a != "--iowa"]
+argv = [a for a in sys.argv[1:] if a not in ("--iowa", "--goodsounds", "--bigcat")]
 iowa = "--iowa" in sys.argv
+gs = "--goodsounds" in sys.argv
+bigcat = "--bigcat" in sys.argv
 src = argv[0]
+gs_inst = argv.pop(1) if gs else None
 render = argv[1] if len(argv) > 1 else "build/stringmodel_render"
 out_csv = argv[2] if len(argv) > 2 and argv[2] != "-" else None
 # Optional 4th argument: render through this output mode instead of the
@@ -52,6 +60,31 @@ def load(path):
 
 def notes():
     """(note, dynamic p/f, recording, rate, steady from, to, extra params)."""
+    if bigcat:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import attack_sustain as AS
+        import soundfile as sf
+        for r in AS.bigcat_refs(src, None, None):
+            x, sr = sf.read(r["path"], dtype="float64")
+            x = x.mean(axis=1) if x.ndim > 1 else x
+            lv = np.convolve(x * x, np.ones(441) / 441, "same")
+            on = np.argmax(lv > lv.max() * 10 ** -2.5) / sr
+            dur = len(x) / sr
+            if dur - on < 1.2: continue
+            yield r["midi"], r["dyn"], x / (np.abs(x).max() + 1e-12), sr, on + 0.3, min(dur - 0.1, on + 1.5), {"instrument": 1}
+        return
+    if gs:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import goodsounds as GS
+        for n in GS.notes(src, gs_inst, klass=GS.GOOD, mic="neumann"):
+            x = GS.load(n)
+            on = GS.onset(x) / GS.SR
+            dur = len(x) / GS.SR
+            if dur - on < 1.2: continue
+            extra = {"instrument": {"violin": 0, "cello": 1}[gs_inst]}
+            if n["string"] is not None: extra["string.select"] = n["string"] + 1
+            yield n["midi"], "mf", x / (np.abs(x).max() + 1e-12), GS.SR, on + 0.3, min(dur - 0.3, on + 1.5), extra
+        return
     if iowa:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import iowa as iw
@@ -82,7 +115,7 @@ with tempfile.TemporaryDirectory() as tmp:
         f0 = 440 * 2 ** ((note - 69) / 12)
         real = harmonics(x, sr, f0, t0, t1)
         scen = {"patch": "init", "length": 2.0, "params": {"out.mode": mode, "room.mix": 0, **extra},
-                "events": [{"t": 0, "on": note, "vel": 45 if dyn == "p" else 110}, {"t": 1.8, "off": note}]}
+                "events": [{"t": 0, "on": note, "vel": {"p": 45, "mp": 60, "mf": 80, "f": 110}[dyn]}, {"t": 1.8, "off": note}]}
         sp = os.path.join(tmp, "s.json"); wp = os.path.join(tmp, "s.wav")
         json.dump(scen, open(sp, "w"))
         subprocess.run([render, sp, "--out", wp], capture_output=True, check=True)

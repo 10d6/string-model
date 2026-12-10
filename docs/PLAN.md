@@ -102,6 +102,12 @@ details: [MODEL.md](MODEL.md).
    next.
 3. Phase 7c (close mics: near field, bow-noise source, mic types and
    proximity, presets) when the owner asks for it.
+4. **Good-sounds** (docs/EVALUATION.md "Good-sounds: the cello"; the owner
+   prefers its players to Iowa's): the cello's middle register and attack
+   swell (done); then its two-mic pairs as Phase 7c's close/side reference,
+   its repeated takes as yardsticks, and the cello's open strings (bow speed
+   x contact point) against the model's. The violin's recorded onsets from
+   it were tried and dropped (inaudible at the level that measured right).
 
 ## Waiting on synthkit
 

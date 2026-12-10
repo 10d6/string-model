@@ -137,6 +137,10 @@ python3 tools/attack_sustain.py --instrument bass --phil ~/data/phil-bass/wav --
 python3 -I tools/bow_noise.py --instrument bass --iowa ~/data/iowa/bass/wav/arco,~/data/iowa/bass-runs/wav/arco --screen   # bass held-tone noise (20 min; --header model/data/BassBowNoise.h, then refit bowNoiseTrimDb)
 python3 tools/treble_crest.py --data ~/data/phil-bass/wav [render ...]   # how click-like the bass's treble is per note vs the Philharmonia (after changing the radiation's patterns)
 python3 tools/release_decay.py [render ...]   # how fast a bass note dies after the release vs the Iowa singles' untrimmed tails (the Philharmonia's are faded)
+python3 tools/goodsounds.py ~/data/goodsounds cello   # the Good-sounds takes present: pack, mic, class, dynamic (docs/EVALUATION.md "Good-sounds: the cello")
+python3 tools/radiation_target.py --goodsounds ~/data/goodsounds cello build/stringmodel_render - 3   # the cello's output vs the Good-sounds cellists, per band
+python3 tools/shift_target.py data/cello/radiation_target.csv iowa.txt gs.txt   # move a target by the mean residual below 1 kHz (then gen_radiation.py, radiation_lab calib, room_power.py)
+python3 tools/attack_sustain.py --instrument cello --goodsounds ~/data/goodsounds --json a.json   # cello attacks vs the Good-sounds cellists (4 min)
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build build-web   # Release: without it the page is unoptimised (-O0)
@@ -271,6 +275,16 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   ("bass doc"). Keyswitches move to C0-B0 for every instrument in 11.1 (the
   bass plays at sounding pitch). The violin, cello and viola stay
   bit-identical.
+- **Good-sounds (outside the repo, never commit):** MTG/UPF's single notes (violin, cello and
+  others; studio, close Neumann + side AKG, A = 442 Hz, rated good or deliberately bad; cello
+  open strings labelled by bow speed and contact point), fetched from Zenodo 4588740 by HTTP
+  range requests into `~/data/goodsounds/` (docs/EVALUATION.md "Good-sounds: the cello" has
+  the packs and the layout). The owner prefers its players to Iowa's. Licence: the Zenodo
+  record is ambiguous (CC BY 4.0 / CC BY-NC 4.0), and the owner wants no non-commercial
+  strings; the cello notes in MTG's own Freesound packs ("Cello single notes", 133 sounds:
+  the good notes the cello's target is fitted to; "other cello recordings"; "played
+  badly") are CC BY 3.0 per sound. Fit only to notes MTG released there, and credit it
+  (README).
 - **Bass data (outside the repo, never commit):** the two Iowa MIS basses in
   10d6/instrument-research `audio/iowa_mis/double_bass{,_runs,_pre2012}/`
   (free of restrictions, may be fitted; take pitch from measurement, the

@@ -145,7 +145,8 @@ inline const InstrumentDef& cello() {
         {13.f, 16.f, 12.f, 11.f},
         data::kCelloRadiationHz, celloRadiationDb(), data::kCelloRadiationCount,
         80.f,   // below A0 (~100 Hz) the cello radiates little: the open C's fundamental is weak [T]
-        1.21f,  // Modelled vs Library Mic (Smooth), 300 Hz-5 kHz: the same +1.5 dB as the violin's [T]
+        1.60f,  // as loud as before the Good-sounds target (EBU R128 over tests/cello.json and a
+                // middle-register phrase); 1.21 was Modelled vs Library Mic (Smooth), 300 Hz-5 kHz +1.5 dB [T]
         0.69f,  // KB §2.1
         {1.f, 1.f, 1.f, 0.8f},  // all four wound [T]
         0.15e-3f,               // [T]
@@ -290,9 +291,14 @@ inline const InstrumentDef& cello() {
     // cellists (6-7 dB over the Philharmonia's, 2-3 under bigcat's) and takes
     // away the treble's lag (EVALUATION.md "Attacks and sustains by
     // register") [T: by ear].
+    // Then 2/3 of that (as Attack Swell 0.5 would give): against the
+    // Good-sounds cellists (attack_sustain.py --goodsounds, about mf) the
+    // treble reached its level 185 / 92 ms late on G2-B2 / C3-B3 (theirs
+    // after 23 / 41 ms), heard as attacks slow to speak (docs/EVALUATION.md
+    // "Good-sounds: the cello").
     {
       const float db[6] = {18.5f, 18.f, 22.f, 28.f, 20.f, 14.f}, t[6] = {0.36f, 0.3f, 0.34f, 0.4f, 0.18f, 0.1f};
-      for (int i = 0; i < 6; ++i) c.swellDb[i] = db[i] * (0.35f / 0.75f), c.swellT[i] = t[i];
+      for (int i = 0; i < 6; ++i) c.swellDb[i] = db[i] * (0.35f / 0.75f) * (2.f / 3.f), c.swellT[i] = t[i];
     }
     // Recorded onsets (MODEL.md "Recorded onsets"): bigcat's, at a level
     // fitted with tools/attack_sustain.py [T].

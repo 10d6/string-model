@@ -34,6 +34,9 @@ References (never committed: measured only):
   --bigcat DIR   the Karoryfer x bigcat cello (CC0; github.com/sfzinstruments/karoryfer-bigcat.cello):
                  Samples/sus/<name>_<p|mp|mf|f>_<d|g>.wav, names an octave low, no vibrato,
                  close-miked, cut mid-bow (no release). The synth plays it with no vibrato.
+  --goodsounds DIR  Good-sounds (tools/goodsounds.py; violin or cello): the notes it rates good,
+                 close microphone, studio, little vibrato, about mf (velocity 80). The synth plays
+                 each on the labelled string where there is one, with no vibrato, Room 0.
 
     python3 tools/attack_sustain.py --phil ~/data/phil-cello/wav [--bigcat ~/data/bigcat]
             [--notes C2,A4] [--dyn pianissimo,forte] [--dur 1,15] [--param id=value]
@@ -275,8 +278,24 @@ def iowa_refs(d, notes):
     return out
 
 
+def goodsounds_refs(d, instrument, notes):
+    import goodsounds as GS
+    out = []
+    for n in GS.notes(d, instrument, klass=GS.GOOD, mic="neumann"):
+        if notes and n["midi"] not in notes:
+            continue
+        x = GS.load(n)
+        on = GS.onset(x) / SR  # past any tap or breath before the note
+        r = dict(src="gs", id=f"gs_{n['player']}_{n['midi']}_{n['sound_id']}", midi=n["midi"], dyn="mf", vel=80,
+                 path=n["path"], seg=(max(on - 0.1, 0.0), len(x) / SR), vib=False, room=0)
+        if n["string"] is not None:
+            r["string"] = n["string"]
+        out.append(r)
+    return out
+
+
 def render(render_tool, instrument, params, ref, held, sr, tmp):
-    p = {"instrument": INSTRUMENT[instrument], "room.mix": 20}
+    p = {"instrument": INSTRUMENT[instrument], "room.mix": ref.get("room", 20)}
     if "string" in ref:
         p["string.select"] = ref["string"] + 1
         p["room.mix"] = 0  # anechoic
@@ -411,6 +430,7 @@ def main():
     ap.add_argument("--phil", default="")
     ap.add_argument("--bigcat", default="")
     ap.add_argument("--iowa", default="")
+    ap.add_argument("--goodsounds", default="")
     ap.add_argument("--render", default="build/stringmodel_render")
     ap.add_argument("--notes", default="", help="Philharmonia note names (C2,As3,...)")
     ap.add_argument("--dyn", default="", help="Philharmonia dynamics (pianissimo,forte,...) / bigcat p,mp,mf,f")
@@ -440,9 +460,11 @@ def main():
         refs += bigcat_refs(a.bigcat, {midi(n) for n in notes}, dyns)
     if a.iowa:
         refs += iowa_refs(a.iowa, {midi(n) for n in notes})
+    if a.goodsounds:
+        refs += goodsounds_refs(a.goodsounds, a.instrument, {midi(n) for n in notes})
     refs = [r for r in refs if register_of(r["midi"], a.instrument)]  # the recordings' extensions (the bass's C1-D#1) aren't played
     if not refs:
-        sys.exit("no recordings: give --phil, --bigcat and/or --iowa")
+        sys.exit("no recordings: give --phil, --bigcat, --iowa and/or --goodsounds")
     print(f"{len(refs)} recordings; rendering at {a.sr} Hz, params {params}", file=sys.stderr)
     with tempfile.TemporaryDirectory() as tmp:
         jobs = [(r, a.render, a.instrument, params, a.sr, tmp, bool(a.clips)) for r in refs]
@@ -455,7 +477,7 @@ def main():
                 if (k + 1) % 25 == 0:
                     print(f"  {k + 1}/{len(jobs)}", file=sys.stderr)
         rows.sort(key=lambda r: r["id"])
-        for src in ("phil", "bigcat", "iowa"):
+        for src in ("phil", "bigcat", "iowa", "gs"):
             if any(r["src"] == src for r in rows):
                 table(rows, a.instrument, src)
         if a.clips:
