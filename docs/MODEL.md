@@ -1762,6 +1762,40 @@ fifths), where it was frozen to 0.56-1.76 with the cello's shared partials
 steady to 1.8-2.4 dB; now they move 3.1-6.5 dB, slowly (the strongest
 component 0.3-0.6 Hz; `tools/double_stop_interval.py`).
 
+**String paths** (`model/StringPaths.h`, String Paths). The owner still heard
+the double stops phase. All the strings reach the body as one bridge force,
+so a shared partial reaches each ear the same way from both strings: its
+level rose and fell in the left and right channels together (correlation
+0.96-0.97), a phaser. On an instrument each string reaches the mics its own
+way: in the Good-sounds cello's two mics (close Neumann, side AKG; one
+player, every note a separate take), partials at the same frequency from
+different strings differ in their mic-to-mic phase more than partials from
+the same string, at matched semitone distance (median 0.39 vs 0.25 rad,
+400-3200 Hz, p = 0.014; level: no excess, p = 0.78); the violin's notes
+agree below 1.6 kHz (0.49 vs 0.30 rad, p = 0.02, few pairs) and are too
+scrambled by the player's movement above (`tools/string_paths.py`). The
+string's part is ~0.3 rad, mostly phase.
+
+A first try sent the strings' tilt (each bows along the bridge's arch, so
+the outer strings push it up or down too) through the body's modes as a
+second drive: right for the outer pairs, nothing for the middle ones, mostly
+a level change (the wrong shape), and +19-50% CPU. Now the stand-in is cheap
+(~3%): what each string brings to the bridge against its share of all of
+them (the bridge's own motion, which every string echoes, drops out),
+weighted by its place across the bridge (G −1 .. E +1), scaled by how much of
+the strings' total the bridge's force keeps, coloured by five peaking
+filters fitted at prepare to the radiation's smoothed response, band-passed
+to 350-4500 Hz, and through a different five-section allpass per ear, added
+to the direct sound (not the room feed). Fitted to the cello at 100%: other
+strings' pairs differ 0.12-0.39 rad (recordings' excess ~0.3), though by
+1-3 dB in level too (the recordings ~1 dB: a random-phase stand-in gives
+level and phase alike, ~8.7 dB per rad; the instrument's own ~3 dB per rad
+would need the body's phase per string, a second body pass). The violin's
+400-800 Hz pairs overshoot (0.9 rad vs 0.3). The shared partial's L-R
+correlation (`tools/double_stop_lr.py`) falls from 0.96-0.97 to 0.42-0.90 (violin
+G+D most, D+A least); a single note's colour moves ≤ 0.5 dB per octave
+(≤ 2 dB on a few low notes). At 0% renders are bit-identical to before.
+
 **Intonation (the player's ear).** Bowing flattens the pitch, by about 10 cents
 at mf here. On stopped notes, the time between slip onsets is compared with
 the wanted period, and the finger moves to correct it. The correction is

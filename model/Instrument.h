@@ -90,6 +90,7 @@ struct InstrumentControls {
   float noise = 0.12f;       // rosin noise during slip
   float intonation = 0.8f;   // 0..1: how much the player corrects flattening
   float intonStyle = 0.7f;   // 0..1: Intonation Style (a double stop's ear tuning aims pure from 0.5 up)
+  float paths = 0.f;         // 0..1: String Paths (each string's tilted force reaches the body its own way)
   float coupling = 1.f;      // bridge admittance scale (0 = rigid bridge, no sympathy)
   float hillHz = 2600.f;     // bridge hill centre (admittance; the radiation follows in the synth)
   float mute = 0.f;          // 0..1: the mute's mass on the bridge
@@ -133,6 +134,8 @@ class Instrument {
       vert_[s].prepare(fs_, def_->lowestHz);
       vert_[s].setDef(def_->strings[s], lv);
     }
+    pathA_ = 1.f - std::exp(-1.f / (0.05f * fs_));
+    pathPf_ = pathPs_ = pathLoad_ = 0.f;
     perf_.prepare(host_, *def_);
     onsets_.prepare(host_);
     if (def_->bowNoise) bowNoise_.prepare(host_, *def_->bowNoise);
@@ -200,6 +203,8 @@ class Instrument {
   Performer& performer() { return perf_; }
   const Bridge& bridge() const { return bridge_; }
   BowedString& string(int s) { return str_[s]; }
+  // String Paths: the strings' tilted force this sample (0 when off).
+  float pathForce() const { return pathForce_; }
   const InstrumentDef& def() const { return *def_; }
 
   // One host sample of summed bridge force (N).
@@ -268,6 +273,13 @@ class Instrument {
  private:
   static constexpr int kControl = 16;  // host samples per control tick
   static constexpr float kWindDirect = 1.f;  // winding noise straight to the bridge [T]
+  // String Paths: each string's place across the bridge (G -1 .. E +1) and
+  // the differences' strength, fitted so the cello's partials differ between
+  // strings in their L-R phase as the recordings' do (tools/string_paths.py).
+  static constexpr float kAcross[4] = {-1.f, -1.f / 3.f, 1.f / 3.f, 1.f};
+  static constexpr float kPathGain = 0.3f;
+  float pathForce_ = 0.f, pathPf_ = 0.f, pathPs_ = 0.f, pathA_ = 0.f, pathLoad_ = 0.f;
+  unsigned pathN_ = 0;
   static constexpr float kHarmLP = 3.f;  // harmonics' low-pass, x the sounding pitch [T]
   static constexpr float kTiltMax = 9.f;     // dB
   // First-order high shelf: x + (g - 1) x highpass(x) at fc.
@@ -361,6 +373,7 @@ class Instrument {
       lvlOn_ = !lvlPizz_;
     }
     float force;
+    float tiltF = 0.f;  // String Paths: the strings' differences, weighted across the bridge
     if (coupled && bridge_.weighted()) {
       // Per-string mode strengths (Bridge.h): each string sees its own
       // bridge velocity.
@@ -404,6 +417,24 @@ class Instrument {
       v.step(0.f, 0.f, ic.friction, 0.f, 0.f, target_[s].damp, pluckV_[s]);
       vert += v.finish(0.f);
     }
+    // String Paths (model/StringPaths.h): what each string brings to the
+    // bridge (its incoming wave) against its share of all of them, so the
+    // bridge's own motion, which every string echoes, drops out and only the
+    // strings' differences remain; weighted by the string's place across the
+    // bridge and scaled by how much of the strings' total the bridge's force
+    // keeps (slow powers, ~50 ms; the root every 64 samples).
+    if (ic.paths > 0.f) {
+      float zsum = 0.f;
+      for (int s = 0; s < 4; ++s) zsum += str_[s].z0();
+      const float Sall = Sv[0] + Sv[1] + Sv[2] + Sv[3];
+      for (int s = 0; s < 4; ++s)
+        tiltF += kAcross[s] * (lvlOn_ ? lvl_[s] : 1.f) * (Sv[s] - str_[s].z0() / zsum * Sall);
+      pathPf_ += pathA_ * (force * force - pathPf_);
+      pathPs_ += pathA_ * (Sall * Sall - pathPs_);
+      if ((++pathN_ & 63) == 0) pathLoad_ = std::sqrt(pathPf_ / (pathPs_ + 1e-12f));
+      tiltF *= pathLoad_;
+    }
+    pathForce_ = ic.paths * kPathGain * tiltF;
     return force + kWindDirect * direct + def_->vertGain * vert;
   }
 

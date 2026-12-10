@@ -22,6 +22,7 @@
 #include <cstdio>
 #include <cstdlib>
 #endif
+#include "../model/StringPaths.h"
 #include "../model/Instrument.h"
 #include "../model/Keys.h"
 #include "../model/Meter.h"
@@ -124,7 +125,7 @@ struct StringModel : Synth {
   Param bowCatch;
   Param bowNoise;
   Param player, timingSpread, tuningSpread, vibVariation, habitVariation;
-  Param releaseRing, wander, pitchWander;
+  Param releaseRing, wander, pitchWander, paths;
 
   void defineParams(ParamBuilder& b) override {
     instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola", "Double Bass"}).group("Instrument");
@@ -207,6 +208,8 @@ struct StringModel : Synth {
     wander = b.add("bow.wander").name("Tone Wander").range(0, 100).def(50).unit("%").smoothing(0).group("Bow");
     // Each finger's own slow pitch drift (docs/MODEL.md "Tone wander").
     pitchWander = b.add("finger.wander").name("Pitch Wander").range(0, 100).def(50).unit("%").smoothing(0).group("Left Hand");
+    // Each string's force reaches the body its own way (docs/MODEL.md "String paths").
+    paths = b.add("body.paths").name("String Paths").range(0, 100).def(100).unit("%").smoothing(0).group("Body");
   }
 
   // The key check (checkKeys): the engine tells the page when a rule about
@@ -242,6 +245,7 @@ struct StringModel : Synth {
       const sm::InstrumentDef& d = sm::instrumentDef(k);
       b.inst.prepare(sr_, d);
       b.rad = preparedRadiation(k, sr_);
+      b.paths.prepare(static_cast<float>(sr_), b.rad);
       // The CC0 library-mic responses (bridge force -> recording): the solo
       // violin, the cello section (KB §12.7). Loaded once per process.
       const LoadedIrs& irs = preparedIrs(k, sr_);
@@ -588,6 +592,7 @@ struct StringModel : Synth {
     ic_.noise = ctx.get(noise);
     ic_.intonation = ctx.get(intonation);
     ic_.intonStyle = ctx.get(intonStyle);
+    ic_.paths = ctx.get(paths) * 0.01f;
     ic_.coupling = ctx.get(coupling);
     ic_.slideNoise = ctx.get(slideNoise);
     ic_.wolf = ctx.get(wolf);
@@ -640,6 +645,7 @@ struct StringModel : Synth {
       // itself on the sample anything touches a string.
       bool awake = !asleep_;
       float force = cb.inst.process(pc_, ic_, awake) * gain;
+      float fv = cb.inst.pathForce() * gain;  // String Paths' second drive, through the same gains
       if (!awake) {
         feedL_[i & 31] = feedR_[i & 31] = 0.f;
         continue;
@@ -647,23 +653,27 @@ struct StringModel : Synth {
       asleep_ = false;
       gainNow_ += (gainTarget_ - gainNow_) * gainRate_;
       force *= gainNow_;
+      fv *= gainNow_;
       if (cut_ >= 0) {
         // Stop all sound: a raised-cosine fade of the strings, then a reset.
-        force *= 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(cut_) / static_cast<float>(cutLen_));
+        const float fade = 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(cut_) / static_cast<float>(cutLen_));
+        force *= fade;
+        fv *= fade;
         if (++cut_ >= cutLen_) finishCut();
       }
       float l = 0.f, r = 0.f;
-      play(cb, mode, force, l, r, feedL_[i & 31], feedR_[i & 31]);
+      play(cb, mode, force, fv, l, r, feedL_[i & 31], feedR_[i & 31]);
       if (ob) {
         // The old instrument: its force fades (a raised cosine), then its
         // body rings out with no input.
-        float of = 0.f;
+        float of = 0.f, ofv = 0.f;
         if (fade_ < fadeLen_) {
           const float g = 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(fade_) / static_cast<float>(fadeLen_));
           of = ob->inst.process(pc_, ic_) * ob->inst.def().outputGain * g;
+          ofv = ob->inst.pathForce() * ob->inst.def().outputGain * g;
         }
         float ol = 0.f, orr = 0.f, fa = 0.f, fb = 0.f;
-        play(*ob, mode, of, ol, orr, fa, fb);
+        play(*ob, mode, of, ofv, ol, orr, fa, fb);
         l += ol;
         r += orr;
         feedL_[i & 31] += fa;
@@ -671,6 +681,7 @@ struct StringModel : Synth {
         if (++fade_ >= fadeLen_ + tailLen_) {
           ob->inst.reset();
           ob->rad.reset();
+          ob->paths.reset();
           old_ = -1;
           ob = nullptr;
         }
@@ -939,6 +950,7 @@ struct StringModel : Synth {
   struct Body {
     sm::Instrument inst;
     sm::Radiation rad;
+    sm::StringPaths paths;
     wa::Convolver stereoIr, smoothIr;
   };
   struct LibraryIr {
@@ -958,9 +970,11 @@ struct StringModel : Synth {
   };
 
   // One sample of bridge force through the chosen output.
-  static void play(Body& b, int mode, float force, float& l, float& r, float& roomA, float& roomB) {
+  static void play(Body& b, int mode, float force, float fv, float& l, float& r, float& roomA, float& roomB) {
     if (mode == 3) {
-      b.rad.process(force * b.inst.def().radiationGain, l, r, roomA, roomB);
+      const float g = b.inst.def().radiationGain;
+      b.rad.process(force * g, l, r, roomA, roomB);
+      if (fv != 0.f) b.paths.process(fv * g, b.rad.directGain(), l, r);
     } else if (mode == 0) {
       b.stereoIr.processMono(force, l, r);
     } else if (mode == 1) {
