@@ -1543,6 +1543,27 @@ per-control-block smoothing made renders differ by 1.9 dB between block sizes.
 - **Auto (default):** uses the key-up velocity. Above 0.7 (a quick release)
   it stops on the string; otherwise it lifts. Keyboards that don't measure
   key-up speed send 64, which lifts.
+- **Release Ring** (`bow.releaseRing`, 0-100%, default 100%: as before). The
+  owner: with a keyboard that sends no key-up speed every note lifts, and the
+  ring after it is loud, the cello's most. Below 100%, 25 ms after a lift
+  (Lift, Finger Off, Auto's gentle key-up; not a stop, not pizzicato), all
+  four strings take an extra decay rate, the same on every partial (added to
+  the nut end's loss shelves, `BowedString::setRingLoss`): 30 × (1 − ring)²
+  per second (0%: ~260 dB/s), reached over 30 ms, held 2 s, then let go over
+  20 ms; a new note ends it at once [T].
+  - All four strings, not only the bowed one: the tail is mostly the others
+    ringing in sympathy (the cello's G3 leaves its open G ringing). Damping
+    the bowed string alone, or the bow-point damper of a stop (which hardly
+    reaches a low string's fundamental: the bow is near the bridge), left
+    the tail within ~3 dB of a free ring.
+  - Level after a key-up at velocity 64, re the held note at +0.1 / +0.3 s
+    (room 0; violin A4, viola D4, cello G3, bass D2): violin 100% −4.5 /
+    −28, 50% −6.4 / −42, 0% −12 / −89; viola −7.6 / −23, −11 / −40, −18 /
+    −81; cello −0.6 / −7.8, −3.4 / −23, −12 / −60; bass −5.6 / −14, −6.9 /
+    −22, −11 / −25. The Good-sounds players' notes 0.3 s after their level
+    starts to fall: cello −17 dB (median of 96; IQR −27 to −13), violin −21
+    (30): the cello's free ring is the long one, ~65% matches its players,
+    and the violin's already ends sooner than theirs.
 - A note played during a stop starts a new stroke from rest.
 
 **The left hand in a slur** (KB §11.2 "Left-hand articulation", "Shifts";

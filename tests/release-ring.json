@@ -1,0 +1,40 @@
+{
+ "patch": "cello",
+ "length": 6.5,
+ "params": {
+  "bow.releaseRing": 40
+ },
+ "events": [
+  {
+   "t": 0.2,
+   "on": 55,
+   "vel": 85
+  },
+  {
+   "t": 1.1,
+   "off": 55
+  },
+  {
+   "t": 1.8,
+   "on": 48,
+   "vel": 85
+  },
+  {
+   "t": 2.7,
+   "off": 48
+  },
+  {
+   "t": 3.4,
+   "on": 62,
+   "vel": 85
+  },
+  {
+   "t": 4.3,
+   "off": 62
+  }
+ ],
+ "expect": {
+  "soundBy": 0.3,
+  "silentAfter": 6.0
+ }
+}

@@ -75,6 +75,12 @@ struct PerformerControls {
   // it), 3 Finger Off (the bow leaves, then the finger: the note falls to the
   // open string).
   int releaseMode = 0;
+  // 0..1: how freely the strings ring after the bow lifts (Lift, Finger Off,
+  // Auto's gentle key-up, which is what keyboards without key-up speed
+  // send): 1 rings on as before; lower, all four strings are damped evenly
+  // (as by the hair and a hand resting on them) for up to
+  // kRingHold (docs/MODEL.md "Release").
+  float releaseRing = 1.f;
   int forcedString = -1;      // -1 auto, else 0..3: play on this string when it reaches the note
   float slideNoise = 0.4f;    // 0..1: winding noise under a sliding finger
   // Articulation for new notes (KB §11.2, §11.5): 0 Arco, 1 Martelé,
@@ -101,6 +107,7 @@ struct StringTarget {
   bool stopped = false;
   float force = 0.f;       // N
   float damp = 0.f;        // 0..1: the bow resting on the string as a damper (a "stop" release)
+  float ringLoss = 0.f;    // 1/s: Release Ring's damping after a lift (every partial)
   float slide = 0.f;       // m/s: the stopping finger's speed along the string (shifts)
   float touchQ = 0.f;      // harmonics: touch point, fraction of the vibrating length from the finger end (0 = none)
   float touchR = 0.f;      // touch resistance / Z0
@@ -173,6 +180,7 @@ class Performer {
     chordN_ = 0;
     stopping_ = false;
     damp_ = 0.f;
+    endRing();
     primed_ = false;
     vibPhase_ = 0.f;
     vibDrift_ = 0.f;
@@ -225,6 +233,7 @@ class Performer {
     const bool wasStopping = stopping_;
     stopping_ = false;
     damp_ = 0.f;
+    endRing();
     for (float& t : fingerOffAt_) t = 0.f;
     muting_ = false;
     // Keys pressed together: a double stop or a rolled chord (a strum, plucked).
@@ -301,6 +310,7 @@ class Performer {
     chordN_ = 0;
     stopping_ = false;
     damp_ = 0.f;
+    endRing();
     lift();
   }
 
@@ -329,6 +339,15 @@ class Performer {
       if (now_ - muteStart_ > 0.2f) muting_ = false;
     } else if (damp_ > 0.f) {
       damp_ = std::max(0.f, damp_ - dt / 0.02f);
+    }
+    // Release Ring: once the bow's force has fallen (25 ms), the damping
+    // grows over 30 ms; after kRingHold it lets go over 20 ms.
+    if (ringing_) {
+      const float t = now_ - ringStart_;
+      if (t > kRingHold) ringing_ = false;
+      else if (t > 0.025f) ringA_ = std::min(ringTarget_, ringA_ + ringTarget_ * dt / 0.03f);
+    } else if (ringA_ > 0.f) {
+      ringA_ = std::max(0.f, ringA_ - ringTarget_ * dt / 0.02f);
     }
     // Bow-stroke templates (Demoucron, KB §11.5) set the bow's speed directly.
     templateForce_ = -1.f;
@@ -513,6 +532,7 @@ class Performer {
       out[s].stopped = stopped;
       out[s].force = force_[s];
       out[s].damp = (bowed_[s] || s == str_) ? damp_ : 0.f;
+      out[s].ringLoss = ringMask_[s] ? ringA_ : 0.f;
       out[s].touchQ = touchQ_[s];
       out[s].touchR = touchQ_[s] > 0.f ? kTouchR : 0.f;
       out[s].landId = landId_[s];
@@ -689,10 +709,30 @@ class Performer {
       stopStart_ = now_;
       return;
     }
+    if (bowing_ && c.releaseRing < 0.999f) {
+      // Release Ring below 100%: damp the strings after the lift,
+      // kRingMax x (1 - ring)^2 (1/s): the top of the range changes the ring
+      // gently [T].
+      ringing_ = true;
+      ringStart_ = now_;
+      ringTarget_ = kRingMax * (1.f - c.releaseRing) * (1.f - c.releaseRing);
+      // Every string: the tail after a lift is mostly the others ringing in
+      // sympathy (the cello's G3 leaves its open G ringing an octave below);
+      // damping only the bowed one hardly shortened it [T].
+      for (int s = 0; s < 4; ++s) ringMask_[s] = true;
+    }
     lift();
     if (mode == 3)
       for (int s = 0; s < 4; ++s)
         if (stopped_[s]) fingerOffAt_[s] = now_ + 0.04f;  // the finger leaves just after the bow
+  }
+
+  // A new note (or all notes off) ends Release Ring's damping at once: the
+  // stroke that follows starts as if it weren't there.
+  void endRing() {
+    ringing_ = false;
+    ringA_ = 0.f;
+    for (bool& m : ringMask_) m = false;
   }
 
   void lift() {
@@ -1579,6 +1619,12 @@ class Performer {
   // G5 on the G at ff: Helmholtz from ~5 N to 20 N) [T].
   float fMax_[4]{3, 3, 3, 3};
   bool stopping_ = false, muting_ = false;
+  // Release Ring (releaseRing): damping the strings after a lift.
+  static constexpr float kRingHold = 2.f;   // s: then the damping lets go [T]
+  static constexpr float kRingMax = 30.f;   // 1/s at 0%: about 260 dB/s more [T]
+  bool ringing_ = false;
+  bool ringMask_[4] = {false, false, false, false};
+  float ringStart_ = 0.f, ringTarget_ = 0.f, ringA_ = 0.f;
   float stopStart_ = 0.f, damp_ = 0.f, muteStart_ = 0.f;
   int art_ = kArco;
   float lastOn_ = -1.f, noteGap_ = 0.1f, vibShapeK_ = 1.f, vibReg_ = 1.f, vibFast_ = 0.f, keyAge_ = 0.f;

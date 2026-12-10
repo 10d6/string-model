@@ -95,14 +95,21 @@ class BowedString {
   // only the finger, KB §11.2). beta: relative bow–bridge distance.
   // slide: finger speed (m/s) during a shift; a sliding finger presses
   // lighter, so the stop is lossier [T].
+  // Release Ring (Performer): an extra decay rate (1/s, amplitude) on every
+  // partial, as from the hair or a hand resting along the string; it takes
+  // effect at the next setGeometry.
+  void setRingLoss(float alpha) { ringLoss_ = alpha; }
+
   void setGeometry(float hz, float noteHz, float beta, bool stopped, float slide = 0.f) {
     // Losses per round trip (1/hz s): each end's shelf takes its share of the
     // rates. A sliding finger presses lighter, so the stop is lossier [T].
     const float hi = loss_.highRate / std::max(def_.hf, 0.1f);
     const float sb = loss_.bridgeShare;
     const float fk = stopped ? 1.f + 1.5f * slide : 0.f;
-    const float nLow = (1.f - sb) * loss_.lowRate + fk * loss_.fingerLow;
-    const float nHigh = (1.f - sb) * hi + fk * loss_.fingerHigh;
+    // ringLoss_: Release Ring's damping after a lift, the same rate at every
+    // partial (0 otherwise).
+    const float nLow = (1.f - sb) * loss_.lowRate + fk * loss_.fingerLow + ringLoss_;
+    const float nHigh = (1.f - sb) * hi + fk * loss_.fingerHigh + ringLoss_;
     nutLoss_.set(std::exp(-nLow / hz), std::exp(-nHigh / hz), loss_.fT, fs_);
     bridgeLoss_.set(std::exp(-sb * loss_.lowRate / hz), std::exp(-sb * hi / hz), loss_.fT, fs_);
     const float period = fs_ / hz;
@@ -437,6 +444,7 @@ class BowedString {
   LossShelf nutLoss_, bridgeLoss_;
   StringDef def_{"", 69, 0.2f, 0.7f};
   LossDef loss_{2.f, 25.f, 2000.f, 3.f, 5.f, 0.1f};
+  float ringLoss_ = 0.f;
   float fs_ = 96000.f, smooth_ = 0.01f, torA_ = 0.99f, torX_ = 0.f, torY_ = 0.f;
   float dN_ = 100.f, dB_ = 10.f, tdN_ = 100.f, tdB_ = 10.f, betaActual_ = 0.1f;
   float dT_ = 50.f, tdT_ = 50.f, touchQ_ = 0.f, touchTarget_ = 0.f, touchR_ = 0.f, pluck_ = 0.f;
