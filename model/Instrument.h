@@ -464,6 +464,8 @@ class Instrument {
       // Width in samples: the wave speed is 2 x scale x open pitch on any stop.
       const float openHz = 440.f * std::pow(2.f, (static_cast<float>(def_->strings[s].openNote) - 69.f) / 12.f);
       str_[s].setBowWidth(ic.bowWidth > 0.f ? static_cast<int>(std::lround(ic.bowWidth * fs_ / (2.f * def_->scaleLength * openHz))) : 0);
+      str_[s].setRingLoss(target_[s].ringLoss);
+      vert_[s].setRingLoss(target_[s].ringLoss);
       str_[s].setGeometry(target_[s].hz * k, target_[s].noteHz * k, beta, target_[s].stopped, target_[s].slide);
       const float kv = k * std::pow(2.f, def_->vertDetuneCents / 1200.f);
       vert_[s].setGeometry(target_[s].hz * kv, target_[s].noteHz * kv, beta, target_[s].stopped, target_[s].slide);
