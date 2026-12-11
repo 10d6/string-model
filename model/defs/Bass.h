@@ -345,6 +345,12 @@ inline const InstrumentDef& bass() {
     // than the recordings (its raucous starts), so its table adds ~nothing.
     b.bowNoise = &bassBowNoise();
     b.bowNoiseTrimDb = 23.7f;  // 11.x: 25 -> 23.7, the held tone measured +1.3 dB over the recordings with the slip drop
+    // String Colour: the two Iowa basses (singles and runs) where both agree (docs/MODEL.md
+    // "String colour"): the E and A fuller below 1 kHz, the G leaner and brighter.
+    setStringColour(b, {{3.7f, 0.6f, 2.1f, 2.7f, -0.5f, 0.f, 0.f},
+                        {0.5f, 1.1f, 0.6f, 0.f, -0.8f, 0.f, 0.9f},
+                        {-0.8f, -0.1f, -0.9f, -0.7f, 0.2f, -0.8f, -0.2f},
+                        {-3.3f, -1.6f, -1.7f, -2.1f, 1.0f, 1.5f, 0.f}});
     return b;
   }();
   return d;

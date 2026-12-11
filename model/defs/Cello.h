@@ -311,6 +311,12 @@ inline const InstrumentDef& cello() {
       const float trim[4] = {0.f, 0.f, 0.f, 0.f};
       for (int i = 0; i < 4; ++i) c.onsetTrimDb[i] = trim[i];
     }
+    // String Colour: the Iowa cello and the Good-sounds cellists (Freesound, CC BY 3.0)
+    // where both agree (docs/MODEL.md "String colour"): the G fuller, the A leaner and brighter.
+    setStringColour(c, {{0.f, 0.6f, 0.f, 0.f, 0.3f, 0.f, 0.f},
+                        {0.f, 1.8f, 3.1f, 0.f, -0.1f, -0.1f, 0.f},
+                        {0.f, 0.f, 0.f, 0.2f, -0.1f, -0.3f, 0.8f},
+                        {0.f, -3.9f, -1.3f, 0.f, 0.f, 1.8f, 0.1f}});
     return c;
   }();
   return d;

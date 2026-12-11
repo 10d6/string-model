@@ -189,6 +189,19 @@ struct InstrumentDef {
   // mf (Instrument, "Force-dependent brightness"), fitted to the violin's
   // VSCO p/f takes [T]; the other instruments keep it unless measured.
   float tiltDb = 5.f;
+  // Each string's own colour (dB per octave band at 125, 250, 500, 1000,
+  // 2000, 4000, 8000 Hz; strings from the lowest): the string's radiation
+  // residual against recordings less the mean of the strings', where two
+  // recordings agree (tools/string_colour.py; docs/MODEL.md "String
+  // colour"). The body's colour, which all strings share, is the radiation
+  // target's. Zero: none (String Colour scales it).
+  float stringColourDb[4][7]{};
 };
+
+// Copies a fitted String Colour table (tools/string_colour.py prints it).
+inline void setStringColour(InstrumentDef& d, const float (&t)[4][7]) {
+  for (int s = 0; s < 4; ++s)
+    for (int b = 0; b < 7; ++b) d.stringColourDb[s][b] = t[s][b];
+}
 
 }  // namespace sm

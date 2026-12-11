@@ -213,6 +213,12 @@ inline const InstrumentDef& viola() {
     // notes of these heavier strings and leaned into B1- (calibrate_force.py
     // unchanged, mean margin 0.56).
     v.bodyForceK = 4.f;
+    // String Colour: the two Iowa violas where both agree (docs/MODEL.md "String colour"):
+    // the C fuller, the A brighter, the G duller on top.
+    setStringColour(v, {{0.f, 0.f, 2.6f, 1.4f, -0.1f, -0.8f, 0.f},
+                        {0.f, 0.f, 0.f, 0.9f, 0.f, -2.6f, -2.6f},
+                        {0.f, 0.f, -0.4f, -0.6f, 0.f, 0.f, 0.f},
+                        {0.f, 0.f, -1.8f, -1.2f, 0.f, 3.3f, 2.4f}});
     return v;
   }();
   return d;

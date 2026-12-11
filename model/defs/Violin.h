@@ -11,7 +11,8 @@ namespace sm {
 inline const InstrumentDef& violin() {
   // Z0 = mu*c from mid-range values of KB §2.1; ZR ~ 3.5 Z0 [T]
   // (cello D measured ZR/ZT ~ 3.3, KB §2.4).
-  static const InstrumentDef d{
+  static const InstrumentDef d = [] {
+    InstrumentDef v{
       "Violin",
       {
           // name, open note, Z0, ZR, HF loss scale [T]
@@ -69,7 +70,15 @@ inline const InstrumentDef& violin() {
       // plain steel [T].
       {1.f, 1.f, 0.7f, 0.f},
       0.12e-3f,  // [T]
-  };
+    };
+    // String Colour: VSCO-2-CE Arco Vib (CC0; first-position strings) where the
+    // Good-sounds violin (measured only) agrees in sign (docs/MODEL.md "String colour").
+    setStringColour(v, {{0.f, 0.f, 0.f, 0.3f, 0.f, 1.6f, -0.4f},
+                        {0.f, 0.f, 0.f, 0.f, 0.f, -1.1f, 0.f},
+                        {0.f, 0.f, 0.f, 0.f, -0.1f, 0.f, 0.f},
+                        {0.f, 0.f, 0.f, -0.5f, 0.f, 0.2f, 1.4f}});
+    return v;
+  }();
   return d;
 }
 

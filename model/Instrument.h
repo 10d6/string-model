@@ -86,6 +86,7 @@ class Decimator {
 };
 
 struct InstrumentControls {
+  float stringColour = 1.f;  // 0..1: String Colour (InstrumentDef::stringColourDb)
   FrictionModel friction = FrictionModel::Enhanced;
   float noise = 0.12f;       // rosin noise during slip
   float intonation = 0.8f;   // 0..1: how much the player corrects flattening
@@ -110,6 +111,8 @@ class Instrument {
     fs_ = host_ * static_cast<float>(os_);
     dec_.prepare(os_);
     def_ = &def;
+    colourOn_ = false;
+    colourAmt_ = -1.f;  // set at the first control tick
     levelLaw_ = def.levelLaw();
     lvlOn_ = levelLaw_;
     lvlPizz_ = false;
@@ -150,6 +153,7 @@ class Instrument {
   }
 
   void reset() {
+    resetColour();
     for (auto& s : str_) s.reset();
     for (auto& s : vert_) s.reset();
     for (float& p : pluckV_) p = 0.f;
@@ -377,6 +381,7 @@ class Instrument {
         force = lvl_[0] * Fv[0] + lvl_[1] * Fv[1] + lvl_[2] * Fv[2] + lvl_[3] * Fv[3];
       else
         force = Fv[0] + Fv[1] + Fv[2] + Fv[3];
+      if (colourOn_) force = coloured(Fv);
       uPrev_ = um;
     } else {
       float u = 0.f;
@@ -391,6 +396,11 @@ class Instrument {
       if (lvlOn_) {
         force = 0.f;
         for (int s = 0; s < 4; ++s) force += lvl_[s] * (Sv[s] - str_[s].z0() * u);
+      }
+      if (colourOn_) {
+        float Fs[4];
+        for (int s = 0; s < 4; ++s) Fs[s] = Sv[s] - str_[s].z0() * u;
+        force = coloured(Fs);
       }
       uPrev_ = u;
     }
@@ -408,6 +418,7 @@ class Instrument {
   }
 
   void controlTick(const PerformerControls& pc, const InstrumentControls& ic) {
+    if (ic.stringColour != colourAmt_) setColour(ic.stringColour);
     bridge_.setCoupling(ic.coupling);
     if (def_->wolfMode >= 0) bridge_.setDamper(def_->wolfMode, ic.wolf);
     // A mute moves the hill to ~65% and weakens it (KB §11.2) [T level].
@@ -597,6 +608,62 @@ class Instrument {
 
   const InstrumentDef* def_ = nullptr;
   BowedString str_[4], vert_[4];  // vert_: the vertical polarisation (pizzicato)
+  // String Colour: each string's force through its own peaking filters before
+  // they are summed for the output (the bridge hears them plain), only the
+  // bands with a correction (InstrumentDef::stringColourDb) [fitted].
+  struct Peak {
+    float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, s1 = 0, s2 = 0;
+    float process(float x) {
+      const float y = b0 * x + s1;
+      s1 = b1 * x - a1 * y + s2;
+      s2 = b2 * x - a2 * y;
+      return y;
+    }
+  };
+  static constexpr float kColourHz[7] = {125.f, 250.f, 500.f, 1000.f, 2000.f, 4000.f, 8000.f};
+  Peak colour_[4][7];
+  int colourN_[4] = {0, 0, 0, 0};
+  bool colourOn_ = false;
+  float colourAmt_ = -1.f;
+  void setColour(float amt) {
+    const bool was = colourOn_;
+    colourAmt_ = amt;
+    colourOn_ = false;
+    for (int s = 0; s < 4; ++s) {
+      int n = 0;
+      for (int b = 0; b < 7; ++b) {
+        const double db = amt * def_->stringColourDb[s][b];
+        if (db == 0.0 || kColourHz[b] > 0.45f * fs_) continue;
+        // RBJ peaking, an octave wide (Q 1.41); keep the state if the band stays
+        Peak& p = colour_[s][n++];
+        const double A = std::pow(10.0, db / 40.0), w = 2 * 3.141592653589793 * kColourHz[b] / fs_;
+        const double al = std::sin(w) / (2 * 1.41), a0 = 1 + al / A;
+        p.b0 = static_cast<float>((1 + al * A) / a0);
+        p.b1 = static_cast<float>(-2 * std::cos(w) / a0);
+        p.b2 = static_cast<float>((1 - al * A) / a0);
+        p.a1 = p.b1;
+        p.a2 = static_cast<float>((1 - al / A) / a0);
+      }
+      for (int k = n; k < 7; ++k) colour_[s][k] = Peak{};
+      colourN_[s] = n;
+      colourOn_ = colourOn_ || n > 0;
+    }
+    if (!was) resetColour();  // switching on: from rest
+  }
+  void resetColour() {
+    for (auto& row : colour_)
+      for (auto& p : row) p.s1 = p.s2 = 0.f;
+  }
+  // The output's force: each string's own (Fs, before the level weights) coloured.
+  float coloured(const float* Fs) {
+    float sum = 0.f;
+    for (int s = 0; s < 4; ++s) {
+      float x = Fs[s];
+      for (int k = 0; k < colourN_[s]; ++k) x = colour_[s][k].process(x);
+      sum += (lvlOn_ ? lvl_[s] : 1.f) * x;
+    }
+    return sum;
+  }
   float pluckV_[4]{};
   bool vertAsleep() const {
     for (int s = 0; s < 4; ++s)
