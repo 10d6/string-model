@@ -124,7 +124,7 @@ struct StringModel : Synth {
   Param bowCatch;
   Param bowNoise;
   Param player, timingSpread, tuningSpread, vibVariation, habitVariation;
-  Param releaseRing, wander, pitchWander;
+  Param releaseRing, wander, pitchWander, stringColour;
 
   void defineParams(ParamBuilder& b) override {
     instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola", "Double Bass"}).group("Instrument");
@@ -207,6 +207,8 @@ struct StringModel : Synth {
     wander = b.add("bow.wander").name("Tone Wander").range(0, 100).def(50).unit("%").smoothing(0).group("Bow");
     // Each finger's own slow pitch drift (docs/MODEL.md "Tone wander").
     pitchWander = b.add("finger.wander").name("Pitch Wander").range(0, 100).def(50).unit("%").smoothing(0).group("Left Hand");
+    // Each string's own colour, fitted per string (docs/MODEL.md "String colour").
+    stringColour = b.add("body.stringColour").name("String Colour").range(0, 100).def(100).unit("%").smoothing(0).group("Body");
   }
 
   // The key check (checkKeys): the engine tells the page when a rule about
@@ -588,6 +590,7 @@ struct StringModel : Synth {
     ic_.noise = ctx.get(noise);
     ic_.intonation = ctx.get(intonation);
     ic_.intonStyle = ctx.get(intonStyle);
+    ic_.stringColour = ctx.get(stringColour) * 0.01f;
     ic_.coupling = ctx.get(coupling);
     ic_.slideNoise = ctx.get(slideNoise);
     ic_.wolf = ctx.get(wolf);

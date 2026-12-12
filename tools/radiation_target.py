@@ -22,12 +22,21 @@ after it, e.g. `--goodsounds ~/data/goodsounds cello`): the notes it rates good,
 Neumann, studio, about mf (velocity 80), each on its labelled string where it has one.
 --bigcat: the Karoryfer x bigcat cello (CC0; DIR is ~/data/bigcat): its sustained down-bows,
 p/mp/mf/f (velocities as attack_sustain.py's), close-miked, no vibrato, cut mid-bow.
+--by-string [--json FILE]: each string's own residual per octave band instead of the target
+(one value per note, the median per string, a bootstrap error; "rel" = the string less the
+strings' mean), for tools/string_colour.py (docs/MODEL.md "String colour"). VSCO files don't
+name the string: each note is taken on its first-position string.
 """
 import glob, json, os, re, subprocess, sys, tempfile
 import numpy as np
 from scipy.io import wavfile
 
-argv = [a for a in sys.argv[1:] if a not in ("--iowa", "--goodsounds", "--bigcat")]
+argv = [a for a in sys.argv[1:] if a not in ("--iowa", "--goodsounds", "--bigcat", "--by-string")]
+by_string = "--by-string" in sys.argv
+json_out = None
+if "--json" in argv:
+    i = argv.index("--json"); json_out = argv[i + 1]; del argv[i:i + 2]
+BANDS_OCT = [125, 250, 500, 1000, 2000, 4000, 8000]
 iowa = "--iowa" in sys.argv
 gs = "--goodsounds" in sys.argv
 bigcat = "--bigcat" in sys.argv
@@ -107,9 +116,13 @@ def notes():
         sr, x = load(path)
         # The steady part: from 0.4 s to 1.6 s, or the middle of shorter notes.
         dur = len(x) / sr
-        yield note, m.group(3), x, sr, min(0.4, dur * 0.25), min(1.6, dur * 0.75), {}
+        # The files don't say the string: with --by-string, the first-position one (the
+        # highest open string at or below the note), as the synth picks.
+        extra = {"string.select": 1 + sum(note >= o for o in (62, 69, 76))} if by_string else {}
+        yield note, m.group(3), x, sr, min(0.4, dur * 0.25), min(1.6, dur * 0.75), extra
 
-pf, pd = [], []
+pf, pd, ps, pn = [], [], [], []
+note_id = 0
 with tempfile.TemporaryDirectory() as tmp:
     for note, dyn, x, sr, t0, t1, extra in notes():
         f0 = 440 * 2 ** ((note - 69) / 12)
@@ -126,8 +139,41 @@ with tempfile.TemporaryDirectory() as tmp:
         mid = (fr >= 500) & (fr <= 3000)
         if mid.sum() < 2: mid = fr >= 0
         diff -= np.median(diff[mid])
-        pf.extend(fr); pd.extend(diff)
-pf = np.array(pf); pd = np.array(pd)
+        pf.extend(fr); pd.extend(diff); ps.extend([extra.get("string.select", 0) - 1] * len(fr)); pn.extend([note_id] * len(fr)); note_id += 1
+pf = np.array(pf); pd = np.array(pd); ps = np.array(ps); pn = np.array(pn)
+if by_string:
+    # Each string's colour residual per octave band (real - synth; each note aligned on 0.5-3 kHz):
+    # one value per note and band (the median of its harmonics there), then per string the median
+    # over its notes and a bootstrap standard error; "rel" is the string less the mean of the
+    # strings (its own colour, apart from the body's, which all strings share). --json FILE keeps it.
+    strs = sorted(s for s in set(ps.tolist()) if s >= 0)
+    rng = np.random.default_rng(1)
+    res = {}
+    for c in BANDS_OCT:
+        lo, hi = c * 2 ** -0.5, c * 2 ** 0.5
+        for s in strs:
+            vals = [np.median(pd[(pn == k) & (pf >= lo) & (pf < hi)]) for k in sorted(set(pn[ps == s].tolist()))
+                    if ((pn == k) & (pf >= lo) & (pf < hi)).sum() >= 1]
+            if len(vals) >= 3:
+                v = np.array(vals)
+                se = np.std([np.median(rng.choice(v, len(v))) for _ in range(400)])
+                res.setdefault(c, {})[s] = (float(np.median(v)), float(se), len(v))
+    print("  band Hz" + "".join(f"   string {s}: dB (se, notes) rel" for s in strs))
+    for c in BANDS_OCT:
+        if c not in res: continue
+        mean = np.mean([res[c][s][0] for s in res[c]]) if len(res[c]) == len(strs) else np.nan
+        line = f"{c:8.0f} "
+        for s in strs:
+            if s in res[c]:
+                m, se, n = res[c][s]
+                line += f"   {m:+5.1f} ({se:3.1f},{n:3d}) {m - mean:+5.1f}"
+                res[c][s] = (m, se, n, float(m - mean))
+            else:
+                line += " " * 30
+        print(line)
+    if json_out:
+        json.dump({str(c): {str(s): v for s, v in d.items()} for c, d in res.items()}, open(json_out, "w"), indent=1)
+    sys.exit(0)
 # From 125 Hz, or ~31 Hz when the notes go that low (the bass).
 centres = 1000 * 2 ** (np.arange(-30 if pf.size and pf.min() < 100 else -18, 20) / 6)
 rows = []

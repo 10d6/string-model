@@ -2158,6 +2158,37 @@ above 4 kHz; before, the modelled output came out ~7 dB too bright above
 6 kHz). Modelled minus real per half-octave band from 350 Hz to 11 kHz:
 −2.0, −2.7, +0.6, +2.5, +2.5, +1.6, −2.9, −2.8, −0.6, −2.8 dB.
 
+**String colour** (String Colour, `body.stringColour`, default 100%). The
+target above is fitted to all of an instrument's notes at once, as the body
+is one; nothing checked each string on its own. Split by string
+(`radiation_target.py … - 3 --by-string`: one value per note and octave band,
+the median per string, a bootstrap error), each string's residual less the
+mean of the strings' ("rel": its own colour apart from the body's) shows the
+same thing on every instrument with string-labelled recordings: the real
+strings differ more from each other than the synth's. The low strings are
+fuller below 1 kHz, the top string leaner there and brighter around 4 kHz.
+Two recordings agree for each instrument: the bass's two Iowa instruments
+almost exactly (E +3.7 / +3.7 dB at 125 Hz, G −4.2 / −3.3); the violas' two
+(C +2.6 / +3.1 at 500 Hz, A +3.3 / +3.4 at 4 kHz); the cello's Iowa and
+Good-sounds (G +1.8 / +4.9 at 250 Hz, +3.1 / +3.2 at 500, A +1.8 / +3.0 at
+4 kHz). The violin has VSCO (CC0, 3-6 notes per first-position string) and
+the Good-sounds violin (measured only): they agree on the G's 4 kHz (+2.9 /
++1.6) and the D's (−1.1 / −3.0).
+
+`tools/string_colour.py` keeps a band only where the two agree in sign, at the
+smaller value (on the violin the Good-sounds notes only gate), into
+`InstrumentDef::stringColourDb` (octave bands 125 Hz-8 kHz). The instrument
+filters each string's force (`Fv`, or `Sv − z0 u`) through its own peaking
+filters (an octave wide; only the bands with a correction) before summing
+them for the output; the bridge hears them plain, so the bowing is untouched.
+The mean |rel| per instrument and recording falls from 0.75-2.32 dB to
+0.55-2.08 (violin VSCO 0.75 → 0.55, Good-sounds 2.32 → 2.08; cello 1.28 →
+0.83, 1.38 → 1.04; viola 2.23 → 1.25, 1.54 → 0.76; bass 1.51 → 0.59, 1.28 →
+0.65). It costs ~3-6% on a scale. At 0% renders are bit-identical to before.
+The C and D strings' residuals on the cello disagree between the
+recordings, so they are left alone; the shared parts (all strings −1 to −5 dB
+at 4 kHz on the cello) are the body's, for its target.
+
 **Result (before the loss shelves):** Modelled minus real, per half-octave band from 350 Hz to
 9.5 kHz: −1.4, −2.9, −0.1, +1.1, +0.8 dB (re-measured after the per-string
 HF loss in Phase 4). For the Library Mic (Smooth):
