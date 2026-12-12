@@ -89,6 +89,7 @@ struct InstrumentControls {
   FrictionModel friction = FrictionModel::Enhanced;
   float noise = 0.12f;       // rosin noise during slip
   float intonation = 0.8f;   // 0..1: how much the player corrects flattening
+  float intonStyle = 0.7f;   // 0..1: Intonation Style (a double stop's ear tuning aims pure from 0.5 up)
   float coupling = 1.f;      // bridge admittance scale (0 = rigid bridge, no sympathy)
   float hillHz = 2600.f;     // bridge hill centre (admittance; the radiation follows in the synth)
   float mute = 0.f;          // 0..1: the mute's mass on the bridge
@@ -162,6 +163,7 @@ class Instrument {
     for (int s = 0; s < 4; ++s) {
       corr_[s] = 0.f;
       sinceSlip_[s] = 0;
+      perAge_[s] = 1 << 30;
       prevSlip_[s] = false;
     }
     tick_ = 0;
@@ -341,6 +343,7 @@ class Instrument {
       const bool sl = st.slipping();
       if (sl && fb > 0.f) slipNow = true;
       ++sinceSlip_[s];
+      if (perAge_[s] < (1 << 30)) ++perAge_[s];
       if (sl && !prevSlip_[s]) {
         onPeriod(s, static_cast<float>(sinceSlip_[s]), ic);
         sinceSlip_[s] = 0;
@@ -453,7 +456,7 @@ class Instrument {
     }
     const float beta = perf_.beta();
     for (int s = 0; s < 4; ++s) {
-      if (!target_[s].stopped || ic.intonation <= 0.f) corr_[s] *= 0.995f;
+      if ((!target_[s].stopped && !openPair(s)) || ic.intonation <= 0.f) corr_[s] *= 0.995f;
       const float k = std::pow(2.f, corr_[s] / 1200.f);
       wantHz_[s] = target_[s].hz;
       str_[s].setTouch(target_[s].touchQ, target_[s].touchR);
@@ -514,16 +517,81 @@ class Instrument {
     onsets_.trigger(*def_->onsets, midi, hz, ev.vel, ev.down, cap, !ev.rebow, amount, fadeEnd);
   }
 
+  // The string a double-stopped string s tunes to: another bowed string with a
+  // recent steady period (within ~50 ms), open if there is one, else lower.
+  // -1: none, or s leads.
+  int leaderFor(int s) const {
+    int best = -1;
+    for (int p = 0; p < 4; ++p) {
+      if (p == s || target_[p].force <= 0.f || target_[p].touchQ > 0.f) continue;
+      if (perAge_[p] > static_cast<int>(0.05f * fs_) || lastPer_[p] <= 0.f) continue;
+      const bool pOpen = !target_[p].stopped, sOpen = !target_[s].stopped;
+      // An open string leads a stopped one; otherwise (both open, both
+      // stopped) the lower leads. A stopped string never leads an open one.
+      const bool leads = (pOpen && !sOpen) || (pOpen == sOpen && target_[p].hz < target_[s].hz);
+      if (!leads) continue;
+      if (best < 0 || (pOpen && target_[best].stopped) || target_[p].hz < target_[best].hz) best = p;
+    }
+    return best;
+  }
+
+  // Two open strings bowed together: the upper one settles pure to the lower
+  // (as if the pegs had been tuned by bowing the fifths, which is how players
+  // tune). Each string flattens less in a double stop (less force each), so
+  // the single-string open allowance left open fifths 1.4-5 cents wide:
+  // a steady 0.3-1.3 Hz beat.
+  bool openPair(int s) const {
+    if (target_[s].stopped || target_[s].force <= 0.f) return false;
+    const int p = leaderFor(s);
+    return p >= 0 && !target_[p].stopped;
+  }
+
   void onPeriod(int s, float period, const InstrumentControls& ic) {
-    if (!target_[s].stopped || ic.intonation <= 0.f || target_[s].force <= 0.f) return;
+    // Every bowed string's steady period, open ones too (they lead double
+    // stops: leaderFor).
+    if (target_[s].force > 0.f && target_[s].touchQ <= 0.f) {
+      const float e0 = period * wantHz_[s] / fs_;
+      if (e0 > 0.96f && e0 < 1.04f) lastPer_[s] = period, perAge_[s] = 0;
+    }
+    if ((!target_[s].stopped && !openPair(s)) || ic.intonation <= 0.f || target_[s].force <= 0.f) return;
     // A touched (harmonic) string slips k times per fundamental period: the
     // player tunes an artificial harmonic by ear the same way.
     const float k = target_[s].touchQ > 0.f ? std::round(1.f / target_[s].touchQ) : 1.f;
-    const float want = fs_ / (wantHz_[s] * k);
-    const float err = period / want;
+    float want = fs_ / (wantHz_[s] * k);
+    float err = period / want;
     if (err < 0.96f || err > 1.04f) return;  // not steady one-slip-per-period motion
+    if (k == 1.f) {
+      // A double stop is tuned by ear: the finger tunes to the other
+      // string's actual pitch at the interval the player means (the targets'
+      // ratio: pure by Intonation Style), as a player listens for the beat
+      // to stop. The leader: an open string (it can't move), else the lower
+      // note; it keeps its own target (player doc §3.2) [T].
+      const int p = leaderFor(s);
+      if (p >= 0) {
+        // The interval the player means, toward pure: a sustained double stop
+        // is tuned until it stops beating (Style 0.5 and up: pure; 0: as
+        // the targets, equal temperament).
+        // (Each finger's own drift, Pitch Wander, stays on top: the ear aims
+        // at pure but doesn't hold the interval still; held still, the
+        // partials the notes share froze into a comb.)
+        const float cents = 1200.f * std::log2(target_[s].noteHz / target_[p].noteHz)
+                            - target_[s].wanderCents + target_[p].wanderCents;
+        const int semis = static_cast<int>(std::lround(cents / 100.f));
+        const float pure = 100.f * static_cast<float>(semis) + Performer::justCents(semis);
+        const float aim = cents + std::clamp(ic.intonStyle / 0.5f, 0.f, 1.f) * (pure - cents)
+                          + target_[s].wanderCents - target_[p].wanderCents;
+        const float w = lastPer_[p] * std::pow(2.f, -aim / 1200.f) * (target_[p].hz / target_[p].noteHz)
+                        / (target_[s].hz / target_[s].noteHz);
+        const float e2 = period / w;
+        if (e2 > 0.97f && e2 < 1.03f) want = w, err = e2;
+      }
+    }
     // Flat (long period) -> raise the finger pitch. ~60 periods to settle.
-    corr_[s] += ic.intonation * 0.016f * 1200.f * std::log2(err);
+    // An open pair settles ten times slower (~1 s): pegs are set, not
+    // played, so the bow's own drift on each string still moves the
+    // fifth (tracked as fast as a finger, it froze the shared partials).
+    const float gain = target_[s].stopped ? 0.016f : 0.0016f;
+    corr_[s] += ic.intonation * gain * 1200.f * std::log2(err);
     corr_[s] = std::clamp(corr_[s], -60.f, 60.f);
   }
 
@@ -557,6 +625,10 @@ class Instrument {
   float corr_[4]{}, wantHz_[4]{440, 440, 440, 440};
   int landSeen_[4]{};
   int sinceSlip_[4]{};
+  // Each string's last steady period (samples), and how many samples ago:
+  // a double stop's follower tunes to it (onPeriod).
+  float lastPer_[4]{};
+  int perAge_[4]{1 << 30, 1 << 30, 1 << 30, 1 << 30};
   bool prevSlip_[4]{};
   float dcX_ = 0.f, dcY_ = 0.f, dcR_ = 0.999f;
   bool levelLaw_ = false;              // def_->levelLaw(), set in setDef
