@@ -101,6 +101,13 @@ class BowedString {
   void setRingLoss(float alpha) { ringLoss_ = alpha; }
 
   void setGeometry(float hz, float noteHz, float beta, bool stopped, float slide = 0.f) {
+    // Far above any instrument's range (a key transposed or echoed up to
+    // MIDI 123-127) a period of a few samples makes the bow-string loop run
+    // away and never stop: play such a key at the highest pitch the loop
+    // holds (16 samples a period: 6 kHz, about F#8, at the usual 96 kHz;
+    // the violin's top note, G7, is 3.1 kHz).
+    hz = std::min(hz, fs_ / kMinPeriod);
+    noteHz = std::min(noteHz, fs_ / kMinPeriod);
     // Losses per round trip (1/hz s): each end's shelf takes its share of the
     // rates. A sliding finger presses lighter, so the stop is lossier [T].
     const float hi = loss_.highRate / std::max(def_.hf, 0.1f);
@@ -362,6 +369,7 @@ class BowedString {
   }
 
   static constexpr float kMinD = 2.f;
+  static constexpr float kMinPeriod = 16.f;  // samples: the shortest round trip setGeometry plays
   static constexpr float kLandR0 = 0.5f, kLandR1 = 1000.f;  // touch resistance / Z0: a graze .. a stop [T]
 
   // The waves on the finger side as they are now, by distance x (samples)
