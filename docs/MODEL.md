@@ -2339,6 +2339,12 @@ What each check should show, and the latest numbers: [EVALUATION.md](EVALUATION.
   differences grow); CI compares a well-behaved one (docs/EVALUATION.md).
 - The highest notes have few samples per slip even at 96 kHz (KB §6.4); they
   slip longer and flatten more (A6: ~30 cents uncorrected).
+- Keys far above any instrument's range (MIDI 123-127, reached by
+  Transpose or the kit's Echo climbing) made a period of ~9 samples, and
+  the bow-string loop ran away at about −3 dBFS and never stopped (found by
+  `--check`'s random patches once synthkit added Echo). A string now plays
+  no higher than 16 samples a period (`BowedString::kMinPeriod`: 6 kHz,
+  about F♯8, at 96 kHz); every note below that renders bit-identically.
 - Cost: all four strings run while the bridge moves (two bow points on a
   bowed string; plucked strings add a vertical copy), plus 45 bridge modes
   at 96 kHz and 120 radiation modes at the host rate. The browser renders
