@@ -196,6 +196,22 @@ struct InstrumentDef {
   // colour"). The body's colour, which all strings share, is the radiation
   // target's. Zero: none (String Colour scales it).
   float stringColourDb[4][7]{};
+  // A second body fit (Body Fit, docs/MODEL.md "Body fit"): the Modelled
+  // output's radiation target and the Library Mic responses fitted to other
+  // recordings. None: Body Fit has no effect on this instrument.
+  const struct BodyFit* altFit = nullptr;
+};
+
+// A body fitted to other recordings: its radiation target (the Modelled
+// output's calibration; `name` keys its precomputed calibration) and its
+// gain, as radiationGain. Its Library Mic responses are the synth's
+// (src/ir), chosen by the instrument and the fit.
+struct BodyFit {
+  const char* name;
+  const float* radiationHz;
+  const float* radiationDb;
+  int radiationCount;
+  float radiationGain;
 };
 
 // Copies a fitted String Colour table (tools/string_colour.py prints it).

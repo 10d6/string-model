@@ -4,6 +4,7 @@
 #pragma once
 
 #include "../InstrumentDef.h"
+#include "../data/ViolinGsRadiation.h"
 #include "../data/ViolinRadiation.h"
 
 namespace sm {
@@ -77,6 +78,12 @@ inline const InstrumentDef& violin() {
                         {0.f, 0.f, 0.f, 0.f, 0.f, -1.1f, 0.f},
                         {0.f, 0.f, 0.f, 0.f, -0.1f, 0.f, 0.f},
                         {0.f, 0.f, 0.f, -0.5f, 0.f, 0.2f, 1.4f}});
+    // Body Fit's second body: fitted to MTG's Good-sounds violin notes (two
+    // players, close and side mics) instead of VSCO (docs/MODEL.md "Body fit").
+    static constexpr BodyFit kGoodSounds{"Violin Good-sounds", data::kViolinGsRadiationHz, data::kViolinGsRadiationDb,
+                                         data::kViolinGsRadiationCount,
+                                         1.37f};  // 1.5 dB over its Library Mic (Smooth) at 300 Hz-5 kHz, as the VSCO fit
+    v.altFit = &kGoodSounds;
     return v;
   }();
   return d;

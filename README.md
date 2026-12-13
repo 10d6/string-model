@@ -107,3 +107,9 @@ The cello's radiation target is fitted in part to the Good-sounds cello notes
 Dabiri, Tokuda, Hariya, Oishi and Serra, AES 138th Convention, 2015), released
 by MTG on Freesound as [Cello single notes](https://freesound.org/people/MTG/packs/20236/)
 under CC BY 3.0.
+
+The violin's second body (Body Fit: Good-sounds; `data/violin/violin_goodsounds_*`,
+`data/violin/radiation_*_goodsounds.csv`, `src/ir/ViolinGsIR.h`,
+`model/data/ViolinGsRadiation.h`) is fitted to the Good-sounds violin notes (the same
+dataset and authors; players Raquel and Laia), only the 141 released by MTG on Freesound
+as [Violin single notes](https://freesound.org/people/MTG/packs/20224/) under CC BY 3.0.

@@ -31,6 +31,7 @@
 #include "ir/CelloIR.h"
 #include "ir/ViolaIR.h"
 #include "ir/ViolinIR.h"
+#include "ir/ViolinGsIR.h"
 
 using namespace sk;
 
@@ -124,7 +125,7 @@ struct StringModel : Synth {
   Param bowCatch;
   Param bowNoise;
   Param player, timingSpread, tuningSpread, vibVariation, habitVariation;
-  Param releaseRing, wander, pitchWander, stringColour;
+  Param releaseRing, wander, pitchWander, stringColour, bodyFit;
 
   void defineParams(ParamBuilder& b) override {
     instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola", "Double Bass"}).group("Instrument");
@@ -209,6 +210,8 @@ struct StringModel : Synth {
     pitchWander = b.add("finger.wander").name("Pitch Wander").range(0, 100).def(50).unit("%").smoothing(0).group("Left Hand");
     // Each string's own colour, fitted per string (docs/MODEL.md "String colour").
     stringColour = b.add("body.stringColour").name("String Colour").range(0, 100).def(100).unit("%").smoothing(0).group("Body");
+    // Which recordings the violin's body is fitted to (docs/MODEL.md "Body fit").
+    bodyFit = b.add("body.fit").name("Body Fit").choices({"VSCO", "Good-sounds"}).def(0).group("Body");
   }
 
   // The key check (checkKeys): the engine tells the page when a rule about
@@ -249,6 +252,14 @@ struct StringModel : Synth {
       const LoadedIrs& irs = preparedIrs(k, sr_);
       b.stereoIr.shareImpulse(irs.stereo);
       b.smoothIr.shareImpulse(irs.smooth);
+      b.hasAlt = d.altFit != nullptr;
+      b.alt = false;
+      if (b.hasAlt) {
+        b.radAlt = preparedRadiation(k, sr_, 1);
+        const LoadedIrs& alt = preparedIrs(k, sr_, 1);
+        b.stereoIrAlt.shareImpulse(alt.stereo);
+        b.smoothIrAlt.shareImpulse(alt.smooth);
+      }
     }
     cur_ = 0;
     old_ = -1;
@@ -591,6 +602,15 @@ struct StringModel : Synth {
     ic_.intonation = ctx.get(intonation);
     ic_.intonStyle = ctx.get(intonStyle);
     ic_.stringColour = ctx.get(stringColour) * 0.01f;
+    {
+      // Body Fit: the newly chosen radiation starts from rest.
+      const bool alt = ctx.get(bodyFit) >= 0.5f;
+      for (Body& b : body_)
+        if (b.hasAlt && b.alt != alt) {
+          b.alt = alt;
+          b.radiation().reset();
+        }
+    }
     ic_.coupling = ctx.get(coupling);
     ic_.slideNoise = ctx.get(slideNoise);
     ic_.wolf = ctx.get(wolf);
@@ -635,8 +655,8 @@ struct StringModel : Synth {
         if (std::fabs(muteTarget - muteSmooth_) < 1e-3f) muteSmooth_ = muteTarget;
         ic_.mute = muteSmooth_;
         rs.mute = muteSmooth_;
-        cb.rad.control(swayed(rs, cb.inst.performer()));
-        if (ob) ob->rad.control(swayed(rs, ob->inst.performer()));
+        cb.radiation().control(swayed(rs, cb.inst.performer()));
+        if (ob) ob->radiation().control(swayed(rs, ob->inst.performer()));
       }
       radTick_ = (radTick_ + 1) & 15;
       // Asleep (below): the instrument runs its performer only, and wakes
@@ -674,6 +694,7 @@ struct StringModel : Synth {
         if (++fade_ >= fadeLen_ + tailLen_) {
           ob->inst.reset();
           ob->rad.reset();
+          if (ob->hasAlt) ob->radAlt.reset();
           old_ = -1;
           ob = nullptr;
         }
@@ -729,7 +750,7 @@ struct StringModel : Synth {
     // in BusInfo, so the trim takes it as 0 dB: a send moves the balance.
     float g0 = 1.f, g1 = 1.f;
     if (mode == 3) {
-      const float d = cb.rad.directGain();
+      const float d = cb.radiation().directGain();
       float wm0, wm1;
       if (shared) {
         const float m = 0.2f * bus.wetGain / kBusWetDefault;
@@ -842,9 +863,10 @@ struct StringModel : Synth {
   // part's start-up) depends only on the instrument and the sample rate, so
   // every part of a multi, and every plugin instance, copies one built once.
   // prepare() may lock and allocate (API.md §4a); this is its only lock.
-  static const sm::Radiation& preparedRadiation(int k, double sr) {
+  // fit 1: the instrument's second body fit (InstrumentDef::altFit).
+  static const sm::Radiation& preparedRadiation(int k, double sr, int fit = 0) {
     struct Entry {
-      int k;
+      int k, fit;
       double sr;
       std::unique_ptr<sm::Radiation> rad;
     };
@@ -854,13 +876,15 @@ struct StringModel : Synth {
 #endif
     static std::vector<Entry> built;
     for (const Entry& e : built)
-      if (e.k == k && e.sr == sr) return *e.rad;
+      if (e.k == k && e.fit == fit && e.sr == sr) return *e.rad;
     const sm::InstrumentDef& d = sm::instrumentDef(k);
     auto rad = std::make_unique<sm::Radiation>();
     // (its calibration computed ahead at 44.1 and 48 kHz: model/data/RadiationCalib.h)
-    rad->prepare(static_cast<float>(sr), d.radiationHz, d.radiationDb, d.radiationCount, d.bodySeed ^ 0x9e3779b9u, d.hill.hz,
-                 d.radiationLowCut, d.shape, sm::data::radiationCalib(d.name, static_cast<float>(sr)));
-    built.push_back({k, sr, std::move(rad)});
+    const bool alt = fit == 1 && d.altFit;
+    rad->prepare(static_cast<float>(sr), alt ? d.altFit->radiationHz : d.radiationHz, alt ? d.altFit->radiationDb : d.radiationDb,
+                 alt ? d.altFit->radiationCount : d.radiationCount, d.bodySeed ^ 0x9e3779b9u, d.hill.hz, d.radiationLowCut, d.shape,
+                 sm::data::radiationCalib(alt ? d.altFit->name : d.name, static_cast<float>(sr)));
+    built.push_back({k, fit, sr, std::move(rad)});
     return *built.back().rad;
   }
 
@@ -869,26 +893,27 @@ struct StringModel : Synth {
   // each voice's convolvers share them (wa::Convolver::shareImpulse, API.md
   // §8a: read-only, with state of their own).
   struct LoadedIrs {
-    int k;
+    int k, fit;
     double sr;
     wa::Convolver stereo, smooth;
   };
-  static const LoadedIrs& preparedIrs(int k, double sr) {
+  static const LoadedIrs& preparedIrs(int k, double sr, int fit = 0) {
 #if !defined(__wasi__)
     static std::mutex lock;
     std::lock_guard<std::mutex> hold(lock);
 #endif
     static std::vector<std::unique_ptr<LoadedIrs>> built;
     for (const auto& e : built)
-      if (e->k == k && e->sr == sr) return *e;
+      if (e->k == k && e->fit == fit && e->sr == sr) return *e;
     auto made = std::make_unique<LoadedIrs>();
     LoadedIrs& e = *made;
     e.k = k;
+    e.fit = fit;
     e.sr = sr;
     {
       // The CC0 library-mic responses (bridge force -> recording): the solo
       // violin, the cello section (KB §12.7).
-      const LibraryIr& ir = kLibraryIr[k];
+      const LibraryIr& ir = fit == 1 && kLibraryIrAlt[k].left ? kLibraryIrAlt[k] : kLibraryIr[k];
       auto l = resampleIr(ir.left, ir.leftLen, ir.rate, sr);
       auto r = resampleIr(ir.right, ir.rightLen, ir.rate, sr);
       auto m = resampleIr(ir.smooth, ir.smoothLen, ir.rate, sr);
@@ -943,6 +968,12 @@ struct StringModel : Synth {
     sm::Instrument inst;
     sm::Radiation rad;
     wa::Convolver stereoIr, smoothIr;
+    // Body Fit (docs/MODEL.md "Body fit"): the second fit, prepared only for
+    // an instrument that has one; `alt` picks it (set in processGlobal).
+    sm::Radiation radAlt;
+    wa::Convolver stereoIrAlt, smoothIrAlt;
+    bool hasAlt = false, alt = false;
+    sm::Radiation& radiation() { return alt ? radAlt : rad; }
   };
   struct LibraryIr {
     const float *left, *right, *smooth;
@@ -959,15 +990,26 @@ struct StringModel : Synth {
       {sm::ir::kBassLeft, sm::ir::kBassRight, sm::ir::kBassMonoSmooth, sm::ir::kBassLeftLen, sm::ir::kBassRightLen,
        sm::ir::kBassMonoSmoothLen, sm::ir::kBassRate},
   };
+  // Body Fit's second Library Mic responses (none: the instrument has no second fit).
+  static constexpr LibraryIr kLibraryIrAlt[sm::kInstrumentCount] = {
+      {sm::ir::kViolinGsLeft, sm::ir::kViolinGsRight, sm::ir::kViolinGsMonoSmooth, sm::ir::kViolinGsLeftLen,
+       sm::ir::kViolinGsRightLen, sm::ir::kViolinGsMonoSmoothLen, sm::ir::kViolinGsRate},
+      {nullptr, nullptr, nullptr, 0, 0, 0, 0.0},
+      {nullptr, nullptr, nullptr, 0, 0, 0, 0.0},
+      {nullptr, nullptr, nullptr, 0, 0, 0, 0.0},
+  };
 
   // One sample of bridge force through the chosen output.
   static void play(Body& b, int mode, float force, float& l, float& r, float& roomA, float& roomB) {
     if (mode == 3) {
-      b.rad.process(force * b.inst.def().radiationGain, l, r, roomA, roomB);
+      if (b.alt)
+        b.radAlt.process(force * b.inst.def().altFit->radiationGain, l, r, roomA, roomB);
+      else
+        b.rad.process(force * b.inst.def().radiationGain, l, r, roomA, roomB);
     } else if (mode == 0) {
-      b.stereoIr.processMono(force, l, r);
+      (b.alt ? b.stereoIrAlt : b.stereoIr).processMono(force, l, r);
     } else if (mode == 1) {
-      b.smoothIr.processMono(force, l, r);
+      (b.alt ? b.smoothIrAlt : b.smoothIr).processMono(force, l, r);
     } else {
       l = r = 0.5f * force;
     }
