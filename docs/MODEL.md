@@ -226,45 +226,49 @@ straight from the two lines that are written every sample anyway
 `Delay::fir12`. Two reads a sample instead of six, and no junction
 arithmetic (`stepMerged`).
 
-- **When:** a string merges once it has been open, with its length still,
-  for longer than a round trip (every wave on it has travelled it that way).
-  The bow's place on another string still moves the split between segments
-  (it's shared), and the intonation's slow corrections move the length by
-  far less than a sample: merged, the lengths glide exactly as in `step`,
-  and the chain is rebuilt when the length moves `kRebuild` (2.5e-4
-  samples) or the split `kResplit` (0.05). A real change of length (> 0.5
-  samples: a new note, vibrato) or anything touching the string returns it
-  to the full path.
+- **An open string's junctions hold still.** Where a transparent junction
+  sits doesn't matter, but moving one shifts the waves passing it, and
+  every string's targets follow the bow's place (`setGeometry`'s `beta` is
+  shared): before, bowing one string slightly modulated the others (a
+  ringing open string with the bow sweeping vs still: ~−30 dB apart). Open,
+  only the length glides; when the bow, a pluck, a finger or a touch arrives
+  after a spell longer than a round trip, the junctions move to their places
+  at once (`placeJunctions`), the waves re-laid from the histories
+  (`refillAll`, as below). This is the one change to the full path.
+- **When:** a string merges once it has been open, with its length still
+  (per sample: the 1 ms glide stalls a rounding step short of its target on
+  long strings), for longer than a round trip. Merged, the length glides
+  exactly as in `step` and the chain is rebuilt when it has moved `kRebuild`
+  (2.5e-4 samples). A real change of length (> 0.5 samples: a new note,
+  vibrato) or anything touching the string returns it to the full path.
 - **Back to the full path** (`unmerge`): the four lines not written while
   merged are refilled from the same two histories through the matching part
-  of the chain, as deep as the string's open length, so the full step
-  carries on from the state it would have had. The landing's re-layout
-  unmerges first.
-- **What it changes:** the same filter, so on a still string the same waves
-  up to rounding (one string, plucked and ringing, re-plucked and moved to a
-  new note: −100 to −130 dB re signal). Two differences beyond rounding,
-  both far below hearing: in the full path a moving split shifts waves
-  already in transit, so the bow's place on one string slightly modulates
-  the others (a still-bow vs sweeping-bow ringing string differ by ~−30
-  dB; merged, the string doesn't follow the bow, and sits ~−50 dB from the
-  still-bow one); and while the length drifts, the three segments' own
-  glides give a slightly different total delay in transit, ~1e-5 of the
-  pitch. Measured over every `--check` render against `main`, per 200 ms
-  window, level and spectral centroid move as much as rounding alone does
-  (an FMA build, `-mfma -ffp-contract=fast`): level 90th percentile 0.19
-  dB (rounding 0.12), centroid 90th percentile 2.1% (1.3%), no direction
-  (15 files brighter, 16 darker, mean −0.07%). `instrument_lab sympathy`:
-  the strings that ring match within 0.1 dB; strings 30-80 dB below the note
-  differ by a few dB (their level is a matter of phase, which the bow's
-  place moved).
-- **Cost:** against the same build with `-DSM_NO_MERGE=ON` (best of 5, the
-  workspace): held note 14.9× → 16.3× real time, legato scale 14.7× →
-  15.4×, cello 21.6× → 22.6×, viola 25.2× → 27.9×, bass 20.1× → 23.3×,
-  pizzicato 18.2× → 22.7×, trio multi 6.1× → 6.6× (6.7× dry). Skipping open
-  strings entirely would have bought 18-32%: the rest is the instrument's
-  per-string work and the bowed strings themselves.
-- **A/B:** `-DSM_NO_MERGE=ON` keeps every string on the full path, bit-identical
-  to before.
+  of the chain, as deep as the string's open length (+2 semitones), so the
+  full step carries on from the state it would have had. The landing's
+  re-layout unmerges first.
+- **What it changes:** merged vs the same model unmerged (`-DSM_NO_MERGE=ON`)
+  is the same filter: one string, plucked, ringing, re-plucked, moved to a
+  new note, with the bow sweeping: −80 to −130 dB re signal (rounding);
+  while its length drifts (the intonation's slow corrections), ~−45 to −60
+  dB (the three segments' own glides give a slightly different delay in
+  transit, ~1e-5 of the pitch); the pizzicato tests −71 dB (violin) and −67
+  dB (cello). Against `main` (both builds; the held junctions are the
+  difference), per 200 ms window over every `--check` render: level 90th
+  percentile 0.24 dB, centroid 90th percentile 2.1%, against 0.12 dB and
+  1.3% for rounding alone (an FMA build, `-mfma -ffp-contract=fast`), and
+  no direction (19 files brighter, 16 darker, mean −0.01%).
+  `instrument_lab sympathy` (violin, cello): the strings that ring match
+  `main` within 0.3 dB; strings 30-80 dB below the note differ by a few dB
+  (their level is a matter of phase). The browser and native builds still
+  agree on `tests/chord.json` to −69 dB (CI's comparison).
+- **Cost** (best of 5, the workspace), unmerged → merged: held note 15.5× →
+  16.8× real time, legato scale 14.9× → 16.1×, cello 19.8× → 23.9×, viola
+  25.7× → 27.3×, bass 21.0× → 24.0×, pizzicato 18.8× → 23.0×, trio multi
+  5.8× → 6.3× (5.9× → 6.8× dry). Skipping open strings entirely would have
+  bought 18-32%: the rest is the instrument's per-string work and the bowed
+  strings themselves.
+- **A/B:** `-DSM_NO_MERGE=ON` keeps every string on the full path (with the
+  held junctions): merging alone, up to rounding.
 
 ### Keys: how a note starts and stops
 

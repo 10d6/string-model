@@ -250,8 +250,9 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   `F4` (`model/Simd.h`) so they vectorise on every compiler; keep each sum's
   order when touching them, and check a speed change is bit-identical
   (`--check` renders' hashes against `main`). Open strings merge their
-  segments (docs/MODEL.md "Open strings"): for bit-identical A/B of a
-  string change, build both with `-DSM_NO_MERGE=ON` (as `-DSM_NO_SLEEP=ON`);
+  segments (docs/MODEL.md "Open strings"; their junctions hold still while
+  open): for bit-identical A/B of a string change, build both with
+  `-DSM_NO_MERGE=ON` (as `-DSM_NO_SLEEP=ON`);
   a change to `BowedString::step`'s junctions must keep `stepMerged`
   and `unmerge` in step with it. `bench-web.cjs` and timing
   renders are noisy in the workspace (2 cores): take the best of several runs.
