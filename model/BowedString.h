@@ -69,6 +69,7 @@ class BowedString {
   void setDef(const StringDef& s, const LossDef& l) {
     def_ = s;
     loss_ = l;
+    updateZeff();
   }
   const StringDef& def() const { return def_; }
   // The enhanced friction's slip drop floor (InstrumentDef::hFloor).
@@ -155,6 +156,7 @@ class BowedString {
     }
     // Torsion high-pass y = a (y1 + x - x1), corner at 2 x the pitch [T].
     torA_ = std::exp(-2.f * 3.14159265f * 2.f * hz / fs_);
+    updateZeff();
     // The shelves' gain falls with frequency, so the loop's gain at DC never
     // exceeds the fundamental's: a DC wave (a uniform slope a fixed string
     // can't have, that the bow's one-way drag would feed) decays at the low
@@ -255,7 +257,7 @@ class BowedString {
 
     // Contact velocity = vh + f/(2 Z0) + HP(f)/(2 ZR); the HP's instantaneous
     // part folds into Zeff, its memory into the history term.
-    const float zeff = 1.f / (1.f / def_.z0 + torA_ / def_.zr);
+    const float zeff = zeff_;
     const float vh = vinN + vinB + torA_ * (torY_ - torX_) / (2.f * def_.zr);
     const float f1 = w ? fb * share_ : fb;
     JunctionResult r;
@@ -454,6 +456,10 @@ class BowedString {
   LossDef loss_{2.f, 25.f, 2000.f, 3.f, 5.f, 0.1f};
   float ringLoss_ = 0.f;
   float fs_ = 96000.f, smooth_ = 0.01f, torA_ = 0.99f, torX_ = 0.f, torY_ = 0.f;
+  // Contact impedance Zeff (step): depends only on the string and torA_, so
+  // it's computed when they change rather than every step (the same bits).
+  float zeff_ = 1.f;
+  void updateZeff() { zeff_ = 1.f / (1.f / def_.z0 + torA_ / def_.zr); }
   float dN_ = 100.f, dB_ = 10.f, tdN_ = 100.f, tdB_ = 10.f, betaActual_ = 0.1f;
   float dT_ = 50.f, tdT_ = 50.f, touchQ_ = 0.f, touchTarget_ = 0.f, touchR_ = 0.f, pluck_ = 0.f;
   float touchGlide_ = 0.001f;

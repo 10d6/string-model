@@ -50,6 +50,7 @@
 #include <complex>
 #include <cstdint>
 #include <vector>
+#include "Simd.h"
 
 namespace sm {
 
@@ -240,7 +241,9 @@ class Radiation {
   // (the power response, two decorrelated channels; the same at any place).
   void process(float f, float& l, float& r, float& roomA, float& roomB) {
     for (auto& h : hp_) f = h.process(f);
-    float L[4] = {0.f, 0.f, 0.f, 0.f}, R[4] = {0.f, 0.f, 0.f, 0.f}, A[4] = {0.f, 0.f, 0.f, 0.f}, B[4] = {0.f, 0.f, 0.f, 0.f};
+    // Four modes at a time (Simd.h); lane j sums modes j, j+4, j+8, ...
+    F4 L = F4::zero(), R = F4::zero(), A = F4::zero(), B = F4::zero();
+    const F4 fv = F4::splat(f);
     const std::size_t n = b0_.size();
     float* __restrict s1 = s1_.data();
     float* __restrict s2 = s2_.data();
@@ -252,16 +255,14 @@ class Radiation {
     const float* __restrict ra = ra_.data();
     const float* __restrict rb = rb_.data();
     for (std::size_t k = 0; k < n; k += 4) {
-      for (std::size_t j = 0; j < 4; ++j) {
-        const std::size_t i = k + j;
-        const float y = b0[i] * f + s1[i];
-        s1[i] = -a1[i] * y + s2[i];
-        s2[i] = -b0[i] * f - a2[i] * y;
-        L[j] += rl[i] * y;
-        R[j] += rr[i] * y;
-        A[j] += ra[i] * y;
-        B[j] += rb[i] * y;
-      }
+      const F4 b = F4::load(b0 + k);
+      const F4 y = b * fv + F4::load(s1 + k);
+      (-F4::load(a1 + k) * y + F4::load(s2 + k)).store(s1 + k);
+      (-b * fv - F4::load(a2 + k) * y).store(s2 + k);
+      L = L + F4::load(rl + k) * y;
+      R = R + F4::load(rr + k) * y;
+      A = A + F4::load(ra + k) * y;
+      B = B + F4::load(rb + k) * y;
     }
     const float g = gain_ * directNow_;
     l = ((L[0] + L[1]) + (L[2] + L[3])) * g;

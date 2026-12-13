@@ -26,9 +26,12 @@
 // weighted modes (the violin) the scalar path above is used, unchanged.
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <vector>
+
+#include "Simd.h"
 
 namespace sm {
 
@@ -73,7 +76,8 @@ class Bridge {
   }
 
   void reset() {
-    for (auto& m : modes_) m.s1 = m.s2 = 0.f;
+    std::fill(s1_.begin(), s1_.end(), 0.f);
+    std::fill(s2_.begin(), s2_.end(), 0.f);
     hist_ = 0.f;
     for (float& h : histW_) h = 0.f;
   }
@@ -130,19 +134,20 @@ class Bridge {
     }
   }
   // Advance with each string's force (weighted modes take Σ w_s F_s).
+  // Four modes at a time (Simd.h). A mode without weights has w = 1, which
+  // gives the same bits as the plain sum (1·x = x exactly).
   void advanceWeighted(const float F[4]) {
-    const float total = F[0] + F[1] + F[2] + F[3];
-    for (float& h : histW_) h = 0.f;
-    for (auto& m : modes_) {
-      const float f = m.weighted ? m.w[0] * F[0] + m.w[1] * F[1] + m.w[2] * F[2] + m.w[3] * F[3] : total;
-      const float y = m.b0 * f + m.s1;
-      m.s1 = -m.a1 * y + m.s2;
-      m.s2 = m.b2 * f - m.a2 * y;
-      if (m.weighted)
-        for (int s = 0; s < 4; ++s) histW_[s] += m.w[s] * m.s1;
-      else
-        for (float& h : histW_) h += m.s1;
+    const F4 F0 = F4::splat(F[0]), F1 = F4::splat(F[1]), F2 = F4::splat(F[2]), F3 = F4::splat(F[3]);
+    const std::size_t np = s1_.size();
+    for (std::size_t k = 0; k < np; k += 4) {
+      const F4 f = ((F4::load(&w_[0][k]) * F0 + F4::load(&w_[1][k]) * F1) + F4::load(&w_[2][k]) * F2) + F4::load(&w_[3][k]) * F3;
+      step4(k, f);
     }
+    // Each string's history, summed mode by mode in order (four strings at once).
+    F4 h = F4::zero();
+    const std::size_t n = modes_.size();
+    for (std::size_t k = 0; k < n; ++k) h = h + F4::load(&wm_[4 * k]) * F4::splat(s1_[k]);
+    h.store(histW_);
   }
 
   // Direct term and history of the bridge velocity for this sample.
@@ -151,19 +156,18 @@ class Bridge {
   // Advance every mode with this sample's total force from the strings
   // (and sum the next sample's history in the same pass).
   void advance(float f) {
-    float h = 0.f;
-    for (auto& m : modes_) {
-      const float y = m.b0 * f + m.s1;
-      m.s1 = -m.a1 * y + m.s2;           // b1 = 0
-      m.s2 = m.b2 * f - m.a2 * y;
-      h += m.s1;
-    }
+    const F4 fv = F4::splat(f);
+    const std::size_t np = s1_.size();
+    for (std::size_t k = 0; k < np; k += 4) step4(k, fv);
+    float h = 0.f;  // summed in mode order, as one mode at a time would
+    const std::size_t n = modes_.size();
+    for (std::size_t k = 0; k < n; ++k) h += s1_[k];
     hist_ = h;
   }
   // Rough energy measure for sleeping.
   float activity() const {
     float a = 0.f;
-    for (const auto& m : modes_) a += std::fabs(m.s1) + std::fabs(m.s2);
+    for (std::size_t k = 0; k < modes_.size(); ++k) a += std::fabs(s1_[k]) + std::fabs(s2_[k]);
     return a;
   }
   int modeCount() const { return static_cast<int>(modes_.size()); }
@@ -190,7 +194,7 @@ class Bridge {
   struct Mode {
     float hz, q, peak;
     float hz0 = 0, q0 = 0, peak0 = 0;  // as defined (a wolf eliminator moves hz, q, peak)
-    float b0 = 0, b2 = 0, a1 = 0, a2 = 0, s1 = 0, s2 = 0;
+    float b0 = 0, b2 = 0, a1 = 0, a2 = 0;
     float dense = 0;  // dense-band mode: its random level factor (0 = signature mode)
     float w[4] = {1.f, 1.f, 1.f, 1.f};
     bool weighted = false;
@@ -235,7 +239,32 @@ class Bridge {
       m.a2 = static_cast<float>((K * K - a * K + b) / a0);
       y0_ += m.b0;
     }
+    syncArrays();
     if (weighted_) updateWeighted();
+  }
+
+  // The audio loop's copies (structure of arrays, padded to 4 with silent
+  // modes), and four modes' biquads at once: b1 = 0.
+  void syncArrays() {
+    const std::size_t n = modes_.size(), np = (n + 3) & ~std::size_t(3);
+    if (s1_.size() != np) {  // prepare (allocates); later calls only change coefficients
+      for (auto* v : {&b0_, &b2_, &a1_, &a2_, &s1_, &s2_, &w_[0], &w_[1], &w_[2], &w_[3]}) v->assign(np, 0.f);
+      wm_.assign(4 * np, 0.f);
+    }
+    for (std::size_t k = 0; k < n; ++k) {
+      const Mode& m = modes_[k];
+      b0_[k] = m.b0;
+      b2_[k] = m.b2;
+      a1_[k] = m.a1;
+      a2_[k] = m.a2;
+      for (int s = 0; s < 4; ++s) w_[s][k] = wm_[4 * k + static_cast<std::size_t>(s)] = m.w[s];
+    }
+  }
+  void step4(std::size_t k, F4 f) {
+    const F4 y = F4::load(&b0_[k]) * f + F4::load(&s1_[k]);
+    const F4 s1 = -F4::load(&a1_[k]) * y + F4::load(&s2_[k]);
+    (F4::load(&b2_[k]) * f - F4::load(&a2_[k]) * y).store(&s2_[k]);
+    s1.store(&s1_[k]);
   }
 
   // Y0_st = Σ_k w_ks w_kt b0_k; M = (I + Y0 Z)^-1; A = M Y0.
@@ -272,6 +301,7 @@ class Bridge {
   }
 
   std::vector<Mode> modes_;
+  std::vector<float> b0_, b2_, a1_, a2_, s1_, s2_, w_[4], wm_;  // audio-loop copies (syncArrays)
   float damper_ = 0.f;
   bool weighted_ = false;
   float z_[4] = {1.f, 1.f, 1.f, 1.f};

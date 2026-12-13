@@ -180,6 +180,38 @@ with a build before sleep, say), configure with `-DSM_NO_SLEEP=ON`.
 `tests/sleep-wake.json` sleeps between notes and checks the next note and a
 pizzicato sound.
 
+### Speed: the mode banks, four at a time
+
+The body's ~200 modes (`Radiation::process`) and the bridge's ~50
+(`Bridge::advance`, `advanceWeighted`) run four modes per instruction with
+`F4` (`model/Simd.h`): GCC/Clang vector types (SSE, NEON, simd128), SSE
+intrinsics on MSVC, plain arrays elsewhere. Lane by lane each operation is
+the scalar one, and every sum keeps its order (the radiation's four lanes as
+before; the bridge's history mode by mode, per string), so renders are
+bit-identical to the scalar loops. GCC had compiled the radiation's loop as
+scalar code natively, where it was ~30% of a voice; it is now ~9%. The
+strings' delay reads truncate instead of calling `floor` (delays are >= 2)
+and are inlined, and `Zeff` is computed when the string or its torsion
+changes rather than every step.
+
+Measured in the workspace against `main` before the change (PR "Speed"),
+every `--check` render and the browser's cello render bit-identical:
+
+| | Before | After |
+|---|---|---|
+| Held note (violin) | 9.8× real time | 13.3× |
+| Cello scenario | 12.2× | 17.1× |
+| Viola scenario | 15.9× | 21.8× |
+| Bass scenario | 11.8× | 19.1× |
+| Trio multi, 3 parts playing | 3.8× | 5.3× |
+| Browser, chord | 5.7× | 8.4× |
+| Browser, cello | 5.1× | 8.3× |
+
+Where a playing voice's time goes now (callgrind, the cello, room off):
+the strings ~35% (delay reads half of it), the bridge and the body ~9%
+each, friction ~5%. With its own room on, a single instrument spends about
+a quarter more in the kit's convolution reverb.
+
 ### Keys: how a note starts and stops
 
 Every key event takes one path (`src/Synth.cpp` `processEvents`,

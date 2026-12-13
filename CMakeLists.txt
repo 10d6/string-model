@@ -4,6 +4,14 @@ if(APPLE)
   enable_language(OBJC OBJCXX)
 endif()
 
+# Optimised unless asked otherwise: with no build type, CMake compiles at -O0
+# (synthkit only defaults to Release when it is the top-level project), so
+# local renders, labs and evaluation tools ran several times slower than CI.
+# -DCMAKE_BUILD_TYPE=Debug (or RelWithDebInfo) still picks another.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type (default Release)" FORCE)
+endif()
+
 add_subdirectory(synthkit)
 include(CTest)
 
