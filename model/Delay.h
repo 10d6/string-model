@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <vector>
 
+#include "Simd.h"
+
 // The strings read their delay lines six times a step: inlined, the reads
 // share their index arithmetic with the step around them.
 #if defined(__GNUC__) || defined(__clang__)
@@ -50,6 +52,20 @@ class Delay {
     const float c2 = 0.5f * (ym1 + y1) - y0;
     const float c3 = (1.f / 6.f) * (y2 - ym1) + 0.5f * (y0 - y1);
     return ((c3 * t + c2) * t + c1) * t + c0;
+  }
+  // A 12-tap FIR on the samples at delays d .. d + 11 (d >= 1): sum of
+  // h[k] * (the sample at delay d + 11 - k), oldest first, so the taps are
+  // one run of memory (the open strings' merged chain, BowedString.h).
+  SM_INLINE float fir12(int d, const float* h) const {
+    const int p = (w_ - d - 11 + 1) & mask_;  // the oldest tap
+    if (p + 12 <= mask_ + 1) {
+      const float* x = &buf_[static_cast<std::size_t>(p)];
+      const F4 s = F4::load(h) * F4::load(x) + F4::load(h + 4) * F4::load(x + 4) + F4::load(h + 8) * F4::load(x + 8);
+      return (s[0] + s[1]) + (s[2] + s[3]);
+    }
+    float y = 0.f;
+    for (int k = 0; k < 12; ++k) y += h[k] * buf_[static_cast<std::size_t>((p + k) & mask_)];
+    return y;
   }
   // Integer delay d >= 1 (no interpolation).
   float tap(int d) const { return at(d); }

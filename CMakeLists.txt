@@ -23,6 +23,13 @@ option(SM_KEYCHECK_STRICT "Abort the render when the key check trips (test build
 if(SM_KEYCHECK_STRICT)
   target_compile_definitions(stringmodel_synth PRIVATE SM_KEYCHECK_STRICT=1)
 endif()
+# A/B builds only: -DSM_NO_MERGE=ON keeps open strings on the full segmented
+# path (docs/MODEL.md "Open strings").
+option(SM_NO_MERGE "Never merge an open string's segments (A/B builds)" OFF)
+if(SM_NO_MERGE)
+  add_compile_definitions(SM_NO_MERGE=1)
+endif()
+
 # A/B builds only: -DSM_NO_SLEEP=ON keeps the instrument awake (src/Synth.cpp
 # sleepCheck), to compare renders and costs with sleep.
 option(SM_NO_SLEEP "Never let the instrument sleep (A/B builds)" OFF)

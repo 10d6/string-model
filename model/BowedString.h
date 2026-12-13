@@ -56,6 +56,7 @@ class BowedString {
   void prepare(float fs, float lowestHz) {
     fs_ = fs;
     const int maxLen = static_cast<int>(fs / lowestHz) + 16;
+    maxLen_ = maxLen;
     for (Delay* d : lines()) d->prepare(maxLen);
     snapT_.assign(static_cast<std::size_t>(maxLen + 16), 0.f);
     snapR_.assign(static_cast<std::size_t>(maxLen + 16), 0.f);
@@ -89,6 +90,9 @@ class BowedString {
     quiet_ = 0;
     asleep_ = true;
     first_ = true;
+    merged_ = false;
+    steady_ = 0;
+    openFor_ = 0;
   }
 
   // Called at control rate. hz: sounding pitch (with vibrato). noteHz: the
@@ -147,7 +151,11 @@ class BowedString {
     }
     betaActual_ = dB / (dN + dB);
     const float targetN = tdN_;
-    if (landPending_ != 0) startLanding();
+    if (landPending_ != 0) {
+      unmerge(true);  // (the landing re-lays the segments out from where they are)
+      openFor_ = 0;
+      startLanding();
+    }
     if (landing_ != 0) {
       // Landing: the string keeps its layout; the new note's lengths wait.
       pendN_ = targetN;
@@ -228,12 +236,42 @@ class BowedString {
   // pluck (N): an external force at the junction point with the bow off (a
   // plucking finger, KB §11.2 "Pizzicato").
   float step(float vb, float fb, FrictionModel model, float noiseAmt, float noise, float damp = 0.f, float pluck = 0.f) {
+    const bool open = fb <= 0.f && damp <= 0.f && pluck == 0.f && fingerNoise_ == 0.f && landing_ == 0 && touchTarget_ == 0.f;
+    if (merged_) {
+      if (open && glideMerged()) {
+        ++openFor_;
+        return stepMerged();
+      }
+      unmerge(open);
+    }
+    if (!open) {
+      // A long open spell ends (the bow, a pluck, a finger or a touch
+      // arrives): the junctions, held where they were, move to their places
+      // at once (the waves re-laid from the histories, as unmerge does).
+      if (openFor_ > static_cast<int>(dN_ + dB_) + 16) {
+        placeJunctions();
+        refillAll();
+      }
+      openFor_ = 0;
+    }
+    const float n0 = dN_, b0 = dB_, t0 = dT_;
     if (landing_ != 0) {
       // R from a graze to a stop (or back), log-linearly.
       const float u = static_cast<float>(landPos_) / static_cast<float>(landLen_);
       const float x = landing_ > 0 ? u : 1.f - u;
       touchR_ = kLandR0 * std::pow(kLandR1 / kLandR0, x);
       if (++landPos_ >= landLen_) finishLanding();
+    } else if (open) {
+      // Open (the bow off, nothing on the string): the junctions pass the
+      // waves straight through, so where they sit doesn't matter, while
+      // moving one shifts the waves passing it. They hold still (the bow's
+      // place on another string moves every string's targets: it would
+      // modulate this one), and only the length glides, at the same rate.
+      // The merged form (stepMerged) does the same.
+      dN_ += ((tdN_ + tdB_) - (dN_ + dB_)) * smooth_;
+      dT_ = std::clamp(dT_, kMinD, dN_ - kMinD);
+      touchR_ += (touchTarget_ - touchR_) * touchGlide_;
+      ++openFor_;
     } else {
       dN_ += (tdN_ - dN_) * smooth_;
       dB_ += (tdB_ - dB_) * smooth_;
@@ -320,6 +358,20 @@ class BowedString {
     lv_ = std::fabs(atBridge) + std::fabs(atNut);
     fb_ = fb;
     pluck_ = pluck;
+#ifndef SM_NO_MERGE
+    // Open and unchanged long enough for every wave on the string to have
+    // travelled it that way: the segments can merge (stepMerged).
+    // (The string's length must hold still. The 1 ms glide stalls a
+    // rounding step short of its target on long strings, so "still" is per
+    // sample, not "at the target"; merged, the glide runs on as here.)
+    if (open && touchR_ < 1e-9f && std::fabs((dN_ + dB_) - (n0 + b0)) < 1e-4f && w == steadyW_ &&
+        std::fabs(torY_) < 1e-12f && std::fabs(torY2_) < 1e-12f) {
+      if (++steady_ > static_cast<int>(dN_ + dB_) + 16) merge();
+    } else {
+      steady_ = 0;
+      steadyW_ = w;
+    }
+#endif
     return arrive_;
   }
 
@@ -338,6 +390,9 @@ class BowedString {
         bridgeLoss_.clear();
         torX_ = torY_ = torX2_ = torY2_ = 0.f;
         asleep_ = true;
+        merged_ = false;
+        steady_ = 0;
+        openFor_ = 0;
       }
     } else {
       quiet_ = 0;
@@ -368,6 +423,159 @@ class BowedString {
     }
     th.update(r, vb, fb);
     return r;
+  }
+
+  // ---- Open strings: the segments merged ----
+  // With the bow off and nothing touching the string (no finger landing, no
+  // harmonic touch, no pluck, no finger noise) every junction passes the
+  // waves straight through, so each direction is three interpolated delays
+  // in a row: bridge -> bow -> touch -> nut, and back. With the lengths
+  // fixed that chain is one fixed filter: the three 4-point Lagrange
+  // kernels convolved, 10 taps, read straight from the two lines written
+  // every sample anyway (fromBridge_: the bridge's reflections; nutToTouch_:
+  // the nut's). 2 reads a sample instead of 6, no junction arithmetic: the
+  // same filter, so the same waves up to rounding. The other lines aren't
+  // written meanwhile; unmerge() refills them from the same two histories
+  // before anything else reads them.
+  // Weights of read(d) (Delay.h) on the samples at delays i-1, i, i+1, i+2.
+  static void lagrange(float t, double h[4]) {
+    const double u = t;
+    h[0] = -u / 3.0 + u * u / 2.0 - u * u * u / 6.0;
+    h[1] = 1.0 - u / 2.0 - u * u + u * u * u / 2.0;
+    h[2] = u + u * u / 2.0 - u * u * u / 2.0;
+    h[3] = -u / 6.0 + u * u * u / 6.0;
+  }
+  // A chain of reads as one kernel: taps at delays off + j - (number of
+  // reads), j = 0 .. 3 * reads.
+  struct Chain {
+    float h[10] = {};
+    int off = 0, n = 0;
+    float rev[12] = {};  // h oldest first, padded to 12 (Delay::fir12)
+  };
+  static Chain chain(std::initializer_list<float> ds, int extra) {
+    double h[10] = {1.0}, k[4];
+    int len = 1, off = extra;
+    for (const float d : ds) {
+      const int i = static_cast<int>(d);
+      lagrange(d - static_cast<float>(i), k);
+      double r[10] = {};
+      for (int a = 0; a < len; ++a)
+        for (int b = 0; b < 4; ++b) r[a + b] += h[a] * k[b];
+      len += 3;
+      for (int a = 0; a < len; ++a) h[a] = r[a];
+      off += i - 1;
+    }
+    Chain c;
+    for (int a = 0; a < len; ++a) c.h[a] = static_cast<float>(h[a]);
+    c.off = off;
+    c.n = len;
+    for (int a = 0; a < len; ++a) c.rev[11 - a] = c.h[a];  // delay off + a, read as 12 taps from off
+    return c;
+  }
+  static float readChain(const Delay& line, const Chain& c, int d) {
+    float y = 0.f;
+    for (int a = 0; a < c.n; ++a) y += c.h[a] * line.tap(d + c.off + a);
+    return y;
+  }
+  int widthAt(float dB) const { return width_ > 0 && dB > static_cast<float>(width_) + kMinD ? width_ : 0; }
+  // Merged, the length glides as in step() for an open string (the
+  // junctions hold), and the chain is rebuilt when it has moved kRebuild. A
+  // real change of length (a new note, vibrato) returns to the full path.
+  bool glideMerged() {
+    if (std::fabs((tdN_ + tdB_) - (dN_ + dB_)) > kFollow || widthAt(dB_) != mw_) return false;
+    dN_ += ((tdN_ + tdB_) - (dN_ + dB_)) * smooth_;
+    const float t = std::clamp(dT_, kMinD, dN_ - kMinD);
+    if (std::fabs((dN_ + dB_) - (cN_ + cB_)) > kRebuild || t != dT_) {
+      dT_ = t;
+      setChain();
+    }
+    return true;
+  }
+  void setChain() {
+    full_ = chain({dB_ - static_cast<float>(mw_), dN_ - dT_, dT_}, mw_);
+    cN_ = dN_;
+    cB_ = dB_;
+    cT_ = dT_;
+  }
+  void merge() {
+    mw_ = widthAt(dB_);
+    setChain();
+    merged_ = true;
+    steady_ = 0;
+  }
+  float stepMerged() {
+    // The bow junction(s) as in step() with the bow off: the contact cools,
+    // the torsion filter rings down (it's < 1e-12 here), nothing slips.
+    thermal.coolIdle();
+    if (mw_) thermal2.coolIdle();
+    torY_ = torA_ * (torY_ - torX_);
+    torX_ = 0.f;
+    torY2_ = torA_ * (torY2_ - torX2_);
+    torX2_ = 0.f;
+    slipping_ = false;
+    // (Delay 0 + off: now, as read() in step; 12 taps from off, the last 2 zero.)
+    const float atNut = fromBridge_.fir12(full_.off, full_.rev);
+    const float atBridge = nutToTouch_.fir12(full_.off, full_.rev);
+    nutToTouch_.write(-nutLoss_.process(atNut));
+    arrive_ = bridgeLoss_.process(atBridge);
+    lv_ = std::fabs(atBridge) + std::fabs(atNut);
+    fb_ = 0.f;
+    pluck_ = 0.f;
+    return arrive_;
+  }
+  // Refill the lines the merged string didn't write, as step() would have
+  // written them (oldest first), as deep as the histories reach.
+  void refill(Delay& line, const Delay& from, const Chain& c) {
+    // (No segment is longer than half the string's open period.)
+    const int deep = std::min({line.capacity(), from.capacity() - c.off - c.n, openHalf() + 16}) - 1;
+    for (int d = deep; d >= 1; --d) line.write(readChain(from, c, d));
+  }
+  void refillZero(Delay& line) {
+    for (int d = std::min(line.capacity(), openHalf() + 16) - 1; d >= 1; --d) line.write(0.f);
+  }
+  int openHalf() const {
+    const float openHz = 440.f * std::pow(2.f, (static_cast<float>(def_.openNote) - 69.f) / 12.f);
+    return std::min(static_cast<int>(0.5f * fs_ / openHz * 1.15f), maxLen_ / 2);  // (2+ semitones of margin: tuning, intonation)
+  }
+  // Back to the full path. Still open (the length jumped): the junctions
+  // stay; otherwise they go to their places. Either way the lines the merged
+  // string didn't write are refilled.
+  void unmerge(bool open) {
+    if (!merged_) return;
+    merged_ = false;
+    steady_ = 0;
+    if (!open) {
+      placeJunctions();
+      openFor_ = 0;
+    }
+    refillAll();
+  }
+  // The junctions at their targets, the string's length kept.
+  void placeJunctions() {
+    const float total = dN_ + dB_;
+    dB_ = std::clamp(tdB_, kMinD, total - 2.f * kMinD - 1.f);
+    dN_ = total - dB_;
+    dT_ = std::clamp(tdT_, kMinD, dN_ - kMinD);
+  }
+  // Every line but the two histories, as step() would have written it with
+  // the junctions where they are now and open all along (oldest first): the
+  // waves laid out on the current segments.
+  void refillAll() {
+    const int w = widthAt(dB_);
+    const float dBB = dB_ - static_cast<float>(w), dBT = dN_ - dT_;
+    // Toward the nut: the bridge's reflections through the bow point(s), then the touch point.
+    refill(toTouch_, fromBridge_, chain({dBB}, w));
+    refill(touchToNut_, fromBridge_, chain({dBB, dBT}, w));
+    // Toward the bridge: the nut's reflections through the touch point, then the bow.
+    refill(fromTouch_, nutToTouch_, chain({dT_}, 0));
+    refill(toBridge_, nutToTouch_, chain({dT_, dBT}, w));
+    if (w) {
+      refill(fromB2_, fromBridge_, chain({dBB}, 0));
+      refill(toB2_, nutToTouch_, chain({dT_, dBT}, 0));
+    } else {
+      refillZero(fromB2_);
+      refillZero(toB2_);
+    }
   }
 
   static constexpr float kMinD = 2.f;
@@ -469,6 +677,16 @@ class BowedString {
   float level_ = 0.f, arrive_ = 0.f, lv_ = 0.f, fb_ = 0.f, fingerNoise_ = 0.f;
   int quiet_ = 0;
   bool asleep_ = true, first_ = true, slipping_ = false;
+  // Open strings (merge): the merged chain, its bow width, how long the
+  // string has been open and unchanged.
+  Chain full_;
+  bool merged_ = false;
+  int mw_ = 0, steady_ = 0, steadyW_ = 0, maxLen_ = 64;
+  float cN_ = 0.f, cB_ = 0.f, cT_ = 0.f;  // the lengths the chain was built at
+  // (samples) A merged string follows a length change up to kFollow; its
+  // chain is rebuilt when the length moves kRebuild.
+  static constexpr float kFollow = 0.5f, kRebuild = 2.5e-4f;
+  int openFor_ = 0;  // samples open in a row (step): long enough, the histories hold every wave
 };
 
 }  // namespace sm
