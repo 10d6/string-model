@@ -212,6 +212,60 @@ the strings ~35% (delay reads half of it), the bridge and the body ~9%
 each, friction ~5%. With its own room on, a single instrument spends about
 a quarter more in the kit's convolution reverb.
 
+### Open strings: the segments merged
+
+Most of the time most strings aren't bowed: the three of four strings
+ringing in sympathy, every vertical polarisation, a plucked note. With the
+bow off and nothing on the string (no finger landing, harmonic touch,
+pluck, finger noise or resting bow), every junction of `BowedString` passes
+the waves straight through, so each direction is three interpolated delays
+in a row (bridge → bow → touch → nut and back). That chain is one fixed
+filter: the three Lagrange kernels convolved, 10 taps (`chain`), read
+straight from the two lines that are written every sample anyway
+(`fromBridge_`, the bridge's reflections; `nutToTouch_`, the nut's) with
+`Delay::fir12`. Two reads a sample instead of six, and no junction
+arithmetic (`stepMerged`).
+
+- **When:** a string merges once it has been open, with its length still,
+  for longer than a round trip (every wave on it has travelled it that way).
+  The bow's place on another string still moves the split between segments
+  (it's shared), and the intonation's slow corrections move the length by
+  far less than a sample: merged, the lengths glide exactly as in `step`,
+  and the chain is rebuilt when the length moves `kRebuild` (2.5e-4
+  samples) or the split `kResplit` (0.05). A real change of length (> 0.5
+  samples: a new note, vibrato) or anything touching the string returns it
+  to the full path.
+- **Back to the full path** (`unmerge`): the four lines not written while
+  merged are refilled from the same two histories through the matching part
+  of the chain, as deep as the string's open length, so the full step
+  carries on from the state it would have had. The landing's re-layout
+  unmerges first.
+- **What it changes:** the same filter, so on a still string the same waves
+  up to rounding (one string, plucked and ringing, re-plucked and moved to a
+  new note: −100 to −130 dB re signal). Two differences beyond rounding,
+  both far below hearing: in the full path a moving split shifts waves
+  already in transit, so the bow's place on one string slightly modulates
+  the others (a still-bow vs sweeping-bow ringing string differ by ~−30
+  dB; merged, the string doesn't follow the bow, and sits ~−50 dB from the
+  still-bow one); and while the length drifts, the three segments' own
+  glides give a slightly different total delay in transit, ~1e-5 of the
+  pitch. Measured over every `--check` render against `main`, per 200 ms
+  window, level and spectral centroid move as much as rounding alone does
+  (an FMA build, `-mfma -ffp-contract=fast`): level 90th percentile 0.19
+  dB (rounding 0.12), centroid 90th percentile 2.1% (1.3%), no direction
+  (15 files brighter, 16 darker, mean −0.07%). `instrument_lab sympathy`:
+  the strings that ring match within 0.1 dB; strings 30-80 dB below the note
+  differ by a few dB (their level is a matter of phase, which the bow's
+  place moved).
+- **Cost:** against the same build with `-DSM_NO_MERGE=ON` (best of 5, the
+  workspace): held note 14.9× → 16.3× real time, legato scale 14.7× →
+  15.4×, cello 21.6× → 22.6×, viola 25.2× → 27.9×, bass 20.1× → 23.3×,
+  pizzicato 18.2× → 22.7×, trio multi 6.1× → 6.6× (6.7× dry). Skipping open
+  strings entirely would have bought 18-32%: the rest is the instrument's
+  per-string work and the bowed strings themselves.
+- **A/B:** `-DSM_NO_MERGE=ON` keeps every string on the full path, bit-identical
+  to before.
+
 ### Keys: how a note starts and stops
 
 Every key event takes one path (`src/Synth.cpp` `processEvents`,
