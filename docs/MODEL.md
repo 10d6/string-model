@@ -2189,6 +2189,48 @@ The C and D strings' residuals on the cello disagree between the
 recordings, so they are left alone; the shared parts (all strings −1 to −5 dB
 at 4 kHz on the cello) are the body's, for its target.
 
+**Body fit** (Body Fit, `body.fit`: VSCO / Good-sounds, default VSCO; the
+violin only, `InstrumentDef::altFit`). Every violin output was fitted to one
+recording, VSCO's, so whatever is particular to that violin, its mics or its
+room is in all of them. The owner heard an artificial overtone on high double
+stops (C5+G5, E5+C6) in every output, Library Mic included, and narrow EQ cuts
+at 1.57 and 3.9 kHz took it away; a blind rating of eight variants (wanders,
+tuning by ear, notes rendered apart, Body Resonance, both Library Mics)
+moved nothing. VSCO's library-mic response has narrow features there, steady
+in both halves of its fit: at 1/12 octave a +4.6 dB peak at 1.50 kHz beside a
+−4.2 dB dip at 1.59 kHz (where C5's 3rd and G5's 2nd partial meet), and at
+1/24 octave a +2.4 dB peak at 3.87 kHz (left +5.1) over its third-octave
+level. Body Fit's second body is fitted the same ways to MTG's Good-sounds
+violin notes instead (the owner's choice; licence in README):
+- **Library Mic:** instrument-research `body_response.py` (pitch range
+  180-1700 Hz) on the good notes, close Neumann (141: Raquel's 68
+  references and Laia's 73) for the left and side AKG (Raquel's 68) for the
+  right; Laia's other pack is an iPhone, not used. The notes have almost no
+  vibrato, so only the smoothed curve repeats (split-half r 0.79-1.00 per
+  third-octave band, 0.17-0.51 in the fine detail): each side is kept at
+  1/12 octave, the side matched to the close mic's level (300 Hz-5 kHz), the
+  smooth IR the 1/6-octave mean (`data/violin/violin_goodsounds_*`,
+  `src/ir/ViolinGsIR.h`, `gen_ir.py --goodsounds` with gains so both fits
+  play equally loud: within 0.02 dB at 300 Hz-5 kHz on a G3-G6 scale).
+- **Modelled:** `radiation_target.py --goodsounds … violin` (the Pickup
+  output vs the close-mic notes) above 800 Hz and that curve below
+  (`combine_target.py`, `data/violin/radiation_target_goodsounds.csv`,
+  `model/data/ViolinGsRadiation.h`), its own calibration
+  (`radiation_lab calib`: "Violin Good-sounds"), the same body seed and
+  shape, gain 1.32 (1.5 dB over its Library Mic (Smooth), as VSCO's).
+- **What differs:** Good-sounds' violin has no dip near 400 Hz (VSCO −8.9 dB
+  re 0.5-2 kHz; Good-sounds' close and side mics +1.4 / +2.9), is 3-6 dB
+  darker at 4-8 kHz, and has none of VSCO's narrow features at 1.5 or
+  3.9 kHz. Against the Good-sounds notes (`radiation_target.py … - 3
+  body.fit=1`), the Modelled output is within about ±3 dB per sixth-octave
+  band from 250 Hz to 9 kHz except 1.59 kHz (recordings +4.2) and 198 Hz
+  (+7.6, six notes); with the VSCO body the same notes are up to 15 dB off
+  below 600 Hz.
+- Switching the fit resets the newly chosen radiation (it starts from rest);
+  an idle Library Mic convolver may replay up to 85 ms of its old tail. At
+  VSCO, renders are bit-identical to before. String Colour, the brightness
+  tilt and the other instruments are unchanged.
+
 **Result (before the loss shelves):** Modelled minus real, per half-octave band from 350 Hz to
 9.5 kHz: −1.4, −2.9, −0.1, +1.1, +0.8 dB (re-measured after the per-string
 HF loss in Phase 4). For the Library Mic (Smooth):

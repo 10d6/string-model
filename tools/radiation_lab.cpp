@@ -7,6 +7,7 @@
 // smoothed), the left/right difference, and how much the fine structure
 // varies within the band (what vibrato sweeps through).
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -202,9 +203,13 @@ int directivity() {
 // 48 kHz; "calib-check" calibrates again and fails unless the header matches
 // to the bit (CI: after changing the radiation, a target or a body shape,
 // regenerate: ./build/radiation_lab calib > model/data/RadiationCalib.h).
-static void calibrated(Radiation& rad, const InstrumentDef& d, float fs) {
-  rad.prepare(fs, d.radiationHz, d.radiationDb, d.radiationCount, d.bodySeed ^ 0x9e3779b9u, d.hill.hz, d.radiationLowCut, d.shape);
+// fit 1: the instrument's second body fit (InstrumentDef::altFit, Body Fit).
+static void calibrated(Radiation& rad, const InstrumentDef& d, float fs, int fit = 0) {
+  const bool alt = fit == 1 && d.altFit;
+  rad.prepare(fs, alt ? d.altFit->radiationHz : d.radiationHz, alt ? d.altFit->radiationDb : d.radiationDb,
+              alt ? d.altFit->radiationCount : d.radiationCount, d.bodySeed ^ 0x9e3779b9u, d.hill.hz, d.radiationLowCut, d.shape);
 }
+static const char* fitName(const InstrumentDef& d, int fit) { return fit == 1 ? d.altFit->name : d.name; }
 
 static int calib() {
   const float rates[2] = {44100.f, 48000.f};
@@ -216,13 +221,14 @@ static int calib() {
   std::vector<std::string> names;
   for (int i = 0; i < kInstrumentCount; ++i) {
     const InstrumentDef& d = instrumentDef(i);
+    for (int fit = 0; fit < (d.altFit ? 2 : 1); ++fit)
     for (int r = 0; r < 2; ++r) {
       static Radiation rad;
-      calibrated(rad, d, rates[r]);
+      calibrated(rad, d, rates[r], fit);
       const int K = rad.modeCount();
       std::string ident;  // the name as an identifier ("Double Bass" -> DoubleBass)
-      for (const char* c = d.name; *c; ++c)
-        if (*c != ' ') ident += *c;
+      for (const char* c = fitName(d, fit); *c; ++c)
+        if (std::isalnum(static_cast<unsigned char>(*c))) ident += *c;
       const std::string id = ident + std::to_string(static_cast<int>(rates[r]));
       for (int pass = 0; pass < 2; ++pass) {
         std::printf("constexpr float kCalib%s%s[%d] = {", id.c_str(), pass ? "Smooth" : "Amp", K);
@@ -238,7 +244,7 @@ static int calib() {
       std::snprintf(t, sizeof t, "%.9g", rad.normalisation());
       std::printf("constexpr RadiationCalib kCalib%s{%.1ff, %d, kCalib%sAmp, kCalib%sSmooth, %s%sf};\n\n", id.c_str(), rates[r], K,
                   id.c_str(), id.c_str(), t, (std::strchr(t, '.') || std::strchr(t, 'e')) ? "" : ".");
-      names.push_back(std::string(d.name) + "|" + id);
+      names.push_back(std::string(fitName(d, fit)) + "|" + id);
     }
   }
   std::printf("// The calibration for an instrument (by name) at a rate, or none.\n"
@@ -256,13 +262,14 @@ static int calibCheck() {
   int bad = 0;
   for (int i = 0; i < kInstrumentCount; ++i) {
     const InstrumentDef& d = instrumentDef(i);
+    for (int fit = 0; fit < (d.altFit ? 2 : 1); ++fit)
     for (float fs : {44100.f, 48000.f}) {
       static Radiation rad;
-      calibrated(rad, d, fs);
-      const RadiationCalib* c = data::radiationCalib(d.name, fs);
+      calibrated(rad, d, fs, fit);
+      const RadiationCalib* c = data::radiationCalib(fitName(d, fit), fs);
       bool ok = c && c->count == rad.modeCount() && c->norm == rad.normalisation();
       for (int k = 0; ok && k < rad.modeCount(); ++k) ok = c->amp[k] == rad.modeAmp(k) && c->ampSmooth[k] == rad.modeAmpSmooth(k);
-      std::printf("%s %.0f Hz: %s\n", d.name, fs, ok ? "current" : "STALE");
+      std::printf("%s %.0f Hz: %s\n", fitName(d, fit), fs, ok ? "current" : "STALE");
       bad += !ok;
     }
   }

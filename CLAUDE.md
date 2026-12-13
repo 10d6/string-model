@@ -289,7 +289,9 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   strings; the cello notes in MTG's own Freesound packs ("Cello single notes", 133 sounds:
   the good notes the cello's target is fitted to; "other cello recordings"; "played
   badly") are CC BY 3.0 per sound. Fit only to notes MTG released there, and credit it
-  (README).
+  (README). One exception, at the owner's request: the violin's second body (Body Fit:
+  Good-sounds, docs/MODEL.md "Body fit") is fitted to the Zenodo violin notes; it stays a
+  separate choice with VSCO the default, and README states its licence caveat.
 - **Bass data (outside the repo, never commit):** the two Iowa MIS basses in
   10d6/instrument-research `audio/iowa_mis/double_bass{,_runs,_pre2012}/`
   (free of restrictions, may be fitted; take pitch from measurement, the

@@ -22,6 +22,7 @@ after it, e.g. `--goodsounds ~/data/goodsounds cello`): the notes it rates good,
 Neumann, studio, about mf (velocity 80), each on its labelled string where it has one.
 --bigcat: the Karoryfer x bigcat cello (CC0; DIR is ~/data/bigcat): its sustained down-bows,
 p/mp/mf/f (velocities as attack_sustain.py's), close-miked, no vibrato, cut mid-bow.
+name=value: a parameter for every render (e.g. body.fit=1: the violin's Good-sounds body).
 --by-string [--json FILE]: each string's own residual per octave band instead of the target
 (one value per note, the median per string, a bootstrap error; "rel" = the string less the
 strings' mean), for tools/string_colour.py (docs/MODEL.md "String colour"). VSCO files don't
@@ -31,7 +32,9 @@ import glob, json, os, re, subprocess, sys, tempfile
 import numpy as np
 from scipy.io import wavfile
 
-argv = [a for a in sys.argv[1:] if a not in ("--iowa", "--goodsounds", "--bigcat", "--by-string")]
+# name=value: a parameter for every render (e.g. body.fit=1, Body Fit's second body)
+cli = {a.split("=", 1)[0]: float(a.split("=", 1)[1]) for a in sys.argv[1:] if "=" in a and not a.startswith("-")}
+argv = [a for a in sys.argv[1:] if a not in ("--iowa", "--goodsounds", "--bigcat", "--by-string") and not ("=" in a and not a.startswith("-"))]
 by_string = "--by-string" in sys.argv
 json_out = None
 if "--json" in argv:
@@ -127,7 +130,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for note, dyn, x, sr, t0, t1, extra in notes():
         f0 = 440 * 2 ** ((note - 69) / 12)
         real = harmonics(x, sr, f0, t0, t1)
-        scen = {"patch": "init", "length": 2.0, "params": {"out.mode": mode, "room.mix": 0, **extra},
+        scen = {"patch": "init", "length": 2.0, "params": {"out.mode": mode, "room.mix": 0, **extra, **cli},
                 "events": [{"t": 0, "on": note, "vel": {"p": 45, "mp": 60, "mf": 80, "f": 110}[dyn]}, {"t": 1.8, "off": note}]}
         sp = os.path.join(tmp, "s.json"); wp = os.path.join(tmp, "s.wav")
         json.dump(scen, open(sp, "w"))
