@@ -182,6 +182,8 @@ pizzicato sound.
 
 ### Speed: the mode banks, four at a time
 
+(2026-12-13, #82.)
+
 The body's ~200 modes (`Radiation::process`) and the bridge's ~50
 (`Bridge::advance`, `advanceWeighted`) run four modes per instruction with
 `F4` (`model/Simd.h`): GCC/Clang vector types (SSE, NEON, simd128), SSE
