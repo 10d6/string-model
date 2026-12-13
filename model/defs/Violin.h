@@ -82,7 +82,7 @@ inline const InstrumentDef& violin() {
     // players, close and side mics) instead of VSCO (docs/MODEL.md "Body fit").
     static constexpr BodyFit kGoodSounds{"Violin Good-sounds", data::kViolinGsRadiationHz, data::kViolinGsRadiationDb,
                                          data::kViolinGsRadiationCount,
-                                         1.32f};  // 1.5 dB over its Library Mic (Smooth) at 300 Hz-5 kHz, as the VSCO fit
+                                         1.37f};  // 1.5 dB over its Library Mic (Smooth) at 300 Hz-5 kHz, as the VSCO fit
     v.altFit = &kGoodSounds;
     return v;
   }();

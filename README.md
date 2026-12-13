@@ -111,7 +111,5 @@ under CC BY 3.0.
 The violin's second body (Body Fit: Good-sounds; `data/violin/violin_goodsounds_*`,
 `data/violin/radiation_*_goodsounds.csv`, `src/ir/ViolinGsIR.h`,
 `model/data/ViolinGsRadiation.h`) is fitted to the Good-sounds violin notes (the same
-dataset and authors; players Raquel and Laia), from the dataset's
-[Zenodo record](https://zenodo.org/records/4588740). That record gives its licence
-ambiguously, as CC BY 4.0 or CC BY-NC 4.0: if the non-commercial terms apply, this fit
-must not ship in a commercial product.
+dataset and authors; players Raquel and Laia), only the 141 released by MTG on Freesound
+as [Violin single notes](https://freesound.org/people/MTG/packs/20224/) under CC BY 3.0.

@@ -4,7 +4,7 @@
     python3 tools/gen_ir.py data/violin violin src/ir/ViolinIR.h
     python3 tools/gen_ir.py data/cello cello src/ir/CelloIR.h --iowa
     python3 tools/gen_ir.py data/viola viola src/ir/ViolaIR.h --iowa --max=4096
-    python3 tools/gen_ir.py data/violin violinGs src/ir/ViolinGsIR.h --goodsounds violin_goodsounds --gain=-3.95 --gain-smooth=-1.70
+    python3 tools/gen_ir.py data/violin violinGs src/ir/ViolinGsIR.h --goodsounds violin_goodsounds --gain=-4.08 --gain-smooth=-1.63
 
 --gain=DB, --gain-smooth=DB: scale the left/right and the mono_smooth IRs, so a second fit of
 an instrument plays as loud as its first (300 Hz-5 kHz; docs/MODEL.md "Body fit").

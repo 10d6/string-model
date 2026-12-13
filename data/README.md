@@ -1,7 +1,7 @@
 # Data
 
 Everything here is CC0 or derived only from CC0 sources (KB §13, Tier A), so it can ship, except
-where a row below says otherwise (the violin's Good-sounds fit: README "Credits").
+where a row below says otherwise (the violin's Good-sounds fit: CC BY 3.0, credited in README).
 
 | File | What | Source |
 |---|---|---|
@@ -10,8 +10,8 @@ where a row below says otherwise (the violin's Good-sounds fit: README "Credits"
 | `violin/force_tilt.csv` | this synth's bridge force vs 1/n per 1/3 octave | `tools/force_tilt.py` on this synth's own renders |
 | `violin/radiation_measured.csv` | real minus synth per harmonic band (body + radiation + the library's mics and room) | `tools/radiation_target.py`: VSCO-2-CE solo violin "Arco Vib" (CC0) vs this synth's Pickup output |
 | `violin/radiation_target.csv` | the Modelled output's calibration target | `tools/combine_target.py` (library curve below 800 Hz, the measurement above) |
-| `violin/violin_goodsounds_response.csv`, `violin/violin_goodsounds_ir_{left,right,mono_smooth}_48000.wav` | Body Fit's second violin body: library-mic response and IRs, left = close Neumann (two players), right = side AKG (one), each at 1/12 octave, smooth = 1/6 | instrument-research `body_response.py` and `export_ir.py` on MTG's Good-sounds violin notes rated good (Zenodo 4588740; **licence CC BY 4.0 or CC BY-NC 4.0, stated ambiguously**: not CC0) |
-| `violin/radiation_measured_goodsounds.csv`, `violin/radiation_target_goodsounds.csv` | the same for the Modelled output: real minus synth, and the target | `tools/radiation_target.py --goodsounds ~/data/goodsounds violin`, `tools/combine_target.py` (as above; same licence caveat) |
+| `violin/violin_goodsounds_response.csv`, `violin/violin_goodsounds_ir_{left,right,mono_smooth}_48000.wav` | Body Fit's second violin body: library-mic response and IRs, close Neumann (two players) on both channels at 1/12 octave, smooth = 1/6 | instrument-research `body_response.py` and `export_ir.py` on the 141 Good-sounds violin notes MTG released on Freesound, [Violin single notes](https://freesound.org/people/MTG/packs/20224/) (**CC BY 3.0**, not CC0) |
+| `violin/radiation_measured_goodsounds.csv`, `violin/radiation_target_goodsounds.csv` | the same for the Modelled output: real minus synth, and the target | `tools/radiation_target.py --goodsounds ~/data/goodsounds violin`, `tools/combine_target.py` (as above; CC BY 3.0) |
 | `cello/cello_solo_response.csv`, `cello/cello_solo_ir_{left,right,mono_smooth}_48000.wav` | the cello's library-mic response and IRs (8.5): solo, anechoic, mono (left = right) | fitted from the University of Iowa MIS cello arco (free of restrictions) with 10d6/instrument-research `tools/analysis/body_response.py` (all 24 runs, `60 1100`) and `export_ir.py`; `tools/gen_ir.py data/cello cello src/ir/CelloIR.h --iowa` |
 | `cello/cello_section_response.csv` | the cello section's library-mic response (8.1-8.4; kept for reference) | 10d6/instrument-research `data/library_mic_responses`, derived from VSCO-2-CE (Versilian Studios, CC0) |
 | `cello/radiation_target.csv` | the cello's calibration target | `tools/combine_target.py cello/cello_solo_response.csv <measured> … --from=60 --residual=<Modelled residual>`; measured and residual: `tools/radiation_target.py --iowa <Iowa arco> build/stringmodel_render <csv> [3]`; then `tools/gen_radiation.py … Cello model/data/CelloRadiation.h --iowa` |
