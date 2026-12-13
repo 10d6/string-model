@@ -6,6 +6,16 @@
 #include <cstddef>
 #include <vector>
 
+// The strings read their delay lines six times a step: inlined, the reads
+// share their index arithmetic with the step around them.
+#if defined(__GNUC__) || defined(__clang__)
+#define SM_INLINE inline __attribute__((always_inline))
+#elif defined(_MSC_VER)
+#define SM_INLINE __forceinline
+#else
+#define SM_INLINE inline
+#endif
+
 namespace sm {
 
 // A power-of-two ring buffer read with 4-point Lagrange (cubic) interpolation.
@@ -27,10 +37,11 @@ class Delay {
     w_ = (w_ + 1) & mask_;
     buf_[static_cast<std::size_t>(w_)] = x;
   }
-  float read(float d) const {
-    const float fl = std::floor(d);
-    const float t = d - fl;
-    const int i = static_cast<int>(fl);
+  SM_INLINE float read(float d) const {
+    // d >= 2, so truncating is floor (and the same bits), without the
+    // library call std::floor costs on x86 builds without SSE4.1.
+    const int i = static_cast<int>(d);
+    const float t = d - static_cast<float>(i);
     // Points at delays i-1, i, i+1, i+2; t in [0,1) between i and i+1.
     const float ym1 = at(i - 1), y0 = at(i), y1 = at(i + 1), y2 = at(i + 2);
     // Lagrange 3rd order with nodes -1, 0, 1, 2.

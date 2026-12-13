@@ -46,7 +46,7 @@ npx playwright install --with-deps chromium`. synthkit's CLAUDE.md has more
 ## Commands
 
 ```
-cmake -S . -B build -G Ninja && cmake --build build
+cmake -S . -B build -G Ninja && cmake --build build   # Release by default (-DCMAKE_BUILD_TYPE=Debug for a debug build)
 ./build/stringmodel_render --check . --out build/renders
 ./build/stringmodel_render tests/chord.json --out x.wav
 ./build/stringmodel_render --params
@@ -148,7 +148,7 @@ python3 tools/shift_target.py data/cello/radiation_target.csv iowa.txt gs.txt   
 python3 tools/attack_sustain.py --instrument cello --goodsounds ~/data/goodsounds --json a.json   # cello attacks vs the Good-sounds cellists (4 min)
 
 # browser page (API.md §11)
-cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build build-web   # Release: without it the page is unoptimised (-O0)
+cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake && cmake --build build-web   # Release by default, like every build here (CMakeLists.txt)
 node synthkit/web/test/browser-test.cjs build-web/web/stringmodel.html build-web/test tests/chord.json
 node synthkit/web/test/bench-web.cjs build-web/web/stringmodel.html tests/chord.json   # browser speed
 
@@ -246,6 +246,11 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   Emphasis, Portamento) follow instrument-research's
   `player_technique_and_responsiveness.md` (cite §). Model what players
   measurably do, not what they say (docs/EVALUATION.md "Lessons").
+- **Speed** (docs/MODEL.md "Speed"): the body's and bridge's mode banks use
+  `F4` (`model/Simd.h`) so they vectorise on every compiler; keep each sum's
+  order when touching them, and check a speed change is bit-identical
+  (`--check` renders' hashes against `main`). `bench-web.cjs` and timing
+  renders are noisy in the workspace (2 cores): take the best of several runs.
 - Bowing is chaotic: judge changes over several notes/strings/dynamics,
   A/B against a base build in a worktree (at the current `main`), and keep
   margins in test expectations. docs/EVALUATION.md has the techniques and
