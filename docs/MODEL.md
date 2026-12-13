@@ -216,6 +216,8 @@ a quarter more in the kit's convolution reverb.
 
 ### Open strings: the segments merged
 
+(2026-12-13, #83.)
+
 Most of the time most strings aren't bowed: the three of four strings
 ringing in sympathy, every vertical polarisation, a plucked note. With the
 bow off and nothing on the string (no finger landing, harmonic touch,
