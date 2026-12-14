@@ -11,6 +11,7 @@ band (125 Hz-8 kHz) its power re the held harmonics' total, in dB.
 References (measured only, never committed):
   --iowa DIR     the Iowa MIS cello arco WAVs (anechoic; each note on its run's string)
   --bigcat DIR   the Karoryfer x bigcat cello (CC0; down- and up-bow sustains p-f)
+  --goodsounds DIR  MTG's Good-sounds (the violin: its Freesound pack's notes, mf only; --fill)
 and the synth playing each of the same notes (matched string, velocity, length; no
 vibrato, Room 0), Modelled output, measured the same way. The synth's Pickup output (its
 bridge force) gives each band's share of its harmonics, which turns a missing noise-to-
@@ -18,6 +19,7 @@ harmonics ratio into a level in bridge force: the noise the model lacks, to add 
 radiation (which then colours both alike).
 
     python3 -I tools/bow_noise.py --iowa ~/data/iowa/cello/wav/arco --bigcat ~/data/bigcat
+    python3 -I tools/bow_noise.py --instrument violin --goodsounds ~/data/goodsounds --fill [--header model/data/ViolinBowNoise.h]
     python3 -I tools/bow_noise.py --instrument viola --iowa ~/data/iowa/viola/wav/arco,~/data/iowa/viola-pre2012/wav/arco [--header model/data/ViolaBowNoise.h]
             [--render build/stringmodel_render] [--param id=v] [--json out.json]
             [--header model/data/CelloBowNoise.h]
@@ -46,7 +48,7 @@ GROUPS = ["soft", "mid", "loud"]
 GROUP_OF = {"pp": 0, "p": 0, "mp": 1, "mf": 1, "f": 2, "ff": 2}
 VEL = {"pp": 45, "p": 40, "mp": 60, "mf": 80, "f": 100, "ff": 110}
 OPEN = [36, 43, 50, 57]
-INSTRUMENT = {"cello": 1, "viola": 2, "bass": 3}
+INSTRUMENT = {"violin": 0, "cello": 1, "viola": 2, "bass": 3}
 INST = "cello"
 
 
@@ -54,7 +56,8 @@ def set_instrument(name):
     """The instrument whose recordings and renders are measured (its open strings)."""
     global INST
     INST = name
-    OPEN[:] = {"cello": [36, 43, 50, 57], "viola": [48, 55, 62, 69], "bass": [28, 33, 38, 43]}[name]
+    OPEN[:] = {"violin": [55, 62, 69, 76], "cello": [36, 43, 50, 57], "viola": [48, 55, 62, 69],
+               "bass": [28, 33, 38, 43]}[name]
 
 
 def string_of(m):
@@ -177,10 +180,25 @@ def refs_bigcat(root):
     return out
 
 
+def refs_goodsounds(d):
+    """MTG's Good-sounds notes rated good, close Neumann (the violin's: exactly the Freesound pack
+    "Violin single notes", CC BY 3.0; tools/goodsounds.py). All mf (Laia's unlabelled: taken as mf)."""
+    import goodsounds as GS
+    out = []
+    for n in GS.notes(d, INST, klass=GS.GOOD, mic="neumann"):
+        dyn = n["dyn"] if n["dyn"] in VEL else "mf"
+        st = n["string"] if n["string"] is not None else string_of(n["midi"])
+        out.append(dict(src="goodsounds", midi=n["midi"], dyn=dyn, vel=VEL[dyn], string=st, path=n["path"]))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--iowa", default="")
     ap.add_argument("--bigcat", default="")
+    ap.add_argument("--goodsounds", default="", help="the Good-sounds dataset's directory (tools/goodsounds.py)")
+    ap.add_argument("--fill", action="store_true",
+                    help="dynamics without recordings take the nearest measured one's row (the violin: mf only)")
     ap.add_argument("--render", default="build/stringmodel_render")
     ap.add_argument("--param", action="append", default=[])
     ap.add_argument("--json", default="")
@@ -192,7 +210,8 @@ def main():
     a = ap.parse_args()
     set_instrument(a.instrument)
     params = {kv.split("=")[0]: float(kv.split("=")[1]) for kv in a.param}
-    refs = [r for d in a.iowa.split(",") if d for r in refs_iowa(os.path.expanduser(d))] + (refs_bigcat(a.bigcat) if a.bigcat else [])
+    refs = [r for d in a.iowa.split(",") if d for r in refs_iowa(os.path.expanduser(d))] + (refs_bigcat(a.bigcat) if a.bigcat else []) \
+        + (refs_goodsounds(os.path.expanduser(a.goodsounds)) if a.goodsounds else [])
     refs = [r for r in refs if r["midi"] >= OPEN[0]]  # the recordings' extensions (the bass's C1-D#1) aren't played
     if a.screen:
         import take_quality
@@ -214,7 +233,7 @@ def main():
         json.dump(rows, open(a.json, "w"), indent=1)
     table = np.full((4, 3, len(BANDS)), -60.0)
     print(f"\nnoise re the held harmonics (dB) per octave band {BANDS}: recordings (Iowa, bigcat) / synth -> to add (bridge force, dB re its RMS)")
-    for s, name in enumerate("EADG" if INST == "bass" else "CGDA"):
+    for s, name in enumerate("EADG" if INST == "bass" else "GDAE" if INST == "violin" else "CGDA"):
         for g, gname in enumerate(GROUPS):
             cell = [r for r in rows if r["string"] == s and GROUP_OF[r["dyn"]] == g]
             if not cell:
@@ -222,7 +241,7 @@ def main():
             cells = []
             for k in range(len(BANDS)):
                 iw = [r["rec"]["res"][k] for r in cell if r["src"] == "iowa"]
-                bc = [r["rec"]["res"][k] for r in cell if r["src"] == "bigcat"]
+                bc = [r["rec"]["res"][k] for r in cell if r["src"] in ("bigcat", "goodsounds")]
                 srcs = [np.median(v) for v in (iw, bc) if v]
                 rec = float(np.mean(srcs))
                 syn = float(np.median([r["syn"]["res"][k] for r in cell]))
@@ -231,8 +250,16 @@ def main():
                 table[s, g, k] = add + share
                 cells.append(f"{(np.median(iw) if iw else np.nan):5.0f},{(np.median(bc) if bc else np.nan):5.0f}/{syn:5.0f}->{table[s, g, k]:5.0f}")
             print(f"  {name} {gname:4s} n={len(cell):3d}  " + "  ".join(cells))
+    if a.fill:
+        for s in range(4):
+            have = [g for g in range(3) if any(r["string"] == s and GROUP_OF[r["dyn"]] == g for r in rows)]
+            for g in range(3):
+                if have and g not in have:
+                    table[s, g] = table[s, min(have, key=lambda h: abs(h - g))]
     if a.header:
-        src = ("the Iowa MIS cello arco and the Karoryfer x bigcat cello" if INST == "cello"
+        src = ("MTG's Good-sounds violin notes (Freesound pack \"Violin single notes\", CC BY 3.0; mf only)"
+               if INST == "violin" else
+               "the Iowa MIS cello arco and the Karoryfer x bigcat cello" if INST == "cello"
                else "both Iowa MIS violas' arco" if INST == "viola" else "both Iowa MIS basses' arco (Krutz singles and runs)")
         if a.screen:
             src += " (steady takes: tools/take_quality.py)"

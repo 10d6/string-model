@@ -115,6 +115,7 @@ python3 tools/attack_sustain.py --instrument viola --phil ~/data/phil-viola/wav 
 python3 -I tools/make_onsets_iowa.py ~/data/iowa/viola-pre2012/wav/arco model/data/ViolaOnsets.h --single ~/data/iowa/viola/wav/arco --screen   # the viola's recorded onsets (the Iowa violas)
 python3 -I tools/onset_level.py --instrument viola ~/data/iowa/viola-pre2012/wav/arco   # the viola onsets' level vs the Iowa runs (fits onsetGain, onsetTrimDb; 20 s)
 python3 -I tools/bow_noise.py --instrument viola --iowa ~/data/iowa/viola/wav/arco,~/data/iowa/viola-pre2012/wav/arco --screen   # viola held-tone noise (--header model/data/ViolaBowNoise.h)
+python3 -I tools/bow_noise.py --instrument violin --goodsounds ~/data/goodsounds --fill --screen   # violin held-tone noise vs the Good-sounds notes (mf only; 1 min; --header model/data/ViolinBowNoise.h)
 python3 tools/partial_q.py --instrument viola --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz --dyn mf,ff   # viola losses vs both Iowa violas
 python3 tools/pizz_decay.py --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz   # viola pizzicato's two-stage decay
 python3 tools/radiation_target.py --iowa ~/data/iowa/viola/wav/arco build/stringmodel_render - 3   # viola radiation residual (every half octave within ~±3 dB)

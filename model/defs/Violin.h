@@ -5,9 +5,18 @@
 
 #include "../InstrumentDef.h"
 #include "../data/ViolinGsRadiation.h"
+#include "../data/ViolinBowNoise.h"
 #include "../data/ViolinRadiation.h"
 
 namespace sm {
+
+// The held tone's missing bow noise (tools/bow_noise.py --instrument violin: MTG's
+// Good-sounds violin notes, mf only, against this synth; each dynamic takes the mf row).
+inline const BowNoiseTable& violinBowNoise() {
+  static const BowNoiseTable t{data::violin::kBowNoiseHz, data::violin::kBowNoiseVel,
+                               &data::violin::kBowNoiseDb[0][0][0], data::violin::kBowNoiseBands};
+  return t;
+}
 
 inline const InstrumentDef& violin() {
   // Z0 = mu*c from mid-range values of KB §2.1; ZR ~ 3.5 Z0 [T]
@@ -84,6 +93,9 @@ inline const InstrumentDef& violin() {
                                          data::kViolinGsRadiationCount,
                                          1.37f};  // 1.5 dB over its Library Mic (Smooth) at 300 Hz-5 kHz, as the VSCO fit
     v.altFit = &kGoodSounds;
+    // The held tone's bow noise (BowNoise.h), as the cello's, viola's and bass's.
+    v.bowNoise = &violinBowNoise();
+    v.bowNoiseTrimDb = 22.f;
     return v;
   }();
   return d;
