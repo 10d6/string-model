@@ -111,11 +111,12 @@ class BowNoise {
   // free"). Added straight to the bridge force, it excited only the body,
   // and was heard as a separate breathy noise. A feedback comb at the
   // sounding period, power-normalised so the bands keep their fitted level.
-  // Gain 0.5 [T]: the spectrum between the harmonics (the skirts, 0.12-0.3
-  // f0 off each, re the valleys halfway) then sits 4-7 dB up as in the
-  // recordings (bigcat 3-5, Iowa cello 5-6, Iowa violas 2-5 dB); Off it was
-  // 1-3, at 0.7 the valleys fell 3-5 dB under the recordings'.
-  static constexpr float kComb = 0.5f;
+  // Gain 0.85, chosen by ear over 0.5 and 0.7 (the owner) [T]: the noise
+  // on the harmonics sits ~15 dB over the noise between them (0 dB unfiltered).
+  // The recordings measure less pitched (the skirts 0.12-0.3 f0 off each
+  // harmonic, re the valleys halfway: bigcat 3-5 dB, Iowa cello 5-6, Iowa
+  // violas 2-5; 0.5 matched that), but their own hiss fills the valleys.
+  static constexpr float kComb = 0.85f;
   float throughString(float x) {
     const int n = static_cast<int>(comb_.size());
     float r = static_cast<float>(w_) - per_;

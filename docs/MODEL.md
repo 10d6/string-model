@@ -573,14 +573,16 @@ radiation; 8.6 attacks and the hand):
     harmonics as on them (0 dB), so only the body's resonances coloured it, a cavity being
     blown. Real bow noise starts at the contact point and reaches the bridge through the
     string, which rings at the note's harmonics (KB methods §3.3). The noise now passes a
-    feedback comb at the lead string's sounding pitch (gain 0.5, power-normalised, so the
-    fitted band levels stand) [T]. Measured between the harmonics (the skirts, 0.12-0.3 f0
-    off each, re the valleys halfway): recordings 3-5 dB (bigcat), 5-6 (Iowa cello), 2-5
-    (Iowa violas); the synth 1-3 dB before, 4-7 after (0.7 sank the valleys 3-5 dB under the
-    recordings'). The noise on the harmonics re between them: 0 → +6 to +10 dB, its total
-    level unchanged. `bow_noise.py` (cello, which counts only what lies off the harmonics):
-    synth − recordings median +1.2 → −0.9 dB, so the trim stays. The violin: none
-    (bit-identical).
+    feedback comb at the lead string's sounding pitch (gain 0.85, power-normalised, so the
+    total level stands) [T: by ear]. The noise on the harmonics re between them: 0 → +15 dB
+    (0.5: +8, 0.7: +11; the owner chose 0.85 from the three). Measured between the
+    harmonics (the skirts, 0.12-0.3 f0 off each, re the valleys halfway): recordings 3-5 dB
+    (bigcat), 5-6 (Iowa cello), 2-5 (Iowa violas); the synth 1-3 dB before, 4-7 at 0.5,
+    4-8 at 0.85 with the valleys 3-12 dB under bigcat's. The recordings' own hiss fills
+    their valleys, so they read less pitched than the bow is. `bow_noise.py` (cello; it
+    counts only what lies off the harmonics) moves synth − recordings median +1.2 →
+    −2.8 dB: expected, as the noise moved onto the harmonics; the trim stays, so the
+    level is the one heard. The violin: none (bit-identical).
 - **Recorded onsets** (after 8.6; `model/Onsets.h`, `tools/make_onsets.py`, Bow Catch):
   measured against the Philharmonia cello and bigcat (EVALUATION.md "Attacks and sustains
   by register"), the model's attack opened like a filter and was too clean: its treble
