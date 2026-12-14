@@ -567,6 +567,20 @@ radiation; 8.6 attacks and the hand):
   median −0.1 dB over every string, dynamic and band (was −10.3), most cells within ±4 dB;
   C and D at 1-2 kHz still 4-6 dB under, the A string ~2 over. The violin: none
   (bit-identical).
+  - **Through the string** (`BowNoise::throughString`; cello, viola and bass): the owner
+    heard the bow noise as a separate noise, "breath over an open tube". Added straight to
+    the bridge force, it had no relation to the note: its spectrum was as strong between the
+    harmonics as on them (0 dB), so only the body's resonances coloured it, a cavity being
+    blown. Real bow noise starts at the contact point and reaches the bridge through the
+    string, which rings at the note's harmonics (KB methods §3.3). The noise now passes a
+    feedback comb at the lead string's sounding pitch (gain 0.5, power-normalised, so the
+    fitted band levels stand) [T]. Measured between the harmonics (the skirts, 0.12-0.3 f0
+    off each, re the valleys halfway): recordings 3-5 dB (bigcat), 5-6 (Iowa cello), 2-5
+    (Iowa violas); the synth 1-3 dB before, 4-7 after (0.7 sank the valleys 3-5 dB under the
+    recordings'). The noise on the harmonics re between them: 0 → +6 to +10 dB, its total
+    level unchanged. `bow_noise.py` (cello, which counts only what lies off the harmonics):
+    synth − recordings median +1.2 → −0.9 dB, so the trim stays. The violin: none
+    (bit-identical).
 - **Recorded onsets** (after 8.6; `model/Onsets.h`, `tools/make_onsets.py`, Bow Catch):
   measured against the Philharmonia cello and bigcat (EVALUATION.md "Attacks and sustains
   by register"), the model's attack opened like a filter and was too clean: its treble
