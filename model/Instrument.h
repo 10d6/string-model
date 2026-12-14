@@ -429,6 +429,8 @@ class Instrument {
     if (def_->bowNoise) {
       const OnsetEvent& ev = perf_.onset();
       bowNoise_.setTarget(std::clamp(ev.string, 0, 3), ev.vel, ic.bowNoise, def_->bowNoiseTrimDb);
+      const StringTarget& lt = target_[std::clamp(ev.string, 0, 3)];
+      bowNoise_.setPitch(lt.touchQ > 0.f ? lt.hz * std::round(1.f / lt.touchQ) : lt.hz);
     }
     // Force-dependent brightness (KB §2 "corner rounding", §11.5: log centroid
     // rises linearly with log bow force). With the loss shelves the string

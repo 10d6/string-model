@@ -7,10 +7,13 @@
 // it already matches. This adds the missing part: white noise in seven octave
 // bands, each at a level per string and dynamic (data/CelloBowNoise.h) re the
 // note's own bridge force, and only while the bow slips, as real bow noise
-// comes in a burst at each slip (KB §7, Chafe; Demoucron, ref 93).
+// comes in a burst at each slip (KB §7, Chafe; Demoucron, ref 93), and
+// through a comb at the note's pitch, as the string between bow and bridge
+// would shape it (throughString).
 #pragma once
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 namespace sm {
 
@@ -45,12 +48,19 @@ class BowNoise {
       norm_[k] = std::sqrt(0.5f * fs / nbw);
     }
     gateA_ = 1.f - std::exp(-1.f / (0.0002f * fs));  // 0.2 ms: a slip's burst, not a click
+    comb_.assign(static_cast<size_t>(fs / kMinHz) + 4, 0.f);
+    combNorm_ = std::sqrt(1.f - kComb * kComb);
     reset();
   }
   void reset() {
     for (auto& b : bp_) b.s1 = b.s2 = 0.f;
     gate_ = 0.f;
+    for (auto& c : comb_) c = 0.f;
+    w_ = 0;
   }
+
+  // Per control tick: the lead string's sounding pitch (Hz).
+  void setPitch(float hz) { per_ = std::fmin(fs_ / std::fmax(hz, kMinHz), static_cast<float>(comb_.size() - 3)); }
 
   // Per control tick: the lead string (0-3) and its stroke's velocity (0-1);
   // `amount` (Bow Noise) and the instrument's trim (dB).
@@ -84,15 +94,45 @@ class BowNoise {
     gate_ += (slip - gate_) * gateA_;
     if (level <= 0.f || gate_ < 1e-4f) {
       for (int k = 0; k < n_; ++k) bp_[k].process(0.f);
-      return 0.f;
+      return throughString(0.f);
     }
     const float x = white * 1.7320508f;  // unit variance
     float y = 0.f;
     for (int k = 0; k < n_; ++k) y += gain_[k] * bp_[k].process(x);
-    return y * level * gate_;
+    return throughString(y * level * gate_);
   }
 
  private:
+  static constexpr float kMinHz = 20.f;
+  // The string between the bow and the bridge. Real bow noise starts at the
+  // contact point and reaches the bridge through the string, so it rings at
+  // the note's harmonics and is heard as the note's grain (KB methods §3.3:
+  // noise inside the friction law "is shaped by the string and body for
+  // free"). Added straight to the bridge force, it excited only the body,
+  // and was heard as a separate breathy noise. A feedback comb at the
+  // sounding period, power-normalised so the bands keep their fitted level.
+  // Gain 0.85, chosen by ear over 0.5 and 0.7 (the owner) [T]: the noise
+  // on the harmonics sits ~15 dB over the noise between them (0 dB unfiltered).
+  // The recordings measure less pitched (the skirts 0.12-0.3 f0 off each
+  // harmonic, re the valleys halfway: bigcat 3-5 dB, Iowa cello 5-6, Iowa
+  // violas 2-5; 0.5 matched that), but their own hiss fills the valleys.
+  static constexpr float kComb = 0.85f;
+  float throughString(float x) {
+    const int n = static_cast<int>(comb_.size());
+    float r = static_cast<float>(w_) - per_;
+    if (r < 0.f) r += static_cast<float>(n);
+    const int i0 = static_cast<int>(r);
+    const float fr = r - static_cast<float>(i0);
+    const int i1 = i0 + 1 < n ? i0 + 1 : 0;
+    const float d = comb_[i0] + fr * (comb_[i1] - comb_[i0]);
+    const float y = x * combNorm_ + kComb * d;
+    comb_[w_] = y;
+    if (++w_ >= n) w_ = 0;
+    return y;
+  }
+  std::vector<float> comb_;
+  int w_ = 0;
+  float per_ = 100.f, combNorm_ = 1.f;
   struct BP {
     float b0 = 0.f, b2 = 0.f, a1 = 0.f, a2 = 0.f, s1 = 0.f, s2 = 0.f;
     float process(float x) {
