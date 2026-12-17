@@ -565,8 +565,8 @@ radiation; 8.6 attacks and the hand):
   passes only the slips (~a tenth of a period), and the measure's window folds much of a
   broadband noise into the harmonics on both sides [T]. Re-measured: synth − recordings
   median −0.1 dB over every string, dynamic and band (was −10.3), most cells within ±4 dB;
-  C and D at 1-2 kHz still 4-6 dB under, the A string ~2 over. The violin: none
-  (bit-identical).
+  C and D at 1-2 kHz still 4-6 dB under, the A string ~2 over. The violin: none at first
+  (bit-identical); now its own (below).
   - **Through the string** (`BowNoise::throughString`; cello, viola and bass): the owner
     heard the bow noise as a separate noise, "breath over an open tube". Added straight to
     the bridge force, it had no relation to the note: its spectrum was as strong between the
@@ -582,7 +582,17 @@ radiation; 8.6 attacks and the hand):
     their valleys, so they read less pitched than the bow is. `bow_noise.py` (cello; it
     counts only what lies off the harmonics) moves synth − recordings median +1.2 →
     −2.8 dB: expected, as the noise moved onto the harmonics; the trim stays, so the
-    level is the one heard. The violin: none (bit-identical).
+    level is the one heard.
+  - **The violin** (`data/ViolinBowNoise.h`, `bow_noise.py --instrument violin --goodsounds
+    ~/data/goodsounds --fill --screen`): measured against MTG's Good-sounds violin notes,
+    only the 141 on Freesound ("Violin single notes", CC BY 3.0; 122 steady), all mf, so
+    every dynamic takes the mf row (`--fill`). Without bow noise the violin's held tone
+    already sat near the recordings off the harmonics (synth − recordings median −2.5 dB;
+    the cello's was −10.3): its friction noise does more on the thinner strings, so the
+    missing noise is small in most cells (−55 to −70 dB re the bridge force). With the
+    cello's and viola's trim (+22 dB) and the comb, the noise sits −33.7 dB under the tone
+    on a phrase (viola −33.4, cello −30.8), the off-harmonic measure −2.3 dB (the cello's,
+    as approved by ear, −2.8): the trim stays.
 - **Recorded onsets** (after 8.6; `model/Onsets.h`, `tools/make_onsets.py`, Bow Catch):
   measured against the Philharmonia cello and bigcat (EVALUATION.md "Attacks and sustains
   by register"), the model's attack opened like a filter and was too clean: its treble

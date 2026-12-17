@@ -113,3 +113,4 @@ The violin's second body (Body Fit: Good-sounds; `data/violin/violin_goodsounds_
 `model/data/ViolinGsRadiation.h`) is fitted to the Good-sounds violin notes (the same
 dataset and authors; players Raquel and Laia), only the 141 released by MTG on Freesound
 as [Violin single notes](https://freesound.org/people/MTG/packs/20224/) under CC BY 3.0.
+The violin's bow noise (`model/data/ViolinBowNoise.h`) is measured on the same notes.
