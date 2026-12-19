@@ -113,7 +113,7 @@ std::vector<float> resampleIr(const float* x, int n, double from, double to) {
 }  // namespace
 
 struct StringModel : Synth {
-  Param autoChange, sustainSpeed, coupling, chordWindow, rollTime, hill, mute, resonance, a0, nasal, brilliance, softness, voice, width, releaseMode, slideNoise, stringSel, keyswitches, artic, tremRate, intonStyle, vibShape, metric, portamento;
+  Param coupling, chordWindow, rollTime, hill, mute, resonance, a0, nasal, brilliance, softness, voice, width, releaseMode, slideNoise, stringSel, keyswitches, artic, tremRate, intonStyle, vibShape, metric, portamento;
   Param instrument, dynamics, velSens, pressure, atPressure, contact, bite, legato, bowChange, noise, friction;
   Param vibDepth, vibRate, vibDelay, shiftTime, intonation, output, roomMix, roomSpace;
   Param slurRange;
@@ -139,8 +139,6 @@ struct StringModel : Synth {
     bite = b.add("bow.bite").name("Attack Bite").range(0, 1).def(0.3).smoothing(0).group("Bow");
     legato = b.add("bow.legato").name("Legato Slurs").toggle().def(1).group("Bow");
     bowChange = b.add("bow.change").name("Bow Change").range(0.008, 0.2).def(0.02).unit("s").smoothing(0).group("Bow");
-    autoChange = b.add("bow.auto").name("Auto Bow Change").toggle().def(0).group("Bow");
-    sustainSpeed = b.add("bow.sustain").name("Long-Note Bow Speed").range(0.25, 1).def(1).smoothing(0).group("Bow");
     releaseMode = b.add("bow.release").name("Release").choices({"Auto (Key-Up Speed)", "Lift", "Stop on String", "Finger Off"}).def(0).group("Bow");
     noise = b.add("bow.noise").name("Rosin Noise").range(0, 0.5).def(0.12).smoothing(0).group("Bow");
     friction = b.add("bow.friction").name("Friction Model").choices({"Thermal", "Classic", "Enhanced Thermal"}).def(2).group("Bow");
@@ -568,7 +566,6 @@ struct StringModel : Synth {
     pc_.legato = ctx.on(legato);
     pc_.slurRange = ctx.get(slurRange);
     pc_.bowChange = ctx.get(bowChange);
-    pc_.autoChange = ctx.on(autoChange);
     pc_.releaseMode = ctx.choice(releaseMode);
     pc_.releaseRing = ctx.get(releaseRing) * 0.01f;
     pc_.wander = ctx.get(wander) * 0.01f;
@@ -587,7 +584,6 @@ struct StringModel : Synth {
     pc_.vibShape = ctx.get(vibShape);
     pc_.metric = ctx.get(metric);
     pc_.portamento = ctx.get(portamento);
-    pc_.sustainSpeed = ctx.get(sustainSpeed);
     pc_.chordWindow = ctx.get(chordWindow);
     pc_.rollTime = ctx.get(rollTime);
     pc_.vibDepth = ctx.get(vibDepth);

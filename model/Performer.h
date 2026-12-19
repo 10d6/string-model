@@ -63,8 +63,7 @@ struct PerformerControls {
   float changeFloor = 0.2f;   // force at zero bow speed during a reversal, x target [T]
   float autoChangeVary = 1.f;  // 0..1: automatic bow changes vary (turn point, time, force) [T]
   float changeWidth = 1.f;    // force is back to full at this fraction of the target speed [T]
-  float sustainSpeed = 1.f;   // long notes: bow speed after the attack, x attack speed
-  bool autoChange = false;    // change bow at the tip/frog; off = an endless bow
+  bool autoChange = false;    // change bow at the tip/frog; off = an endless bow (the synth; the labs turn it on)
   float minAccel = 2.5f;      // m/s^2, floor on attack acceleration: below ~2 soft notes take 0.25 s to speak [T]
   float chordWindow = 0.035f; // s: keys pressed within this are one chord
   float rollTime = 0.06f;     // s per string pair when rolling a 3-4 note chord
@@ -1482,16 +1481,15 @@ class Performer {
       beta = std::clamp(beta, lo, std::max(lo, def_->betaCeil[str_]));  // a fast bow's floor wins over the ceiling
     }
     // Long notes save bow (KB §7.3 step 2; Demoucron: 12 cm/s on whole notes,
-    // 22 on halves, 54 on quarters): after the attack the bow slows to
-    // sustainSpeed x the attack speed, and to no more than kLongVb, keeping
-    // its contact point (Demoucron: 25-40 mm), so loud long notes settle a
+    // 22 on halves, 54 on quarters): after the attack the bow slows to no
+    // more than kLongVb, keeping its contact point (Demoucron: 25-40 mm), so loud long notes settle a
     // little softer. (Moving toward the bridge to keep the level brightened
     // soft notes most and erased the p -> f brightening; a fast ff bow held
     // on overheats the rosin and turns raucous.)
     const float age = std::clamp((noteAge_ - 0.25f) / 0.6f, 0.f, 1.f);
     const float ease = age * age * (3.f - 2.f * age);
-    const float vbLong = std::min(vbAttack * c.sustainSpeed, kLongVb);
-    float vb = vbAttack + (std::min(vbLong, vbAttack) - vbAttack) * ease;
+    const float vbLong = std::min(vbAttack, kLongVb);
+    float vb = vbAttack + (vbLong - vbAttack) * ease;
     if (art_ == kSpiccato || art_ == kSautille) beta = 0.18f - 0.1f * d;   // Demoucron: 58 / 40 / 29 mm at p / mf / f
     if (art_ == kPizzicato) beta = pluckBeta_;        // the pluck point
     levelRatio_ = vbAttack / std::clamp(beta * std::pow(2.f, -1.5f * contactIn_), 0.015f, 0.3f);

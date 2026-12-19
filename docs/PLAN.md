@@ -24,8 +24,9 @@ details: [MODEL.md](MODEL.md).
 - **Player habits on by default, at moderate settings** (the owner's choice):
   Intonation Style 0.7, Vibrato Shaping 0.7, Metric Emphasis 0.5,
   Portamento 0.3. Each has a control to turn it down.
-- **Auto Bow Change off by default** (the owner's choice): long notes are an
-  endless bow unless it is turned on.
+- **An endless bow** (the owner's choice): long notes never change bow on
+  their own. Auto Bow Change was off by default from 6e and removed, with
+  Long-Note Bow Speed, once Tone Wander gave held notes their life.
 - **Plugin builds are off for PRs** (the owner's request). They run for `v*`
   tags (which publish a release) and when CI is run by hand with "plugins"
   ticked, for milestones.

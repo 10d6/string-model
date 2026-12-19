@@ -49,7 +49,6 @@ How it works: [docs/MODEL.md](docs/MODEL.md). Roadmap: [docs/PLAN.md](docs/PLAN.
 | Portamento (Left Hand) | audible slides on slow slurred leaps: the player keeps such leaps on one string and slides (0: clean shifts, string crossings) |
 | Avoid Open Strings (Left Hand) | in slower playing with vibrato, D4, A4 and E5 are stopped on the string below so they can vibrate, as players do; fast passages use the open strings |
 | Attack Swell (Bow) | bowed notes grow into their level as the Philharmonia player's do, most at soft dynamics |
-| Long-Note Bow Speed (Bow) | below 1, held notes save bow: the bow slows (same contact point) and the note settles softer; loud long notes always slow a little, as a player's must |
 | Metric Emphasis (Bow) | accents and bowing that follow the meter, while a transport plays |
 | Air Resonance, Nasality, Brilliance, Softness, Voice (Body) | the violin's character, as offsets from the measured instrument; presets *Cremonese, Dark & Vocal*, *Cremonese, Bright & Vocal*, *Modern Soloist*, *Student Factory Violin* |
 

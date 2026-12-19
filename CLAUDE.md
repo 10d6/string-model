@@ -363,7 +363,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   listen for, what was measured.
 - The owner's standing choices: plugin builds on for PRs (since #39; they
   were off before); player habits on
-  at moderate defaults; Auto Bow Change off by default; mic placement is Phase 7 and the cello Phase 8
+  at moderate defaults; an endless bow (Auto Bow Change and Long-Note Bow Speed removed); mic placement is Phase 7 and the cello Phase 8
   (docs/PLAN.md "Next").
 - New parameters go at the end of `defineParams` (API.md doesn't say whether
   hosts key parameters by position); `ui/layout.json` places them on screen.

@@ -622,7 +622,7 @@ room, at dynamics 0.25 / 0.55 / 0.85. Since the ponticello force law
   in the scenario finds which one moves a browser/native difference.
 - **Pitch measurement.** Median of zero-padded FFT peaks near harmonics 1–3
   (`tools/evalkit.py`). Avoid windows with an automatic bow change: it shows
-  as a 20 ms, +35 cent blip (turn `bow.auto` off for pitch tests). Open
+  as a 20 ms, +35 cent blip (the labs make them; the synth's bow never runs out). Open
   strings get no vibrato: test vibrato on stopped notes. Since the left-hand
   PR, slow D4/A4/E5 are stopped on the string below by default: tests of
   open strings set `finger.avoidOpen` 0 (`open_strings.py` does; the labs
