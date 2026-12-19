@@ -40,7 +40,7 @@ for dyn in (0.25, 0.55, 0.85):
             ev += [{"t": t, "on": n, "vel": 80}, {"t": t + HOLD, "off": n}]
             t += HOLD + GAP
         sr, x = render({"patch": "init", "length": t + 0.5,
-                        "params": {"room.mix": 0, "vib.depth": 0, "bow.auto": 0, "finger.style": 0, "finger.avoidOpen": 0,
+                        "params": {"room.mix": 0, "vib.depth": 0, "finger.style": 0, "finger.avoidOpen": 0,
                                    "bow.dynamics": dyn, "bow.contact": c, "instrument": 1 if cello else 0},
                         "events": ev})
         row = []

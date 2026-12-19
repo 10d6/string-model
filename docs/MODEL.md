@@ -1563,12 +1563,13 @@ decaying over 70 ms.
 
 **Long notes save bow** (KB §7.3 step 2; Demoucron measured 12 cm/s on whole
 notes, 22 on halves, 54 on quarters, with the bow 25–40 mm from the bridge
-throughout). From 0.25 s into a stroke, over 0.6 s, the bow slows to
-`Long-Note Bow Speed` (default 1) × the attack speed, and to no more than
-0.22 m/s (Demoucron's half notes). β stays where the attack put it, as Demoucron's players kept
+throughout). From 0.25 s into a stroke, over 0.6 s, the bow slows to no
+more than 0.22 m/s (Demoucron's half notes). β stays where the attack put it, as Demoucron's players kept
 theirs, so the slowed note settles softer (7.7 ln of the slowdown, dB).
-With the default, p–mf notes (0.12–0.2 m/s) keep their attack speed and
-f–ff long notes slow to 0.22 m/s (ff ~−4.5 dB).
+p–mf notes (0.12–0.2 m/s) keep their attack speed and f–ff long notes slow
+to 0.22 m/s (ff ~−4.5 dB). Slowing further was a control, `Long-Note Bow
+Speed` (0.25–1, default 1), removed with Auto Bow Change: below 1 it only
+made the measured sag worse (next point).
 - **Why (the bow-brightness PR):** until then the default was 0.6 and β
   moved toward the bridge to keep v_b/β, the loudness, the same, no closer
   than β 0.06. At p that moved the bow a lot (β 0.17 → 0.10) and
@@ -1625,9 +1626,10 @@ notes nearer. With the per-dynamic table (attack-rise PR) soft attacks
 first 20 ms, as on main.
 
 **Bow changes.** The bow position along the hair is tracked (62 cm). A long
-note changes bow at the tip or the frog when `Auto Bow Change` is on; off
-(the default since the slurs PR, the owner's choice) gives an endless bow.
-The labs keep it on (`LAB_AUTO=0` turns it off in `instrument_lab`). A key-driven bow change (détaché) reverses in `Bow Change`
+note changes bow at the tip or the frog when `PerformerControls::autoChange`
+is on. The synth leaves it off, an endless bow: it was a control, `Auto Bow
+Change`, off by default since the slurs PR and removed once Tone Wander gave
+held notes their life (the owner's choice). The labs keep it on (`LAB_AUTO=0` turns it off in `instrument_lab`). A key-driven bow change (détaché) reverses in `Bow Change`
 (default 20 ms) at constant acceleration. An automatic change (the bow ran
 out) takes the same time but follows a half cosine through zero, like a
 tremolo reversal, so less of it is spent near zero speed. Each automatic
@@ -2469,7 +2471,7 @@ python3 tools/radiation_target.py <VSCO Arco Vib dir> [render] [csv|-] [mode]   
 python3 tools/combine_target.py <library csv> <measured csv|-> <out csv> [--from=HZ]  # the radiation target ("-": the library curve alone)
 ./build/instrument_lab release <note> <1 lift|2 stop|3 finger off> [relVel]   # decay and the pitch left ringing
   env: LAB_HF=1 (measure above 1 kHz), LAB_DYN, LAB_PRESSURE, LAB_COUPLING, LAB_MUTE, LAB_STRING, LAB_CHANGE, LAB_FLOOR,
-       LAB_WIDTH, LAB_SUSTAIN, LAB_MINACC, LAB_AVOIDOPEN=1 (the open-string habit; off in the labs), LAB_TRACE=from,to
+       LAB_WIDTH, LAB_MINACC, LAB_AVOIDOPEN=1 (the open-string habit; off in the labs), LAB_TRACE=from,to
 python3 tools/analyze.py render.wav [out.png] [--fmin 58]            # spectrogram, level, pitch per note (--fmin: the cello)
 SM_INSTRUMENT=cello ./build/<any lab> ...                            # the labs on the cello (default: violin)
 ./build/string_lab guettler <string> <note> <beta> [classic|enhanced]  # attacks from rest (Guettler plane)
