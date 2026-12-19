@@ -81,6 +81,10 @@ jobs:
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --multi multis/trio.json room.mix=0
           # A late Player (docs/MODEL.md "Players"): notes wait up to 50 ms in the queue.
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap player.number=3 player.timing=50
+          # The kit's counter-voice (sk.counter, API.md §4 "Counter"): each key plays a line
+          # chosen note by note, below the keys here (often under the violin's G), in a scale.
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap sk.counter=2 sk.scale=1
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 sk.counter=1 instrument=1
       - name: Upload renders
         if: always()
         uses: actions/upload-artifact@v6
