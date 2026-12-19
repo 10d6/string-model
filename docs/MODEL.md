@@ -119,11 +119,18 @@ player of its own, up to four (`kPoly`), as a small section plays divisi.
 
 - **Players**: player 0 is the voice's own instrument (`body_`); players
   1-3 are whole instruments too (`extra_`: strings, bridge, performer and a
-  radiation each, every instrument type prepared so neither the Instrument
-  nor the Polyphony switch allocates). The Library Mic, the Pickup and the
-  room are linear and the same for every player, so they take the players'
-  sum once per voice; the Modelled output keeps a radiation per player,
-  since each sways on its own (Tone Wander).
+  radiation each), but one each, of the current type. `prepare` puts each
+  through every type, so its buffers fit any; at an Instrument switch one
+  still sounding fades over 30 ms (`kSwitchFade`; player 0's old instrument
+  rings out as in Solo), then each is set to the new type, one a block
+  (`switchExtras`: `Instrument::prepare` and a radiation copy, which no
+  longer allocate: `tests/reprepare_tests.cpp`, in CI). Until then, keys go
+  to the players that are ready. (The first version prepared every type for
+  every player: its start-up pushed the browser test's first chord past
+  1.5 s on GitHub's runners.) The Library Mic, the Pickup and the room are
+  linear and the same for every player, so they take the players' sum once
+  per voice; the Modelled output keeps a radiation per player, since each
+  sways on its own (Tone Wander).
 - **Styles**: players 1-3 differ from the voice's player as Players do
   ("Players" below): their own random choices (seeds 8 and up, past the
   Player numbers'), vibrato rate and width, Intonation Style, Vibrato
@@ -170,11 +177,17 @@ player of its own, up to four (`kPoly`), as a small section plays divisi.
   the browser (17× native), four bowing at once 4.3× (7×): each extra
   player adds ~4% of real time in the browser, since the room and the rest
   of the output are shared. The chorale (`tests/poly-chorale.json`) 5.1×.
-  Memory: 32 → 53 MB for a single voice, 131 → 298 MB for a multi (an
-  extra player's instruments are its strings' delay lines, ~1.35 MB per
-  instrument type). Start-up: ~+80 ms for a multi natively, ~+70 ms to the
-  first chord in the browser (main 142–203 ms, Poly's build 234–277 ms, two runs each).
-- Tests: `poly-chorale.json` (four parts sustained: every chord note
+  Memory (one instrument per extra player): 32 → 39 MB for a single voice,
+  131 → 184 MB for a multi (an instrument is mostly its strings' delay
+  lines, ~1.35 MB; every type per player was 53 and 298 MB). Start-up to
+  the first chord in the browser: 167–230 ms (before Poly 142–203, every
+  type per player 234–294; four runs). On GitHub's runners the browser
+  test's first chord took 655–854 ms before Poly and 1053–1500+ ms with
+  every type per player.
+- Tests: `poly-cello.json` (the chorale on the cello, an octave down: its
+  extra players are set to the cello in the first blocks, under `--check`'s
+  allocation check; every chord note within 12 dB of the loudest),
+  `poly-chorale.json` (four parts sustained: every chord note
   within 12 dB of the loudest, the open G's weak fundamental aside, where
   Solo rolls the chord and keeps two), `poly-steal.json` (a fifth key takes
   the oldest player: G3 stops, the other three sustain).

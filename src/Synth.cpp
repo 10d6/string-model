@@ -266,12 +266,29 @@ struct StringModel : Synth {
     // Poly's extra players (docs/MODEL.md "Poly"): whole instruments, every
     // instrument type prepared like body_, so neither switch allocates. Their
     // radiations are copies; the Library Mic and the room stay one per voice.
-    for (auto& x : extra_)
+    // Each keeps one instrument and one radiation, of the current type: put
+    // through every type here so their buffers are big enough for any, then
+    // re-set on the audio thread when the type changes, without allocating
+    // (tests/reprepare_tests.cpp).
+    for (int k = 0; k < sm::kInstrumentCount; ++k) {
+      prepRad_[k] = &preparedRadiation(k, sr_);
+      prepRadAlt_[k] = body_[k].hasAlt ? &preparedRadiation(k, sr_, 1) : nullptr;
+    }
+    for (auto& x : extra_) {
       for (int k = 0; k < sm::kInstrumentCount; ++k) {
-        x.inst[k].prepare(sr_, sm::instrumentDef(k));
-        x.rad[k] = preparedRadiation(k, sr_);
-        if (body_[k].hasAlt) x.radAlt[k] = preparedRadiation(k, sr_, 1);
+        x.inst.prepare(sr_, sm::instrumentDef(k));
+        x.rad = *prepRad_[k];
+        if (prepRadAlt_[k]) x.radAlt = *prepRadAlt_[k];
       }
+      // Ready as the first type (the default); another is set in the first
+      // blocks, by the Instrument switch's path.
+      x.inst.prepare(sr_, sm::instrumentDef(0));
+      x.rad = *prepRad_[0];
+      if (prepRadAlt_[0]) x.radAlt = *prepRadAlt_[0];
+      x.def = 0;
+      x.pending = false;
+      x.switchFade = -1;
+    }
     for (auto& st : slot_) st = Slot{};
     for (auto& o : slotOf_) o = -1;
     polyOn_ = polyRun_ = false;
@@ -504,7 +521,7 @@ struct StringModel : Synth {
   // The end of Stop all sound: the strings (and the performer) start afresh.
   void finishCut() {
     body_[cur_].inst.reset();
-    for (auto& x : extra_) x.inst[cur_].reset();
+    for (auto& x : extra_) x.inst.reset();
     cut_ = -1;
   }
 
@@ -533,7 +550,7 @@ struct StringModel : Synth {
     const int players = polyRun_ ? kPoly : 1;
     int note = -1, bad = 0, stray = -1, strayAt = 0, auditBad[kPoly] = {};
     for (int s = 0; s < players; ++s) {
-      auto& p = instOf(s, cur_).performer();
+      auto& p = inst(s).performer();
       int n = -1;
       auditBad[s] = p.audit(n);
       if (auditBad[s] != 0) bad |= auditBad[s], note = n;
@@ -570,11 +587,11 @@ struct StringModel : Synth {
 #endif
     checkBad_ = bad;
     if (stray >= 0) {
-      instOf(strayAt, cur_).performer().noteOff(stray, 64.f / 127.f, pcOf(strayAt));
+      inst(strayAt).performer().noteOff(stray, 64.f / 127.f, pcOf(strayAt));
       if (polyRun_ && slotOf_[stray] == strayAt) slotOf_[stray] = -1, slot_[strayAt].key = -1;
     }
     for (int s = 0; s < players; ++s)
-      if (auditBad[s] & (sm::Performer::kAuditBowWithoutKey | sm::Performer::kAuditStopTooLong)) instOf(s, cur_).performer().allNotesOff();
+      if (auditBad[s] & (sm::Performer::kAuditBowWithoutKey | sm::Performer::kAuditStopTooLong)) inst(s).performer().allNotesOff();
   }
 
   void processGlobal(GlobalContext& ctx, Buffer& io) override {
@@ -590,13 +607,20 @@ struct StringModel : Synth {
     if (want != cur_ && old_ < 0) {
       old_ = cur_;
       body_[old_].inst.performer().allNotesOff();
+      // Poly's extra players keep one instrument each: one still sounding
+      // fades over kSwitchFade (where player 0's old instrument rings out),
+      // then each is set to the new type, one a block (switchExtras). The
+      // keys still down don't sound on the new one (their releases are ignored).
+      for (int s = 1; s < kPoly; ++s) {
+        Extra& x = extra_[s - 1];
+        x.inst.performer().allNotesOff();
+        if (polyRun_ && !slot_[s].asleep) x.switchFade = 0;
+        x.pending = true;
+      }
       if (polyRun_) {
-        // Every player's old instrument fades and rings out; the keys still
-        // down don't sound on the new one (their releases are ignored).
-        for (int s = 1; s < kPoly; ++s) extra_[s - 1].inst[old_].performer().allNotesOff();
+        slot_[0].oldOn = !slot_[0].asleep;
         for (int s = 0; s < kPoly; ++s) {
-          slot_[s].oldOn = !slot_[s].asleep;
-          slot_[s].asleep = true;  // the new instrument is at rest
+          slot_[s].asleep = s == 0 || extra_[s - 1].switchFade < 0;  // player 0's new instrument is at rest
           slot_[s].quiet = 0;
           slot_[s].key = -1;
         }
@@ -606,13 +630,14 @@ struct StringModel : Synth {
       fade_ = 0;
       trim_ = 0.f;
     }
+    switchExtras();
     // Polyphony: switching stops the held notes (as the Instrument switch
     // does); the players' strings ring on. Poly's loop runs while Poly is on
     // or an extra player still sounds, so Solo runs exactly as before.
     const bool wantPoly = ctx.choice(poly) == 1;
     if (wantPoly != polyOn_) {
       polyOn_ = wantPoly;
-      for (int s = 0; s < kPoly; ++s) instOf(s, cur_).performer().allNotesOff();
+      for (int s = 0; s < kPoly; ++s) inst(s).performer().allNotesOff();
       for (auto& st : slot_) st.key = -1;
       for (auto& o : slotOf_) o = -1;
       for (float& g : keyGain_) g = -1.f;
@@ -676,7 +701,8 @@ struct StringModel : Synth {
         if (b.hasAlt && b.alt != alt) {
           b.alt = alt;
           b.radiation().reset();
-          for (auto& x : extra_) (alt ? x.radAlt[k] : x.rad[k]).reset();
+          for (auto& x : extra_)
+            if (x.def == k) (alt ? x.radAlt : x.rad).reset();
         }
       }
     }
@@ -892,7 +918,8 @@ struct StringModel : Synth {
       // two players of any voice share one, and a style of their own each.
       for (int s = 1; s < kPoly; ++s) {
         const uint32_t sd = 8u + static_cast<uint32_t>((pl - 1) * (kPoly - 1) + (s - 1));
-        for (auto& in : extra_[s - 1].inst) in.seed(sd);
+        extra_[s - 1].seed = sd;
+        extra_[s - 1].inst.seed(sd);
         uint32_t g = sd * 0x85ebca6bu ^ 0x27d4eb2fu;
         auto u = [&g]() {
           g ^= g >> 16;
@@ -950,9 +977,15 @@ struct StringModel : Synth {
   // take the players' sum once per voice.
   static constexpr int kPoly = 4;
   struct Extra {
-    sm::Instrument inst[sm::kInstrumentCount];
-    sm::Radiation rad[sm::kInstrumentCount], radAlt[sm::kInstrumentCount];
+    sm::Instrument inst;            // of type `def` (-1: not yet set)
+    sm::Radiation rad, radAlt;      // its radiation; radAlt: Body Fit's second (the violin)
+    int def = -1;
+    bool pending = true;            // to be set to the current type (switchExtras)
+    int switchFade = -1;            // samples into its fade at an Instrument switch (-1: none)
+    uint32_t seed = 8;              // its random generators' seed (setPlayer)
   };
+  const sm::Radiation* prepRad_[sm::kInstrumentCount] = {};     // the prepared radiations (preparedRadiation), copied from
+  const sm::Radiation* prepRadAlt_[sm::kInstrumentCount] = {};
   struct Slot {
     int key = -1;        // the key this player holds (-1: none)
     int last = -1;       // the note it last played
@@ -977,18 +1010,44 @@ struct StringModel : Synth {
   int64_t polyNow_ = 0;   // the sample being played (for the players' press and release times)
   int decayFadeLen_ = 960;  // samples: a died-away player's fade to sleep (kDecayedFade)
 
-  sm::Instrument& instOf(int s, int k) { return s == 0 ? body_[k].inst : extra_[s - 1].inst[k]; }
+  // A player's instrument and its type (player 0: the voice's, body_).
+  sm::Instrument& inst(int s) { return s == 0 ? body_[cur_].inst : extra_[s - 1].inst; }
+  int defOf(int s) const { return s == 0 ? cur_ : extra_[s - 1].def; }
   const sm::PerformerControls& pcOf(int s) const { return s == 0 ? pc_ : polyPc_[s]; }
-  sm::Radiation& radOf(int s, int k) {
-    if (s == 0) return body_[k].radiation();
-    return body_[k].alt ? extra_[s - 1].radAlt[k] : extra_[s - 1].rad[k];
+  sm::Radiation& radOf(int s) {
+    if (s == 0) return body_[cur_].radiation();
+    const Extra& x = extra_[s - 1];
+    return body_[x.def].alt && prepRadAlt_[x.def] ? extra_[s - 1].radAlt : extra_[s - 1].rad;
   }
   // One sample of a player's bridge force through its own radiation (play()'s
   // Modelled branch, per player).
-  void radiate(int s, int k, float force, float& l, float& r, float& ra, float& rb) {
+  void radiate(int s, float force, float& l, float& r, float& ra, float& rb) {
+    const int k = defOf(s);
     const sm::InstrumentDef& d = body_[k].inst.def();
-    radOf(s, k).process(force * (body_[k].alt ? d.altFit->radiationGain : d.radiationGain), l, r, ra, rb);
+    radOf(s).process(force * (body_[k].alt && d.altFit ? d.altFit->radiationGain : d.radiationGain), l, r, ra, rb);
   }
+  // An extra player not of the current type (an Instrument switch, or
+  // never set) is set to it once any fade is over: one a block, so the work
+  // (a few hundred microseconds) is spread out. Allocation-free: its buffers
+  // were sized for every type in prepare.
+  void switchExtras() {
+    for (int s = 1; s < kPoly; ++s) {
+      Extra& x = extra_[s - 1];
+      if (!x.pending || x.switchFade >= 0) continue;
+      if (x.def != cur_) {
+        x.inst.prepare(sr_, sm::instrumentDef(cur_));
+        x.inst.seed(x.seed);
+        x.rad = *prepRad_[cur_];
+        if (prepRadAlt_[cur_]) x.radAlt = *prepRadAlt_[cur_];
+        x.def = cur_;
+      }
+      x.pending = false;
+      slot_[s].asleep = true;
+      slot_[s].last = -1;
+      return;
+    }
+  }
+  bool ready(int s) const { return s == 0 || (!extra_[s - 1].pending && extra_[s - 1].switchFade < 0); }
 
   // Players 1..3: the voice's controls, then each one's own style, as a
   // Player's (applyPlayer) but for every voice, Player 1 too: the variety
@@ -1028,14 +1087,15 @@ struct StringModel : Synth {
     int best = -1, bestD = 0;
     for (int s = 0; s < kPoly; ++s) {
       const Slot& st = slot_[s];
-      if (st.key >= 0) continue;
+      if (st.key >= 0 || !ready(s)) continue;
       const int d = st.last < 0 ? 1000 : std::abs(st.last - note);
       if (best < 0 || d < bestD || (d == bestD && st.releaseT > slot_[best].releaseT)) best = s, bestD = d;
     }
     if (best >= 0) return best;
+    best = 0;
     for (int s = 1; s < kPoly; ++s)
-      if (slot_[s].pressT < slot_[best < 0 ? 0 : best].pressT) best = s;
-    return best < 0 ? 0 : best;
+      if (ready(s) && slot_[s].pressT < slot_[best].pressT) best = s;
+    return best;
   }
   // A note-on or note-off in Poly.
   void polyNote(const MidiEvent& e) {
@@ -1045,7 +1105,7 @@ struct StringModel : Synth {
       int s = slotOf_[n];
       if (s < 0) s = pickSlot(n);
       Slot& st = slot_[s];
-      auto& p = instOf(s, cur_).performer();
+      auto& p = inst(s).performer();
       if (st.key >= 0 && st.key != n) {
         // Taken from the oldest key: the player leaves it (the bow lifts as at
         // a key-up; the string rings) and plays the new one. The key stays
@@ -1071,7 +1131,7 @@ struct StringModel : Synth {
     } else {
       const int s = slotOf_[n];
       if (s < 0) return;  // taken by another key, or never played
-      instOf(s, cur_).performer().noteOff(n, e.type == MidiEvent::Type::NoteOff && e.vel > 0.f ? e.vel : 64.f / 127.f, pcOf(s));
+      inst(s).performer().noteOff(n, e.type == MidiEvent::Type::NoteOff && e.vel > 0.f ? e.vel : 64.f / 127.f, pcOf(s));
       slotOf_[n] = -1;
       slot_[s].key = -1;
       slot_[s].releaseT = t;
@@ -1079,7 +1139,7 @@ struct StringModel : Synth {
   }
   // All notes off / Stop all sound: every player lets go.
   void polyAllOff() {
-    for (int s = 1; s < kPoly; ++s) extra_[s - 1].inst[cur_].performer().allNotesOff();
+    for (int s = 1; s < kPoly; ++s) extra_[s - 1].inst.performer().allNotesOff();
     for (auto& st : slot_) st.key = -1;
     for (auto& o : slotOf_) o = -1;
   }
@@ -1090,7 +1150,6 @@ struct StringModel : Synth {
     int qi = 0;
     Body& cb = body_[cur_];
     Body* ob = old_ >= 0 ? &body_[old_] : nullptr;
-    const float gain = cb.inst.def().outputGain;
     for (int i = 0; i < io.frames; ++i) {
       polyNow_ = clock_ + i;
       while (qi < queued_ && due_[qi] <= clock_ + i) {
@@ -1105,10 +1164,9 @@ struct StringModel : Synth {
         if (std::fabs(muteTarget - muteSmooth_) < 1e-3f) muteSmooth_ = muteTarget;
         ic_.mute = muteSmooth_;
         rs.mute = muteSmooth_;
-        for (int s = 0; s < kPoly; ++s) {
-          if (!slot_[s].asleep) radOf(s, cur_).control(swayed(rs, instOf(s, cur_).performer()));
-          if (ob && slot_[s].oldOn) radOf(s, old_).control(swayed(rs, instOf(s, old_).performer()));
-        }
+        for (int s = 0; s < kPoly; ++s)
+          if (!slot_[s].asleep && defOf(s) >= 0) radOf(s).control(swayed(rs, inst(s).performer()));
+        if (ob && slot_[0].oldOn) ob->radiation().control(swayed(rs, ob->inst.performer()));
       }
       radTick_ = (radTick_ + 1) & 15;
       float cutGain = 1.f;
@@ -1117,8 +1175,11 @@ struct StringModel : Synth {
       bool any = false;
       for (int s = 0; s < kPoly; ++s) {
         Slot& st = slot_[s];
+        Extra* x = s > 0 ? &extra_[s - 1] : nullptr;
+        if (x && x->def < 0) continue;                       // never set: nothing to play yet
+        if (x && x->pending && x->switchFade < 0) continue;  // waiting to be set to the new type, at rest
         bool awake = !st.asleep;
-        float f = instOf(s, cur_).process(pcOf(s), ic_, awake) * gain;
+        float f = inst(s).process(pcOf(s), ic_, awake) * body_[defOf(s)].inst.def().outputGain;
         if (awake) {
           if (st.asleep) st.gainNow = st.gain;
           st.asleep = false;
@@ -1126,10 +1187,12 @@ struct StringModel : Synth {
           st.gainNow += (st.gain - st.gainNow) * gainRate_;
           f *= st.gainNow * cutGain;
           if (st.fade >= 0) f *= 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(st.fade) / static_cast<float>(decayFadeLen_));
+          if (x && x->switchFade >= 0)
+            f *= 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(x->switchFade) / static_cast<float>(fadeLen_));
           float pk;
           if (mode == 3) {
             float sl = 0.f, sr = 0.f, sa = 0.f, sb = 0.f;
-            radiate(s, cur_, f, sl, sr, sa, sb);
+            radiate(s, f, sl, sr, sa, sb);
             l += sl, r += sr, fa += sa, fb += sb;
             pk = std::max(std::fabs(sl), std::fabs(sr));
           } else {
@@ -1137,29 +1200,37 @@ struct StringModel : Synth {
             pk = std::fabs(f);
           }
           st.peak = std::max(st.peak, pk);
+          bool rest = false;
           if (st.fade < 0) {
             st.notePeak = std::max(st.notePeak, pk);
           } else if (++st.fade >= decayFadeLen_) {
-            // Faded out: its strings to rest and its radiation with them; it
-            // sleeps, its performer carrying on.
-            instOf(s, cur_).silence();
-            radOf(s, cur_).reset();
+            rest = true;  // died away and faded out
+          }
+          if (x && x->switchFade >= 0 && ++x->switchFade >= fadeLen_) {
+            rest = true;  // the Instrument switch: faded out, to be set to the new type
+            x->switchFade = -1;
+          }
+          if (rest) {
+            // Its strings to rest and its radiation with them; it sleeps, its
+            // performer carrying on.
+            inst(s).silence();
+            radOf(s).reset();
             st.asleep = true;
             st.fade = -1;
             st.below = st.quiet = 0;
           }
         }
-        if (ob && st.oldOn) {
-          // Its old instrument: the force fades (a raised cosine), then its
-          // radiation rings out with no input.
+        if (s == 0 && ob && st.oldOn) {
+          // Player 0's old instrument (body_): the force fades (a raised
+          // cosine), then its radiation rings out with no input.
           float of = 0.f;
           if (fade_ < fadeLen_) {
             const float g = 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(fade_) / static_cast<float>(fadeLen_));
-            of = instOf(s, old_).process(pcOf(s), ic_) * ob->inst.def().outputGain * g;
+            of = ob->inst.process(pc_, ic_) * ob->inst.def().outputGain * g;
           }
           if (mode == 3) {
             float ol = 0.f, orr = 0.f, oa = 0.f, obb = 0.f;
-            radiate(s, old_, of, ol, orr, oa, obb);
+            play(*ob, 3, of, ol, orr, oa, obb);
             l += ol, r += orr, fa += oa, fb += obb;
           } else {
             oldSum += of;
@@ -1168,6 +1239,9 @@ struct StringModel : Synth {
       }
       if (any) asleep_ = false;
       if (mode != 3) {
+        // The Library Mic and the Pickup take every player's sum (an extra
+        // player fading out of the old type plays through the new type's:
+        // 30 ms).
         if (any) play(cb, mode, sum, l, r, fa, fb);
         if (ob) {
           float ol = 0.f, orr = 0.f, oa = 0.f, obb = 0.f;
@@ -1177,16 +1251,10 @@ struct StringModel : Synth {
       }
       if (cut_ >= 0 && ++cut_ >= cutLen_) finishCut();
       if (ob && ++fade_ >= fadeLen_ + tailLen_) {
-        for (int s = 0; s < kPoly; ++s) {
-          instOf(s, old_).reset();
-          slot_[s].oldOn = false;
-        }
+        ob->inst.reset();
+        slot_[0].oldOn = false;
         ob->rad.reset();
         if (ob->hasAlt) ob->radAlt.reset();
-        for (auto& x : extra_) {
-          x.rad[old_].reset();
-          x.radAlt[old_].reset();
-        }
         old_ = -1;
         ob = nullptr;
       }
@@ -1204,7 +1272,7 @@ struct StringModel : Synth {
     bool extrasAsleep = true;
     for (int s = 0; s < kPoly; ++s) {
       Slot& st = slot_[s];
-      const bool released = st.key < 0 && !instOf(s, cur_).performer().bowing() && cut_ < 0;
+      const bool released = st.key < 0 && !inst(s).performer().bowing() && cut_ < 0;
       const bool quiet = st.peak < kSleepLevel && released;
       // Released and died away: kDecayedDb under its note's peak for
       // kDecayedFor, it fades out (kDecayedFade) and sleeps, long before

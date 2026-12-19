@@ -51,6 +51,8 @@ jobs:
         run: ./build/radiation_lab calib-check
       - name: Key handling (every way a note starts and stops, tests/key_tests.cpp)
         run: ./build/key_tests
+      - name: Poly's extra players are re-set without allocating (tests/reprepare_tests.cpp)
+        run: ./build/reprepare_tests
       - name: Key handling, random playing (all keys up -> the bow lifts; one key -> one note; single and doubled MIDI input; violin, cello, viola and bass)
         run: |
           ./build/performer_fuzz 5 && ./build/performer_fuzz 5 doubled

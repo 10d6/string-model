@@ -224,7 +224,10 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   are `synth.json` `links` (docs/MODEL.md "Voices"): each entry is a plugin
   host parameter (`mix.link.<id>`), so add to the end and never remove one.
 - **Poly** (docs/MODEL.md "Poly"): `Polyphony` Poly gives each key a
-  player of its own (`kPoly` 4: `body_` plus `extra_`, whole instruments).
+  player of its own (`kPoly` 4: `body_` plus `extra_`, whole instruments,
+  one each of the current type, re-set on the audio thread at an Instrument
+  switch: keep `Instrument::prepare` allocation-free once sized,
+  `reprepare_tests`).
   Solo must stay bit-identical (its loop is untouched; Poly's runs in
   `polyLoop`). After changing it, replay the test scenarios with
   `chord.poly=1` on the strict build and run the Poly stress lines in CI.
