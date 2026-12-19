@@ -153,11 +153,19 @@ class Instrument {
   }
 
   void reset() {
+    perf_.reset();
+    silence();
+    tick_ = 0;
+  }
+  // Every sound in the instrument to rest (strings, bridge, output filters,
+  // onsets, bow noise), the performer untouched: its bow, hand, keys and
+  // generators carry on, so the next note plays as it would have. Poly puts a
+  // released player to sleep this way once its note has died away (docs/MODEL.md "Poly").
+  void silence() {
     resetColour();
     for (auto& s : str_) s.reset();
     for (auto& s : vert_) s.reset();
     for (float& p : pluckV_) p = 0.f;
-    perf_.reset();
     onsets_.reset();
     onsetSeen_ = perf_.onset().id;
     level2_ = 0.f;
@@ -170,7 +178,6 @@ class Instrument {
       perAge_[s] = 1 << 30;
       prevSlip_[s] = false;
     }
-    tick_ = 0;
     dcX_ = dcY_ = 0.f;
     for (auto& t : tilt_) t.lp = 0.f;
     bridge_.reset();

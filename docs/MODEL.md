@@ -146,8 +146,21 @@ player of its own, up to four (`kPoly`), as a small section plays divisi.
 - **Switching** Solo and Poly stops the held notes, as the Instrument switch
   does; the strings ring on. Poly's loop (`polyLoop`) runs while Poly is on
   or an extra player still sounds; then Solo's own loop takes over again.
-- **Sleep**: each player sleeps on its own (under −110 dBFS for 0.5 s, no
-  key, no bow), and the voice once all of them and its room do.
+- **Sleep**: each player sleeps on its own, and the voice once all of
+  them and its room do. A released player (no key, no bow) whose note has
+  died away, 60 dB under its own peak since its note-on (`kDecayedRatio`,
+  the reverberation-time point) for 50 ms, fades out over 20 ms and sleeps:
+  its strings, bridge and radiation go to rest (`Instrument::silence`), its
+  performer carries on, so its next note plays as it would have. Otherwise,
+  as before, under −110 dBFS for 0.5 s. (The owner: released notes were
+  kept running well past audibility.) Measured, room off: a released violin
+  note's player ran 1.4–1.6 s after the key-up, now 0.65–0.76 s; the cello
+  3.6–4.4 s, now 1.4–2.4 s (open strings ring above −60 dB that long); the
+  bass 2.6 s, now 1.35 s. A fast passage (16ths over a chord a beat,
+  violin): released players' time 9.9 → 6.2 player-seconds, all players'
+  37.9 → 34.2. Against the old renders the difference stays 28 dB or more
+  under the sound (the room's tail covers it); a lone cello note with the
+  room off now ends at about −68 dBFS instead of trailing on to −110.
 - **The key check** runs each player's own rules (`Performer::audit`, the
   stray-key check); a key a player was taken from is down but held by none,
   which is no break. Every test scenario replayed in Poly on the strict

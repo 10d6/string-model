@@ -276,6 +276,7 @@ struct StringModel : Synth {
     for (auto& o : slotOf_) o = -1;
     polyOn_ = polyRun_ = false;
     polyNow_ = 0;
+    decayFadeLen_ = std::max(1, static_cast<int>(kDecayedFade * sr_));
     cur_ = 0;
     old_ = -1;
     fade_ = 0;
@@ -960,6 +961,9 @@ struct StringModel : Synth {
     bool asleep = true, oldOn = false;    // at rest; its old instrument fading (the Instrument switch)
     int quiet = 0;                        // samples quiet
     float peak = 0.f;                     // its loudest sample this block
+    float notePeak = 0.f;                 // its loudest sample since its last note-on
+    int below = 0;                        // samples its note has been kDecayedDb under its peak, released
+    int fade = -1;                        // samples into its fade to sleep (-1: none)
     float traits[5] = {};                 // style: vibrato rate, width, three habits (as a Player's)
     float tuneLean = 0.f;
     uint32_t rng = 1;
@@ -971,6 +975,7 @@ struct StringModel : Synth {
   bool polyOn_ = false;   // Polyphony is Poly
   bool polyRun_ = false;  // Poly's loop runs (Poly, or an extra player still sounds)
   int64_t polyNow_ = 0;   // the sample being played (for the players' press and release times)
+  int decayFadeLen_ = 960;  // samples: a died-away player's fade to sleep (kDecayedFade)
 
   sm::Instrument& instOf(int s, int k) { return s == 0 ? body_[k].inst : extra_[s - 1].inst[k]; }
   const sm::PerformerControls& pcOf(int s) const { return s == 0 ? pc_ : polyPc_[s]; }
@@ -1059,6 +1064,9 @@ struct StringModel : Synth {
       st.key = n;
       st.last = n;
       st.pressT = t;
+      st.notePeak = 0.f;
+      st.below = 0;
+      st.fade = -1;
       slotOf_[n] = static_cast<int8_t>(s);
     } else {
       const int s = slotOf_[n];
@@ -1117,14 +1125,28 @@ struct StringModel : Synth {
           any = true;
           st.gainNow += (st.gain - st.gainNow) * gainRate_;
           f *= st.gainNow * cutGain;
+          if (st.fade >= 0) f *= 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(st.fade) / static_cast<float>(decayFadeLen_));
+          float pk;
           if (mode == 3) {
             float sl = 0.f, sr = 0.f, sa = 0.f, sb = 0.f;
             radiate(s, cur_, f, sl, sr, sa, sb);
             l += sl, r += sr, fa += sa, fb += sb;
-            st.peak = std::max(st.peak, std::max(std::fabs(sl), std::fabs(sr)));
+            pk = std::max(std::fabs(sl), std::fabs(sr));
           } else {
             sum += f;
-            st.peak = std::max(st.peak, std::fabs(f));
+            pk = std::fabs(f);
+          }
+          st.peak = std::max(st.peak, pk);
+          if (st.fade < 0) {
+            st.notePeak = std::max(st.notePeak, pk);
+          } else if (++st.fade >= decayFadeLen_) {
+            // Faded out: its strings to rest and its radiation with them; it
+            // sleeps, its performer carrying on.
+            instOf(s, cur_).silence();
+            radOf(s, cur_).reset();
+            st.asleep = true;
+            st.fade = -1;
+            st.below = st.quiet = 0;
           }
         }
         if (ob && st.oldOn) {
@@ -1182,7 +1204,16 @@ struct StringModel : Synth {
     bool extrasAsleep = true;
     for (int s = 0; s < kPoly; ++s) {
       Slot& st = slot_[s];
-      const bool quiet = st.peak < kSleepLevel && st.key < 0 && !instOf(s, cur_).performer().bowing() && cut_ < 0;
+      const bool released = st.key < 0 && !instOf(s, cur_).performer().bowing() && cut_ < 0;
+      const bool quiet = st.peak < kSleepLevel && released;
+      // Released and died away: kDecayedDb under its note's peak for
+      // kDecayedFor, it fades out (kDecayedFade) and sleeps, long before
+      // kSleepLevel (seconds sooner on the cello's open strings).
+#ifndef SM_NO_SLEEP
+      const bool decayed = released && !st.asleep && st.notePeak > 0.f && st.peak < st.notePeak * kDecayedRatio;
+      st.below = decayed ? st.below + frames : 0;
+      if (st.fade < 0 && st.below >= static_cast<int>(kDecayedFor * sr_)) st.fade = 0;
+#endif
       st.peak = 0.f;
       st.quiet = quiet ? st.quiet + frames : 0;
 #ifndef SM_NO_SLEEP
@@ -1302,6 +1333,12 @@ struct StringModel : Synth {
   // string. An idle voice of a multi then costs next to nothing, and so does
   // a silent single instrument.
   static constexpr float kSleepLevel = 3.2e-6f;  // -110 dBFS
+  // Poly: a released player's note counts as died away 60 dB under its own
+  // peak (its reverberation-time point), held for kDecayedFor; then it fades
+  // over kDecayedFade and sleeps (docs/MODEL.md "Poly").
+  static constexpr float kDecayedRatio = 1e-3f;  // -60 dB
+  static constexpr double kDecayedFor = 0.05;    // s
+  static constexpr double kDecayedFade = 0.02;   // s
   static constexpr double kSleepAfter = 0.5;   // s
   void sleepCheck(const Buffer& io) {
     float peak = 0.f;
