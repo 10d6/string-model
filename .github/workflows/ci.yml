@@ -85,6 +85,10 @@ jobs:
           # chosen note by note, below the keys here (often under the violin's G), in a scale.
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap sk.counter=2 sk.scale=1
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 sk.counter=1 instrument=1
+          # Polyphony Poly (docs/MODEL.md "Poly"): each key its own player, the oldest taken when all four are busy.
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap chord.poly=1
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 chord.poly=1 instrument=1
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 8 --multi multis/duo.json room.mix=0 chord.poly=1
           # Melody: a tune over the keys played as a bass, an octave up as the kit advises.
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap sk.counter=3 sk.transpose=12 sk.scale=1
       - name: Upload renders

@@ -109,6 +109,63 @@ voice on their channel (§4).
   `multis/octaves.json` (violin over a cello an octave down), both in the
   shared room. Both are stressed in CI on the strict build.
 
+### Poly: a player per key
+
+(`Polyphony`, `chord.poly`: Solo / Poly; the Chords panel; a linked
+control.) A bowed string can't be polyphonic: one player has one bow, two
+strings at most. **Solo** (the default) is that player, unchanged and
+bit-identical: slurs, double stops, rolled chords. **Poly** gives each key a
+player of its own, up to four (`kPoly`), as a small section plays divisi.
+
+- **Players**: player 0 is the voice's own instrument (`body_`); players
+  1-3 are whole instruments too (`extra_`: strings, bridge, performer and a
+  radiation each, every instrument type prepared so neither the Instrument
+  nor the Polyphony switch allocates). The Library Mic, the Pickup and the
+  room are linear and the same for every player, so they take the players'
+  sum once per voice; the Modelled output keeps a radiation per player,
+  since each sways on its own (Tone Wander).
+- **Styles**: players 1-3 differ from the voice's player as Players do
+  ("Players" below): their own random choices (seeds 8 and up, past the
+  Player numbers'), vibrato rate and width, Intonation Style, Vibrato
+  Shaping and Portamento, scaled by Vibrato and Habit Variation, and a
+  tuning error per note within Tuning Spread. For every voice, Player 1
+  too: the variety is the point. No timing spread between them (a voice's
+  lateness is decided before a player is).
+- **Which player**: a key goes to a free player (holding no key), the one
+  whose last note is nearest (the same note first: that player plays it
+  again, so two players never sit on one pitch; a line stays with its
+  player; ties: the latest to let go). With all four holding keys, the one
+  holding the oldest key leaves it for the new one: the bow lifts as at a
+  key-up and the string rings, then a new stroke. The old key stays down
+  (lit), held by no player; its release goes nowhere.
+- **No slurs or double stops**: each player hears one key at a time, so
+  every key is a new stroke. `Chord Window`, `Chord Roll`, `Legato Slurs`,
+  `Slur Range` and `Portamento` grey out. A legato line needs a free
+  player for the overlap: over a three-note chord, overlapping melody notes
+  take the chord's oldest note. Detached melody over a held chord keeps it.
+- **Switching** Solo and Poly stops the held notes, as the Instrument switch
+  does; the strings ring on. Poly's loop (`polyLoop`) runs while Poly is on
+  or an extra player still sounds; then Solo's own loop takes over again.
+- **Sleep**: each player sleeps on its own (under −110 dBFS for 0.5 s, no
+  key, no bow), and the voice once all of them and its room do.
+- **The key check** runs each player's own rules (`Performer::audit`, the
+  stray-key check); a key a player was taken from is down but held by none,
+  which is no break. Every test scenario replayed in Poly on the strict
+  build passes, as does the stress test (CI: violin overlapping, cello, the
+  duo).
+- **Cost** (workspace; best of three): one bowed player 8.1× real time in
+  the browser (17× native), four bowing at once 4.3× (7×): each extra
+  player adds ~4% of real time in the browser, since the room and the rest
+  of the output are shared. The chorale (`tests/poly-chorale.json`) 5.1×.
+  Memory: 32 → 53 MB for a single voice, 131 → 298 MB for a multi (an
+  extra player's instruments are its strings' delay lines, ~1.35 MB per
+  instrument type). Start-up: ~+80 ms for a multi natively, ~+70 ms to the
+  first chord in the browser (main 142–203 ms, Poly's build 234–277 ms, two runs each).
+- Tests: `poly-chorale.json` (four parts sustained: every chord note
+  within 12 dB of the loudest, the open G's weak fundamental aside, where
+  Solo rolls the chord and keeps two), `poly-steal.json` (a fifth key takes
+  the oldest player: G3 stops, the other three sustain).
+
 ### Players
 
 Two voices of one preset playing the same notes would be the same samples,

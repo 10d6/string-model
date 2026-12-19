@@ -126,6 +126,7 @@ struct StringModel : Synth {
   Param bowNoise;
   Param player, timingSpread, tuningSpread, vibVariation, habitVariation;
   Param releaseRing, wander, pitchWander, stringColour, bodyFit;
+  Param poly;
 
   void defineParams(ParamBuilder& b) override {
     instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola", "Double Bass"}).group("Instrument");
@@ -210,6 +211,9 @@ struct StringModel : Synth {
     stringColour = b.add("body.stringColour").name("String Colour").range(0, 100).def(100).unit("%").smoothing(0).group("Body");
     // Which recordings the violin's body is fitted to (docs/MODEL.md "Body fit").
     bodyFit = b.add("body.fit").name("Body Fit").choices({"VSCO", "Good-sounds"}).def(0).group("Body");
+    // Polyphony (docs/MODEL.md "Poly"): Solo is one player (slurs, double
+    // stops, rolled chords); Poly gives each key its own player, up to kPoly.
+    poly = b.add("chord.poly").name("Polyphony").choices({"Solo", "Poly"}).def(0).group("Bow");
   }
 
   // The key check (checkKeys): the engine tells the page when a rule about
@@ -259,6 +263,19 @@ struct StringModel : Synth {
         b.smoothIrAlt.shareImpulse(alt.smooth);
       }
     }
+    // Poly's extra players (docs/MODEL.md "Poly"): whole instruments, every
+    // instrument type prepared like body_, so neither switch allocates. Their
+    // radiations are copies; the Library Mic and the room stay one per voice.
+    for (auto& x : extra_)
+      for (int k = 0; k < sm::kInstrumentCount; ++k) {
+        x.inst[k].prepare(sr_, sm::instrumentDef(k));
+        x.rad[k] = preparedRadiation(k, sr_);
+        if (body_[k].hasAlt) x.radAlt[k] = preparedRadiation(k, sr_, 1);
+      }
+    for (auto& st : slot_) st = Slot{};
+    for (auto& o : slotOf_) o = -1;
+    polyOn_ = polyRun_ = false;
+    polyNow_ = 0;
     cur_ = 0;
     old_ = -1;
     fade_ = 0;
@@ -425,6 +442,11 @@ struct StringModel : Synth {
       --markers_;
       return;
     }
+    if (polyOn_ && (e.isNoteOn() || e.isNoteOff())) {
+      if (e.isNoteOn() && cut_ >= 0) finishCut();
+      polyNote(e);
+      return;
+    }
     auto& p = body_[cur_].inst.performer();
     if (e.isNoteOn()) {
       if (cut_ >= 0) finishCut();  // a note straight after Stop all sound plays
@@ -443,12 +465,14 @@ struct StringModel : Synth {
       pressureAt_ = e.value;
     } else if (e.isCC(123)) {
       p.allNotesOff();  // All notes off: the bow lifts, the strings ring on
+      polyAllOff();
       for (float& g : keyGain_) g = -1.f;
     } else if (e.isCC(120)) {
       for (float& g : keyGain_) g = -1.f;
       // Stop all sound: the strings fade over kCutFade, then are reset (the
       // body and room ring out their short tails).
       p.allNotesOff();
+      polyAllOff();
       if (cut_ < 0) cut_ = 0;
     }
   }
@@ -479,6 +503,7 @@ struct StringModel : Synth {
   // The end of Stop all sound: the strings (and the performer) start afresh.
   void finishCut() {
     body_[cur_].inst.reset();
+    for (auto& x : extra_) x.inst[cur_].reset();
     cut_ = -1;
   }
 
@@ -502,12 +527,20 @@ struct StringModel : Synth {
   // them, so a report means a path no test reaches: tell Claude.
   enum : int { kCheckStray = 64, kCheckExtraVoices = 128, kCheckRepress = 256 };
   void checkKeys(GlobalContext& ctx, int frames) {
-    auto& p = body_[cur_].inst.performer();
-    int note = -1;
-    int bad = p.audit(note);
-    // Keys hears an event at the start of the host block, the performer at
-    // its own sample (queue_): compare them only once the queue has caught up.
-    const int stray = queued_ == 0 ? keys_.strayHeld(p) : -1;
+    // Each player's own rules (in Solo, the one player); in Poly a key a
+    // player was taken from is down but held by none, which is no break.
+    const int players = polyRun_ ? kPoly : 1;
+    int note = -1, bad = 0, stray = -1, strayAt = 0, auditBad[kPoly] = {};
+    for (int s = 0; s < players; ++s) {
+      auto& p = instOf(s, cur_).performer();
+      int n = -1;
+      auditBad[s] = p.audit(n);
+      if (auditBad[s] != 0) bad |= auditBad[s], note = n;
+      // Keys hears an event at the start of the host block, the performer at
+      // its own sample (queue_): compare them only once the queue has caught up.
+      const int st = queued_ == 0 ? keys_.strayHeld(p) : -1;
+      if (st >= 0 && stray < 0) stray = st, strayAt = s;
+    }
     if (stray >= 0) bad |= kCheckStray, note = stray;
     if (repressed_ >= 0) bad |= kCheckRepress, note = repressed_;
     const int shown = ctx.activeVoices();
@@ -535,8 +568,12 @@ struct StringModel : Synth {
     }
 #endif
     checkBad_ = bad;
-    if (stray >= 0) p.noteOff(stray, 64.f / 127.f, pc_);
-    if (bad & (sm::Performer::kAuditBowWithoutKey | sm::Performer::kAuditStopTooLong)) p.allNotesOff();
+    if (stray >= 0) {
+      instOf(strayAt, cur_).performer().noteOff(stray, 64.f / 127.f, pcOf(strayAt));
+      if (polyRun_ && slotOf_[stray] == strayAt) slotOf_[stray] = -1, slot_[strayAt].key = -1;
+    }
+    for (int s = 0; s < players; ++s)
+      if (auditBad[s] & (sm::Performer::kAuditBowWithoutKey | sm::Performer::kAuditStopTooLong)) instOf(s, cur_).performer().allNotesOff();
   }
 
   void processGlobal(GlobalContext& ctx, Buffer& io) override {
@@ -552,9 +589,40 @@ struct StringModel : Synth {
     if (want != cur_ && old_ < 0) {
       old_ = cur_;
       body_[old_].inst.performer().allNotesOff();
+      if (polyRun_) {
+        // Every player's old instrument fades and rings out; the keys still
+        // down don't sound on the new one (their releases are ignored).
+        for (int s = 1; s < kPoly; ++s) extra_[s - 1].inst[old_].performer().allNotesOff();
+        for (int s = 0; s < kPoly; ++s) {
+          slot_[s].oldOn = !slot_[s].asleep;
+          slot_[s].asleep = true;  // the new instrument is at rest
+          slot_[s].quiet = 0;
+          slot_[s].key = -1;
+        }
+        for (auto& o : slotOf_) o = -1;
+      }
       cur_ = want;
       fade_ = 0;
       trim_ = 0.f;
+    }
+    // Polyphony: switching stops the held notes (as the Instrument switch
+    // does); the players' strings ring on. Poly's loop runs while Poly is on
+    // or an extra player still sounds, so Solo runs exactly as before.
+    const bool wantPoly = ctx.choice(poly) == 1;
+    if (wantPoly != polyOn_) {
+      polyOn_ = wantPoly;
+      for (int s = 0; s < kPoly; ++s) instOf(s, cur_).performer().allNotesOff();
+      for (auto& st : slot_) st.key = -1;
+      for (auto& o : slotOf_) o = -1;
+      for (float& g : keyGain_) g = -1.f;
+      if (polyOn_ && !polyRun_) {
+        polyRun_ = true;
+        slot_[0].asleep = asleep_;
+        slot_[0].quiet = quiet_;
+        slot_[0].gain = gainTarget_;
+        slot_[0].gainNow = gainNow_;
+        slot_[0].oldOn = old_ >= 0;
+      }
     }
     pc_.dynamics = ctx.get(dynamics);
     pc_.velSens = ctx.get(velSens);
@@ -592,6 +660,7 @@ struct StringModel : Synth {
     pc_.shiftTime = ctx.get(shiftTime);
     pc_.a4 = ctx.get(a4);
     applyPlayer(ctx);
+    if (polyRun_) applyPlayers(ctx);
     static constexpr sm::FrictionModel kModels[3] = {sm::FrictionModel::Thermal, sm::FrictionModel::Classic, sm::FrictionModel::Enhanced};
     ic_.friction = kModels[std::clamp(ctx.choice(friction), 0, 2)];
     ic_.noise = ctx.get(noise);
@@ -601,11 +670,14 @@ struct StringModel : Synth {
     {
       // Body Fit: the newly chosen radiation starts from rest.
       const bool alt = ctx.get(bodyFit) >= 0.5f;
-      for (Body& b : body_)
+      for (int k = 0; k < sm::kInstrumentCount; ++k) {
+        Body& b = body_[k];
         if (b.hasAlt && b.alt != alt) {
           b.alt = alt;
           b.radiation().reset();
+          for (auto& x : extra_) (alt ? x.radAlt[k] : x.rad[k]).reset();
         }
+      }
     }
     ic_.coupling = ctx.get(coupling);
     ic_.slideNoise = ctx.get(slideNoise);
@@ -638,6 +710,9 @@ struct StringModel : Synth {
     Body* ob = old_ >= 0 ? &body_[old_] : nullptr;
 
     int qi = 0;
+    if (polyRun_) {
+      qi = polyLoop(io, rs, mode, bendSt, muteTarget);
+    } else
     for (int i = 0; i < io.frames; ++i) {
       const int pos = blockPos_ + i;
       while (qi < queued_ && due_[qi] <= clock_ + i) {
@@ -706,6 +781,7 @@ struct StringModel : Synth {
     blockPos_ += io.frames;
     clock_ += io.frames;
     checkKeys(ctx, io.frames);
+    if (polyRun_) polySlots(io.frames);
     // Still asleep at the end of the sub-block: it was silent throughout, and
     // so is the room's tail (it fell asleep under kSleepLevel), so there's no
     // room or trim to run.
@@ -781,7 +857,8 @@ struct StringModel : Synth {
         io.left[i] *= g;
         io.right[i] *= g;
       }
-    sleepCheck(io);
+    if (polyRun_) polySleep(io);
+    else sleepCheck(io);
   }
 
  private:
@@ -810,6 +887,24 @@ struct StringModel : Synth {
     if (pl != player_) {
       player_ = pl;
       for (auto& b : body_) b.inst.seed(static_cast<uint32_t>(pl - 1));
+      // Poly's extra players: seeds past the Player numbers' (0-7), so no
+      // two players of any voice share one, and a style of their own each.
+      for (int s = 1; s < kPoly; ++s) {
+        const uint32_t sd = 8u + static_cast<uint32_t>((pl - 1) * (kPoly - 1) + (s - 1));
+        for (auto& in : extra_[s - 1].inst) in.seed(sd);
+        uint32_t g = sd * 0x85ebca6bu ^ 0x27d4eb2fu;
+        auto u = [&g]() {
+          g ^= g >> 16;
+          g *= 0x7feb352du;
+          g ^= g >> 15;
+          g *= 0x846ca68bu;
+          g ^= g >> 16;
+          return static_cast<float>(g >> 8) * (1.f / 16777216.f);
+        };
+        for (float& t : slot_[s].traits) t = 2.f * u() - 1.f;
+        slot_[s].tuneLean = 2.f * u() - 1.f;
+        slot_[s].rng = g | 1u;
+      }
       uint32_t h = static_cast<uint32_t>(pl) * 0x85ebca6bu ^ 0xc2b2ae35u;
       auto uni = [&h]() {
         h ^= h >> 16;
@@ -844,6 +939,276 @@ struct StringModel : Synth {
     return tuningSpread_ * (u + 0.25f * tuneLean_);
   }
   int player_ = 0;  // 0: not yet applied (prepare)
+
+  // ---- Poly (docs/MODEL.md "Poly") ----
+  // Polyphony Poly: each key its own player, up to kPoly. Player 0 is the
+  // voice's own instrument (body_), so Solo is untouched; players 1..3 are
+  // whole instruments of their own (extra_), each with its own radiation
+  // (the Modelled output's sway follows each player). The Library Mic, the
+  // Pickup and the room are linear and the same for every player, so they
+  // take the players' sum once per voice.
+  static constexpr int kPoly = 4;
+  struct Extra {
+    sm::Instrument inst[sm::kInstrumentCount];
+    sm::Radiation rad[sm::kInstrumentCount], radAlt[sm::kInstrumentCount];
+  };
+  struct Slot {
+    int key = -1;        // the key this player holds (-1: none)
+    int last = -1;       // the note it last played
+    double pressT = 0.0, releaseT = 0.0;  // when (s, the voice's clock)
+    float gain = 1.f, gainNow = 1.f;      // its key's zone gain, ramped
+    bool asleep = true, oldOn = false;    // at rest; its old instrument fading (the Instrument switch)
+    int quiet = 0;                        // samples quiet
+    float peak = 0.f;                     // its loudest sample this block
+    float traits[5] = {};                 // style: vibrato rate, width, three habits (as a Player's)
+    float tuneLean = 0.f;
+    uint32_t rng = 1;
+  };
+  Extra extra_[kPoly - 1];
+  Slot slot_[kPoly];
+  int8_t slotOf_[128];  // the player holding each key (-1: none)
+  sm::PerformerControls polyPc_[kPoly];  // players 1..3's controls (player 0 plays pc_)
+  bool polyOn_ = false;   // Polyphony is Poly
+  bool polyRun_ = false;  // Poly's loop runs (Poly, or an extra player still sounds)
+  int64_t polyNow_ = 0;   // the sample being played (for the players' press and release times)
+
+  sm::Instrument& instOf(int s, int k) { return s == 0 ? body_[k].inst : extra_[s - 1].inst[k]; }
+  const sm::PerformerControls& pcOf(int s) const { return s == 0 ? pc_ : polyPc_[s]; }
+  sm::Radiation& radOf(int s, int k) {
+    if (s == 0) return body_[k].radiation();
+    return body_[k].alt ? extra_[s - 1].radAlt[k] : extra_[s - 1].rad[k];
+  }
+  // One sample of a player's bridge force through its own radiation (play()'s
+  // Modelled branch, per player).
+  void radiate(int s, int k, float force, float& l, float& r, float& ra, float& rb) {
+    const sm::InstrumentDef& d = body_[k].inst.def();
+    radOf(s, k).process(force * (body_[k].alt ? d.altFit->radiationGain : d.radiationGain), l, r, ra, rb);
+  }
+
+  // Players 1..3: the voice's controls, then each one's own style, as a
+  // Player's (applyPlayer) but for every voice, Player 1 too: the variety
+  // is the point of more players. Vibrato and Habit Variation scale it.
+  void applyPlayers(GlobalContext& ctx) {
+    const float vv = 0.01f * ctx.get(vibVariation), hv = 0.01f * ctx.get(habitVariation);
+    for (int s = 1; s < kPoly; ++s) {
+      sm::PerformerControls& c = polyPc_[s];
+      const float cents = c.noteCents;
+      c = pc_;
+      c.noteCents = cents;
+      const float* t = slot_[s].traits;
+      c.vibRate = std::max(0.5f, c.vibRate + 0.6f * vv * t[0]);
+      c.vibDepth = c.vibDepth * std::max(0.f, 1.f + 0.3f * vv * t[1]);
+      c.intonStyle = std::clamp(c.intonStyle + 0.3f * hv * t[2], 0.f, 1.f);
+      c.vibShape = std::clamp(c.vibShape + 0.3f * hv * t[3], 0.f, 1.f);
+      c.portamento = std::clamp(c.portamento + 0.3f * hv * t[4], 0.f, 1.f);
+    }
+  }
+  // A player's tuning error for its next note, cents: as a Player's
+  // (noteError), from its own stream.
+  float slotNoteError(int s) {
+    if (tuningSpread_ <= 0.f) return 0.f;
+    Slot& st = slot_[s];
+    auto uni = [&st]() {
+      st.rng = st.rng * 1664525u + 1013904223u;
+      return static_cast<float>(st.rng >> 8) * (1.f / 16777216.f);
+    };
+    const float u = uni() + uni() - 1.f;
+    return tuningSpread_ * (u + 0.25f * st.tuneLean);
+  }
+  // Which player takes a key: one that holds no key, the one whose last note
+  // is nearest (the same note first: that player plays it again; a line
+  // stays with its player; ties: the latest to let go); else the one holding
+  // the oldest key, which it leaves for this one.
+  int pickSlot(int note) {
+    int best = -1, bestD = 0;
+    for (int s = 0; s < kPoly; ++s) {
+      const Slot& st = slot_[s];
+      if (st.key >= 0) continue;
+      const int d = st.last < 0 ? 1000 : std::abs(st.last - note);
+      if (best < 0 || d < bestD || (d == bestD && st.releaseT > slot_[best].releaseT)) best = s, bestD = d;
+    }
+    if (best >= 0) return best;
+    for (int s = 1; s < kPoly; ++s)
+      if (slot_[s].pressT < slot_[best < 0 ? 0 : best].pressT) best = s;
+    return best < 0 ? 0 : best;
+  }
+  // A note-on or note-off in Poly.
+  void polyNote(const MidiEvent& e) {
+    const int n = e.note & 127;
+    const double t = static_cast<double>(polyNow_) / sr_;
+    if (e.isNoteOn()) {
+      int s = slotOf_[n];
+      if (s < 0) s = pickSlot(n);
+      Slot& st = slot_[s];
+      auto& p = instOf(s, cur_).performer();
+      if (st.key >= 0 && st.key != n) {
+        // Taken from the oldest key: the player leaves it (the bow lifts as at
+        // a key-up; the string rings) and plays the new one. The key stays
+        // down, held by no one: its release goes nowhere.
+        p.noteOff(st.key, 64.f / 127.f, pcOf(s));
+        slotOf_[st.key] = -1;
+      }
+      const auto& tr = transport_;
+      p.setMeter(tr.playing ? sm::metricStrength(e.beat - tr.barStart, tr.timeSigNum, tr.timeSigDen) : -1.f);
+      if (s == 0) pc_.noteCents = noteError();
+      else polyPc_[s].noteCents = slotNoteError(s);
+      p.noteOn(n, e.vel, pcOf(s));
+      // Zone gain, per player: at once for a player at rest, ramped otherwise.
+      st.gain = e.gain >= 0.f ? e.gain : 1.f;
+      if (st.asleep) st.gainNow = st.gain;
+      st.key = n;
+      st.last = n;
+      st.pressT = t;
+      slotOf_[n] = static_cast<int8_t>(s);
+    } else {
+      const int s = slotOf_[n];
+      if (s < 0) return;  // taken by another key, or never played
+      instOf(s, cur_).performer().noteOff(n, e.type == MidiEvent::Type::NoteOff && e.vel > 0.f ? e.vel : 64.f / 127.f, pcOf(s));
+      slotOf_[n] = -1;
+      slot_[s].key = -1;
+      slot_[s].releaseT = t;
+    }
+  }
+  // All notes off / Stop all sound: every player lets go.
+  void polyAllOff() {
+    for (int s = 1; s < kPoly; ++s) extra_[s - 1].inst[cur_].performer().allNotesOff();
+    for (auto& st : slot_) st.key = -1;
+    for (auto& o : slotOf_) o = -1;
+  }
+
+  // Poly's sample loop (processGlobal's, for every player). Returns the
+  // events handled.
+  int polyLoop(Buffer& io, sm::RadiationSettings& rs, int mode, float bendSt, float muteTarget) {
+    int qi = 0;
+    Body& cb = body_[cur_];
+    Body* ob = old_ >= 0 ? &body_[old_] : nullptr;
+    const float gain = cb.inst.def().outputGain;
+    for (int i = 0; i < io.frames; ++i) {
+      polyNow_ = clock_ + i;
+      while (qi < queued_ && due_[qi] <= clock_ + i) {
+        handle(queue_[qi], kind_[qi]);
+        ++qi;
+      }
+      bendSmooth_ += (pitchBend_ - bendSmooth_) * 0.004f;
+      pc_.bend = bendSmooth_ * bendSt;
+      for (int s = 1; s < kPoly; ++s) polyPc_[s].bend = pc_.bend;
+      if (radTick_ == 0) {
+        muteSmooth_ += (muteTarget - muteSmooth_) * 0.18f;
+        if (std::fabs(muteTarget - muteSmooth_) < 1e-3f) muteSmooth_ = muteTarget;
+        ic_.mute = muteSmooth_;
+        rs.mute = muteSmooth_;
+        for (int s = 0; s < kPoly; ++s) {
+          if (!slot_[s].asleep) radOf(s, cur_).control(swayed(rs, instOf(s, cur_).performer()));
+          if (ob && slot_[s].oldOn) radOf(s, old_).control(swayed(rs, instOf(s, old_).performer()));
+        }
+      }
+      radTick_ = (radTick_ + 1) & 15;
+      float cutGain = 1.f;
+      if (cut_ >= 0) cutGain = 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(cut_) / static_cast<float>(cutLen_));
+      float l = 0.f, r = 0.f, fa = 0.f, fb = 0.f, sum = 0.f, oldSum = 0.f;
+      bool any = false;
+      for (int s = 0; s < kPoly; ++s) {
+        Slot& st = slot_[s];
+        bool awake = !st.asleep;
+        float f = instOf(s, cur_).process(pcOf(s), ic_, awake) * gain;
+        if (awake) {
+          if (st.asleep) st.gainNow = st.gain;
+          st.asleep = false;
+          any = true;
+          st.gainNow += (st.gain - st.gainNow) * gainRate_;
+          f *= st.gainNow * cutGain;
+          if (mode == 3) {
+            float sl = 0.f, sr = 0.f, sa = 0.f, sb = 0.f;
+            radiate(s, cur_, f, sl, sr, sa, sb);
+            l += sl, r += sr, fa += sa, fb += sb;
+            st.peak = std::max(st.peak, std::max(std::fabs(sl), std::fabs(sr)));
+          } else {
+            sum += f;
+            st.peak = std::max(st.peak, std::fabs(f));
+          }
+        }
+        if (ob && st.oldOn) {
+          // Its old instrument: the force fades (a raised cosine), then its
+          // radiation rings out with no input.
+          float of = 0.f;
+          if (fade_ < fadeLen_) {
+            const float g = 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(fade_) / static_cast<float>(fadeLen_));
+            of = instOf(s, old_).process(pcOf(s), ic_) * ob->inst.def().outputGain * g;
+          }
+          if (mode == 3) {
+            float ol = 0.f, orr = 0.f, oa = 0.f, obb = 0.f;
+            radiate(s, old_, of, ol, orr, oa, obb);
+            l += ol, r += orr, fa += oa, fb += obb;
+          } else {
+            oldSum += of;
+          }
+        }
+      }
+      if (any) asleep_ = false;
+      if (mode != 3) {
+        if (any) play(cb, mode, sum, l, r, fa, fb);
+        if (ob) {
+          float ol = 0.f, orr = 0.f, oa = 0.f, obb = 0.f;
+          play(*ob, mode, oldSum, ol, orr, oa, obb);
+          l += ol, r += orr;
+        }
+      }
+      if (cut_ >= 0 && ++cut_ >= cutLen_) finishCut();
+      if (ob && ++fade_ >= fadeLen_ + tailLen_) {
+        for (int s = 0; s < kPoly; ++s) {
+          instOf(s, old_).reset();
+          slot_[s].oldOn = false;
+        }
+        ob->rad.reset();
+        if (ob->hasAlt) ob->radAlt.reset();
+        for (auto& x : extra_) {
+          x.rad[old_].reset();
+          x.radAlt[old_].reset();
+        }
+        old_ = -1;
+        ob = nullptr;
+      }
+      feedL_[i & 31] = fa;
+      feedR_[i & 31] = fb;
+      io.left[i] += l;
+      io.right[i] += r;
+    }
+    return qi;
+  }
+  // Each player sleeps on its own (as the voice does, Sleep): its sound under
+  // kSleepLevel for kSleepAfter, no key, no bow. Once Poly is off and every
+  // extra player sleeps, Solo's loop takes over again.
+  void polySlots(int frames) {
+    bool extrasAsleep = true;
+    for (int s = 0; s < kPoly; ++s) {
+      Slot& st = slot_[s];
+      const bool quiet = st.peak < kSleepLevel && st.key < 0 && !instOf(s, cur_).performer().bowing() && cut_ < 0;
+      st.peak = 0.f;
+      st.quiet = quiet ? st.quiet + frames : 0;
+#ifndef SM_NO_SLEEP
+      if (st.quiet >= static_cast<int>(kSleepAfter * sr_)) st.asleep = true;
+#endif
+      if (s > 0 && (!st.asleep || st.oldOn)) extrasAsleep = false;
+    }
+    if (!polyOn_ && extrasAsleep && !slot_[0].oldOn) {
+      polyRun_ = false;
+      asleep_ = slot_[0].asleep;
+      quiet_ = slot_[0].quiet;
+      gainTarget_ = gainNow_ = slot_[0].gainNow;
+    }
+  }
+  // The voice sleeps once every player does and its room has gone quiet.
+  void polySleep(const Buffer& io) {
+    float peak = 0.f;
+    for (int i = 0; i < io.frames; ++i) peak = std::max(peak, std::max(std::fabs(io.left[i]), std::fabs(io.right[i])));
+    bool all = true;
+    for (const Slot& st : slot_) all = all && st.asleep && !st.oldOn;
+    const bool quiet = all && peak < kSleepLevel && keys_.downCount() == 0 && old_ < 0 && cut_ < 0 && queued_ == 0;
+    quiet_ = quiet ? quiet_ + io.frames : 0;
+#ifndef SM_NO_SLEEP
+    if (quiet_ >= static_cast<int>(kSleepAfter * sr_)) asleep_ = true;
+#endif
+  }
   float traits_[5] = {};
   float lean_ = 0.f, tuneLean_ = 0.f, tuningSpread_ = 0.f;
   uint32_t rngP_ = 1;
