@@ -144,6 +144,9 @@
       "title": "Chords",
       "controls": [
         {
+          "param": "chord.poly"
+        },
+        {
           "param": "chord.window"
         },
         {
@@ -264,6 +267,7 @@
     "out.mode": "Modelled: a synthetic body in stereo, calibrated to real recordings (CC0), with the controls beside it. Library Mic: the bridge force through a response measured from CC0 recordings (a solo violin; for the cello and the viola, a solo instrument recorded in an anechoic room), with body, mics and room baked in. Pickup: the raw bridge force, like an electric instrument.",
     "body.hill": "The bridge's main resonance on the body (the 'bridge hill', around 2.6 kHz on a violin; the viola's and cello's sit lower, around 1.7 and 1.35 kHz, and move with this control in proportion): lower is darker and warmer, higher is brighter. It moves the string's damping too, not just the tone.",
     "body.wolf": "A wolf eliminator (cello and viola). On a cello the string and the body's strong resonance near 185 Hz (around F#3 on the G and C strings) trade energy, on a viola its most mobile resonance near 450 Hz (around A4), though a viola's light strings rarely wolf: the note beats, growls, and at light bowing won't speak at all. Real cellists clamp a small mass on a string behind the bridge to damp that resonance. 0: no eliminator, the wolf as the body makes it; 1: fully damped, the note even (and the body a little less resonant there).",
+    "chord.poly": "Solo: one player, as a violinist plays: overlapping keys slur, two keys make a double stop, three or four a rolled chord. Poly: each key gets its own player on their own instrument, up to four, so chords sustain like a small section playing divisi. Each player has its own playing style; a key goes to the free player whose last note was nearest, so a line stays with one player. With all four busy, a new key takes the player holding the oldest key (that note stops, its string rings on). No slurs or double stops in Poly: every key is its own bow stroke.",
     "body.fit": "Which real violin the body is fitted to, for the Modelled and both Library Mic outputs. VSCO: the CC0 VSCO-2 solo violin (vibrato notes). Good-sounds: MTG's Good-sounds violin notes (CC BY 3.0), two players on a close mic, a different instrument and room: no deep dip near 400 Hz, darker above 4 kHz, and none of VSCO's narrow peaks near 1.5 and 3.9 kHz.",
     "body.stringColour": "Each string's own tone colour, fitted string by string to recordings: the low strings fuller and warmer, the top string leaner and brighter (on the cello the G fuller and the A brighter; on the bass the E and A fuller, the G brighter). 100%: as measured. 0%: every string coloured only by the body, as before.",
     "body.mute": "A mute on the bridge: its extra mass lowers and weakens the bridge hill, so the tone goes veiled and quieter in the highs.",
@@ -305,13 +309,48 @@
     "bow.hairNoise": "The bow's noise in a held note: the hair's rasp, from about 100 Hz to 4 kHz, in a burst at every slip, ringing at the note's pitch as the string carries it to the bridge. Measured from real instruments as the part the friction alone doesn't make (violin: Good-sounds; cello: Iowa and bigcat; viola and bass: Iowa). Rosin Noise is the friction's own grain, higher up. 1: as the recordings; 0: none (a cleaner tone); 2: twice as much.",
     "bow.catch": "The bow's catch and scratch at the start of each stroke (cello), from a real cellist's recorded onsets (the Karoryfer x bigcat cello, CC0) with the note itself taken out, so the model still plays the note. 1: as the recordings, following each note as it builds up; 0: the model's attack alone; 2: twice as gritty. Bow changes get half, short strokes a short one, slurs, harmonics and pizzicato none.",
     "bow.swell": "How much a bowed note grows into its level, as players do. Real soft notes start gently and swell over about a fifth of a second; loud ones settle faster. 0: every note starts at full level at once (the old behaviour); 1: as the Philharmonia violinist plays. Slurred notes don't swell, and a new bow in a fast passage only a little.",
-    "player.number": "Who plays this voice. Player 1 is the reference player. Players 2–8 are other players of the same instrument, each with their own habits and random choices, so two or three voices of one preset sound like a section rather than a copy. Add voice with the same preset gives a copy until you change this.",
+    "player.number": "Who plays this voice. Player 1 is the reference player. Players 2–8 are other players of the same instrument, each with their own habits and random choices, so two or three voices of one preset sound like a section rather than a copy. Add voice with the same preset gives a copy until you change this. In Polyphony Poly, the voice's other players vary from this one by Tuning Spread, Vibrato and Habit Variation.",
     "player.timing": "How much later than Player 1 this player may start a note (each note's lateness is random within it, around the player's own tendency). Players in real ensembles differ by tens of milliseconds. When you play live, this player answers that much later.",
     "player.tuning": "How far out of tune this player's notes may be, in cents: each stopped note gets its own small error (open strings can't be retuned). A chord's intervals stay pure.",
     "player.vibrato": "How far this player's vibrato rate and width differ from the preset's (up to ±0.6 Hz and ±30% at 100%).",
     "player.habits": "How far this player's habits differ from the preset's: Intonation Style, Vibrato Shaping and Portamento, each up to ±0.3 at 100%."
   },
   "enabledWhen": {
+    "chord.window": {
+      "when": {
+        "param": "chord.poly",
+        "is": "Solo"
+      },
+      "why": "In Poly each key is its own player and its own bow stroke: no slurs, double stops or rolled chords."
+    },
+    "chord.roll": {
+      "when": {
+        "param": "chord.poly",
+        "is": "Solo"
+      },
+      "why": "In Poly each key is its own player and its own bow stroke: no slurs, double stops or rolled chords."
+    },
+    "bow.legato": {
+      "when": {
+        "param": "chord.poly",
+        "is": "Solo"
+      },
+      "why": "In Poly each key is its own player and its own bow stroke: no slurs, double stops or rolled chords."
+    },
+    "bow.slurRange": {
+      "when": {
+        "param": "chord.poly",
+        "is": "Solo"
+      },
+      "why": "In Poly each key is its own player and its own bow stroke: no slurs, double stops or rolled chords."
+    },
+    "finger.portamento": {
+      "when": {
+        "param": "chord.poly",
+        "is": "Solo"
+      },
+      "why": "In Poly each key is its own player and its own bow stroke: no slurs, double stops or rolled chords."
+    },
     "body.fit": {
       "when": {
         "param": "instrument",
@@ -342,24 +381,48 @@
     },
     "player.tuning": {
       "when": {
-        "param": "player.number",
-        "above": 1
+        "any": [
+          {
+            "param": "player.number",
+            "above": 1
+          },
+          {
+            "param": "chord.poly",
+            "is": "Poly"
+          }
+        ]
       },
-      "why": "Player 1 is the reference player: choose Player 2–8 for this."
+      "why": "Player 1 is the reference player: choose Player 2–8 for this, or Polyphony Poly (its other players use it)."
     },
     "player.vibrato": {
       "when": {
-        "param": "player.number",
-        "above": 1
+        "any": [
+          {
+            "param": "player.number",
+            "above": 1
+          },
+          {
+            "param": "chord.poly",
+            "is": "Poly"
+          }
+        ]
       },
-      "why": "Player 1 is the reference player: choose Player 2–8 for this."
+      "why": "Player 1 is the reference player: choose Player 2–8 for this, or Polyphony Poly (its other players use it)."
     },
     "player.habits": {
       "when": {
-        "param": "player.number",
-        "above": 1
+        "any": [
+          {
+            "param": "player.number",
+            "above": 1
+          },
+          {
+            "param": "chord.poly",
+            "is": "Poly"
+          }
+        ]
       },
-      "why": "Player 1 is the reference player: choose Player 2–8 for this."
+      "why": "Player 1 is the reference player: choose Player 2–8 for this, or Polyphony Poly (its other players use it)."
     }
   },
   "keyboard": true
