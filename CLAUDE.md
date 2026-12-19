@@ -223,6 +223,11 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   the bus's actual default, −6 dB (`kSend`, `kBusTrimDb`). Linked controls
   are `synth.json` `links` (docs/MODEL.md "Voices"): each entry is a plugin
   host parameter (`mix.link.<id>`), so add to the end and never remove one.
+- **Poly** (docs/MODEL.md "Poly"): `Polyphony` Poly gives each key a
+  player of its own (`kPoly` 4: `body_` plus `extra_`, whole instruments).
+  Solo must stay bit-identical (its loop is untouched; Poly's runs in
+  `polyLoop`). After changing it, replay the test scenarios with
+  `chord.poly=1` on the strict build and run the Poly stress lines in CI.
 - **Players** (docs/MODEL.md "Players"): Player 1 must stay bit-identical
   (every Player effect is skipped for it). Others are seeded by their number
   and may be late: the instrument's queue holds absolute due times (`due_`)
