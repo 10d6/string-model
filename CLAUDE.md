@@ -220,7 +220,9 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   GitHub's runners, most of it the kit reverb's first build). In the
   shared room (`ctx.bus().shared`) a voice sends its room feed with
   `ctx.send()` and its own reverb only rings out; its level is calibrated to
-  the bus's actual default, −6 dB (`kSend`, `kBusTrimDb`).
+  the bus's actual default, −6 dB (`kSend`, `kBusTrimDb`). Linked controls
+  are `synth.json` `links` (docs/MODEL.md "Voices"): each entry is a plugin
+  host parameter (`mix.link.<id>`), so add to the end and never remove one.
 - **Players** (docs/MODEL.md "Players"): Player 1 must stay bit-identical
   (every Player effect is skipped for it). Others are seeded by their number
   and may be late: the instrument's queue holds absolute due times (`due_`)

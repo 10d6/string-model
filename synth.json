@@ -26,6 +26,10 @@
       "23": "Sautillé"
     }
   },
+  "links": {
+    "params": ["artic", "bow.swell", "bow.dynamics", "vib.delay", "bow.legato", "bow.contact"],
+    "default": ["artic", "bow.swell", "bow.dynamics", "vib.delay", "bow.legato", "bow.contact"]
+  },
   "features": {
     "voices": 16,
     "voiceModes": ["poly"],

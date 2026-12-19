@@ -90,6 +90,21 @@ voice on their channel (§4).
     the shared room they do nothing.
   - **Cost:** 4 voices all playing render 22 s in 9.1 s with four rooms and
     7.2 s with the shared one (one room costs ~1.1 s there).
+- **Linked controls** (API.md §5b "Linked controls", `synth.json` `links`):
+  one knob for a control in every voice, on the multi's Link bar.
+  Articulation, Attack Swell, Dynamics, Vibrato Delay, Legato Slurs and
+  Contact Point (sul tasto to sul ponticello), all on the bar when Link is
+  first turned on. Linking is absolute: turning it on gives every voice the
+  selected voice's values, so a pizzicato bass and a bowed violin both take
+  the selected one's articulation until a voice is unlinked (its dot on the
+  bar). A keyswitch or a Dynamics controller (CC 1, 11) still sets a voice's
+  own value; the link puts it back only when the linked value moves. The
+  plugin's host parameters are `mix.link.<id>`: add to the list's end, never
+  remove one. `tests/multi-linked.json` plucks the violin through the link
+  while the unlinked cello bows.
+- **Duplicate** (the voice strip) copies the voice's Player number too: a
+  copy of Player 1 is the same violin, ~6 dB louder (three copies: +9.6 dB,
+  "Players" below). For a section, set the copy's Player to another number.
 - Factory multis: `multis/duo.json` (cello up to F♯3, violin above) and
   `multis/octaves.json` (violin over a cello an octave down), both in the
   shared room. Both are stressed in CI on the strict build.
