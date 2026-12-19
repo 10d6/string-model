@@ -53,6 +53,9 @@ if(NOT SYNTHKIT_WASM)
   add_executable(performer_fuzz tools/performer_fuzz.cpp)
   # Every way a note starts and stops (Keys, Performer); CI runs it.
   add_executable(key_tests tests/key_tests.cpp)
+  # Poly's extra players are re-set on the audio thread: no allocation (CI runs it).
+  add_executable(reprepare_tests tests/reprepare_tests.cpp)
+  target_compile_features(reprepare_tests PRIVATE cxx_std_20)
   target_compile_features(radiation_lab PRIVATE cxx_std_20)
   target_compile_features(string_lab PRIVATE cxx_std_20)
   target_compile_features(instrument_lab PRIVATE cxx_std_20)

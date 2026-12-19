@@ -121,6 +121,10 @@ class BowNoise {
     const int n = static_cast<int>(comb_.size());
     float r = static_cast<float>(w_) - per_;
     if (r < 0.f) r += static_cast<float>(n);
+    // A hair under 0 (within float rounding of n) wraps to exactly n: that is
+    // index 0, not one past the end (the read went past the buffer, so a
+    // render now and then took a value from the next block in memory).
+    if (r >= static_cast<float>(n)) r -= static_cast<float>(n);
     const int i0 = static_cast<int>(r);
     const float fr = r - static_cast<float>(i0);
     const int i1 = i0 + 1 < n ? i0 + 1 : 0;
