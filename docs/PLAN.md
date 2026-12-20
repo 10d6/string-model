@@ -100,8 +100,8 @@ details: [MODEL.md](MODEL.md).
 ## Next
 
 1. **Phase 12: sul ponticello** (below): 12.1 measures, 12.2 Ponticello
-   Style, 12.3 glassy unsteadiness, 12.4 the friction against the robot; next
-   12.5 (bow tilt).
+   Style, 12.3 glassy unsteadiness, 12.4 the friction against the robot, 12.5
+   Bow Tilt; next 12.6 (viola, bass, presets, docs).
 2. **Phase 11: the double bass**, PR by PR (below). The violin, cello
    (Phase 8) and viola (Phase 10) are done.
 3. **Phase 9: several players** (`docs/PLAN-multi.md`): factory multis (M6)
@@ -788,9 +788,12 @@ base build.
   Demoucron's points (`string_lab sweep`) and the calibration. The ceiling near
   the bridge needs part 7 (part 1 stops at 4 N). Then the other string types in part 1 (B, C) and part 7 (4–12 N
   at β 0.02–0.07) if needed.
-- **12.5 Bow tilt** (the owner: yes): a Tilt control that narrows
-  the ribbon and makes it more compliant (pont doc §1.3: a 45° tilt +1 to +5 dB
-  on partials 6–50 near the bridge).
+- **12.5 Bow tilt** (the owner: yes; done): `bow.tilt`, 0 flat .. 1 tilted,
+  0.5 the bow before. The ribbon's width and share, an output shelf for the
+  brilliance (pont doc §1.3: a 45° tilt +1 to +5 dB on partials 6–50 near the
+  bridge; the waveguide's points are too coarse to give it), the partial-slip
+  noise, and the bounce's compliance (docs/MODEL.md "Bow Tilt",
+  EVALUATION.md "Bow tilt").
 - **12.6 Viola, bass, presets, docs**: the modes on the viola and bass; the
   Sul Ponticello preset (or two); MODEL.md; a KB write-back (instrument-research).
 

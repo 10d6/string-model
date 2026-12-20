@@ -847,6 +847,45 @@ assistant.
   (mf / f): level +3.1 / +4.3 against +4.1 / +4.0, fundamental and centroid within
   0.3. Tasto −4.3 to −4.6 dB (cellist −2.2 to −4.7).
 
+### Bow tilt (Phase 12.5, December 2026, `tools/bow_tilt.py`)
+
+**The research** (pont doc §1.3): near the bridge (4 mm, β ≈ 1/40–1/80, 1.5 N,
+10 cm/s), tilting the bow 45° raised partials from the 6th by 1 dB, rising to
+more than 5 dB at the 50th (SP5); a wide ribbon is less brilliant and noisier
+from partial slipping, most of all near the bridge (SP3); tilting makes the hair
+more compliant (SP4).
+
+**The ribbon alone does almost nothing here.** Moving the two contact points
+(9.6 mm and 60/40 flat, 2.4 mm and 95/5 tilted) changed the held tone by
+±1 dB with no steady sign (violin and cello, three contacts, two dynamics): one
+sample is ~3 mm of string on the violin's A at 96 kHz, and the width is at
+least 2 samples. In `string_lab` at β 0.04 the same change moved partials
+6–35 by up to 10 dB, but with the sign flipping between β 0.04 and 0.06:
+chaos, not the corner. So the brilliance is an output shelf fitted to SP5
+(docs/MODEL.md "Bow Tilt"), with the noise and the bounce as the other two
+effects.
+
+**Flat → tilted** (tilt 0 → 1; partials re 1–5, median over 7 notes;
+`bow_tilt.py` prints each against the default, so the table adds its two rows):
+
+| | dyn | 6–10 | 11–20 | 21–35 | 36–50 |
+|---|---|---|---|---|---|
+| research (SP5, violin, near the bridge) | | +1 | | | > +5 at the 50th |
+| violin, Ordinario 0.85 | 0.35 / 0.7 | +1.1 / +1.1 | +1.9 / +2.0 | +2.8 / +3.0 | +6.0 / +3.7 |
+| cello, Ordinario 0.85 | 0.35 / 0.7 | +1.2 / +0.6 | +2.4 / +2.2 | +2.4 / +3.0 | +4.6 / +3.6 |
+| viola, Ordinario 0.85 | 0.35 / 0.7 | +1.1 / +1.2 | +1.8 / +2.3 | +1.6 / +3.1 | +4.2 / +1.8 |
+| bass, Ordinario 0.85 | 0.35 / 0.7 | +1.5 / +1.7 | +3.0 / +3.3 | +4.5 / +5.4 | +3.3 / +6.6 |
+| violin, middle | 0.35 / 0.7 | +0.0 / +0.0 | +1.0 / −0.2 | +0.7 / +1.4 | +2.4 / +1.1 |
+
+Glassy (contact 0.85, Style 1) moves by about as much but with an unsteady sign
+(its multiple slipping is chaotic). **Helmholtz holds** at both ends
+(`ponticello.py --style 0 --param bow.tilt=…`, violin, contact 0.85 and 1):
+flat is 1–4 dB lower in harmonic-to-noise at pp and mf (the partial slipping)
+and up to 1 dB quieter; tilted is 1–2 dB cleaner. The default renders are
+bit-identical with `main` (69 `--check` renders); key tests, both fuzzers,
+`reprepare_tests` and the strict stress at tilt 0 and 1 (violin; cello at
+contact 0.9) pass.
+
 ## Techniques
 
 - **Measure through the synth, not only the labs.** The harmonics were in
