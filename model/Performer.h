@@ -157,6 +157,7 @@ class Performer {
     seed_ = s;
     rng_ = s;
     wrng_ = s ^ 0x9e3779b9u;
+    grng_ = s ^ 0x7f4a7c15u;
   }
 
   void reset() {
@@ -199,7 +200,8 @@ class Performer {
     accent_ = 0.f;
     rng_ = seed_;
     wrng_ = seed_ ^ 0x9e3779b9u;
-    for (int s = 0; s < 4; ++s) wF_[s] = wP_[s] = 0.f;
+    grng_ = seed_ ^ 0x7f4a7c15u;
+    for (int s = 0; s < 4; ++s) wF_[s] = wP_[s] = gj_[s] = 0.f, gjMul_[s] = 1.f;
     wV_ = wB_ = wA_ = wE_ = 0.f;
     wPubT_ = swayAz_ = swayEl_ = 0.f;
     for (float& w : wPitchPub_) w = 0.f;
@@ -552,7 +554,7 @@ class Performer {
       out[s].wanderCents = wc;
       out[s].hz = noteHz * std::pow(2.f, vib / 1200.f);
       out[s].stopped = stopped;
-      out[s].force = force_[s];
+      out[s].force = force_[s] * gjMul_[s];
       out[s].damp = (bowed_[s] || s == str_) ? damp_ : 0.f;
       out[s].ringLoss = ringMask_[s] ? ringA_ : 0.f;
       out[s].touchQ = touchQ_[s];
@@ -640,6 +642,7 @@ class Performer {
     prime(c);
     const float k = 1.f - std::exp(-dtControl / 0.015f);
     wanderTick(c, dtControl);
+    glassyTick(dtControl);
     dynIn_ += (c.dynamics - dynIn_) * k;
     pressureIn_ += (c.pressure - pressureIn_) * k;
     contactIn_ += (c.contact - contactIn_) * k;
@@ -1640,6 +1643,40 @@ class Performer {
   float swayEl() const { return swayEl_; }
 
  private:
+  // Glassy unsteadiness (Phase 12.3; pont doc §3.2, §4 step 6): in the glassy
+  // kind the bow sits below the window's floor, where the player's light,
+  // unsteady bow keeps knocking the string between slip patterns. Poppy
+  // Crum's violin pairs (pp): sul pont adds +6 to +9 dB of noise between the
+  // harmonics at 250 Hz-4 kHz and none above, which a steady bow doesn't (the
+  // mdw robot: the glassy bridge force 4.4 dB noisier but 9 dB quieter, so
+  // its absolute noise falls). The force on each string wobbles: low-passed
+  // noise (one pole, kGlassyJitHz), kGlassyJitSd rms, from a generator of its
+  // own, faded in with the glassy kind's weight (glassyWeight: 0 at contact
+  // <= kPontZero or in the ordinario kind, so those stay bit-identical). Not
+  // in ordinario or mid-window: there the string is inside its window, and
+  // the model's pp there is more fragile to it than a violin's. The rms is
+  // the instrument's (InstrumentDef::glassyJitSd: the violin's 0.15 fitted to
+  // the Poppy pairs' noise by band, tools/ponticello.py --poppy; 0 = none).
+  static constexpr float kGlassyJitHz = 20.f;
+  float glassyWeight() const {
+    const float x = std::clamp((contactIn_ - kPontZero) / (0.85f - kPontZero), 0.f, 1.f);
+    return pontIn_ * x * x * (3.f - 2.f * x);
+  }
+  void glassyTick(float dt) {
+    const float g = glassyWeight() * (def_ ? def_->glassyJitSd : 0.f);
+    if (g <= 0.f) {
+      for (int s = 0; s < 4; ++s) gjMul_[s] = 1.f;
+      return;
+    }
+    const float a = 1.f - std::exp(-6.2831853f * kGlassyJitHz * dt);
+    const float norm = 1.f / std::sqrt((1.f / 3.f) * a / (2.f - a));  // unit rms (bipolar [-1, 1): variance 1/3)
+    for (int s = 0; s < 4; ++s) {
+      grng_ = grng_ * 1664525u + 1013904223u;
+      gj_[s] += a * (static_cast<float>(grng_ >> 8) * (2.f / 16777216.f) - 1.f - gj_[s]);
+      gjMul_[s] = std::max(0.f, 1.f + g * norm * gj_[s]);
+    }
+  }
+
   float wbipolar() {
     wrng_ = wrng_ * 1664525u + 1013904223u;
     return static_cast<float>(wrng_ >> 8) * (2.f / 16777216.f) - 1.f;
@@ -1773,6 +1810,8 @@ class Performer {
   uint32_t rng_ = 1;
   // Tone Wander's state: unit-variance drifts, scaled when used.
   uint32_t wrng_ = 0x9e3779b9u;
+  uint32_t grng_ = 0x7f4a7c15u;                 // glassy unsteadiness (glassyTick)
+  float gj_[4] = {0.f, 0.f, 0.f, 0.f}, gjMul_[4] = {1.f, 1.f, 1.f, 1.f};
   float wF_[4] = {0.f, 0.f, 0.f, 0.f}, wP_[4] = {0.f, 0.f, 0.f, 0.f}, wV_ = 0.f, wB_ = 0.f, wA_ = 0.f, wE_ = 0.f;
   float pitchAmt_ = 0.f;
   float wanderAmt_ = 0.f, wanderSpeed_ = 1.f, wanderBeta_ = 1.f, wPubT_ = 0.f, swayAz_ = 0.f, swayEl_ = 0.f;

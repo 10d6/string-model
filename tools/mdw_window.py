@@ -12,7 +12,7 @@ forces are classified the same way (instrument-research tools/analysis/mdw_summa
 Reports per bow speed: the window's floor (F_min = c / beta^2, the start of the main Helmholtz
 block by force: the longest run of H, an isolated other point inside it counted as H), the agreement, and per beta the two regime strings by force.
 
-  python3 tools/mdw_window.py [SUMMARY.csv] [--beta-max 0.08] [--rows]
+  python3 tools/mdw_window.py [SUMMARY.csv] [--beta-max 0.08] [--rows] [--bare]
 SUMMARY: instrument-research data/mdw_bowed_responses/part1_TypeA_sample1.csv (the default,
 next to this repo). The lab's force is the measured mean force; the string is the cello's G
 (SM_INSTRUMENT=cello string_lab, string 1, note 43). LAB=... picks a string_lab build."""
@@ -32,6 +32,14 @@ args = sys.argv[1:]
 src = next((a for a in args if a.endswith(".csv")),
            os.path.join(HERE, "..", "..", "instrument-research", "data", "mdw_bowed_responses", "part1_TypeA_sample1.csv"))
 bmax = float(args[args.index("--beta-max") + 1]) if "--beta-max" in args else 0.2
+# The synth's string (default): Enhanced Thermal friction, the bow's two contact points (6 mm on the
+# cello's G: 4 samples at 96 kHz, Instrument::setBowWidth; the first point 80% of the force) and Rosin
+# Noise 0.12 (its default; the cello's rosinScale is 1). --bare: one point, no rosin noise, plain
+# Thermal (the lab's defaults: what 12.1 measured).
+BARE = "--bare" in args
+SYNTH_ENV = {} if BARE else {"LAB_WIDTH": os.environ.get("LAB_WIDTH", "4"), "LAB_SHARE": os.environ.get("LAB_SHARE", "0.8"),
+                             "LAB_NOISE": os.environ.get("LAB_NOISE", "0.12")}
+MODEL = [] if BARE else ["enhanced"]
 
 
 def analyse(seg, sr, f0_lo=80, f0_hi=120):
@@ -92,8 +100,8 @@ def lab(p):
     """The model's open G at one measured point: a 3.2 s stroke, bridge force over 2.75-3.15 s (0.4 s, as the mdw windows)."""
     fd, wav = tempfile.mkstemp(suffix=".wav")
     os.close(fd)
-    subprocess.run([LAB, "tone", "1", "43", f"{p['vb']:.4f}", f"{p['force']:.4f}", f"{p['beta']:.4f}", wav],
-                   env={**os.environ, "SM_INSTRUMENT": "cello", "LAB_SECONDS": str(SECONDS)}, capture_output=True, check=True)
+    subprocess.run([LAB, "tone", "1", "43", f"{p['vb']:.4f}", f"{p['force']:.4f}", f"{p['beta']:.4f}", *MODEL, wav],
+                   env={**os.environ, "SM_INSTRUMENT": "cello", "LAB_SECONDS": str(SECONDS), **SYNTH_ENV}, capture_output=True, check=True)
     sr, x = wavfile.read(wav)
     os.unlink(wav)
     x = x.astype(float)
@@ -132,7 +140,8 @@ def main():
     for p, r in zip(pts, res):
         p["lab"] = regime(r)
         p["lab_r"] = r
-    print(f"{len(pts)} measured points (beta <= {bmax}), {os.path.basename(src)} vs the model's cello G (string_lab)")
+    cfg = "bare: one point, no rosin noise, Thermal" if BARE else "as the synth: Enhanced Thermal, two points, rosin noise"
+    print(f"{len(pts)} measured points (beta <= {bmax}), {os.path.basename(src)} vs the model's cello G (string_lab; {cfg})")
     for vb in (0.05, 0.1, 0.2):
         P = [p for p in pts if abs(p["vb"] - vb) < 0.2 * vb]
         if not P:

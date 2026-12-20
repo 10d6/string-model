@@ -1692,6 +1692,19 @@ What this shows:
   the recordings keep the middle's colour there (it had been 5–7 dB dull above
   the 15th partial). So Sul Tasto is louder and less dull than before 12.2
   (−3 to −5 dB under the middle, was −7.5 to −10).
+- **Glassy unsteadiness** (`Performer::glassyTick`, Phase 12.3; pont doc
+  §3.2): in the glassy kind the bow sits below the window's floor, where a
+  player's light, unsteady bow keeps knocking the string between slip
+  patterns. Poppy Crum's violinist added +6 to +9 dB of noise between the
+  harmonics at 250 Hz–4 kHz at sul pont; the robot's steady bow doesn't (its
+  glassy bridge force is quieter and only 4.4 dB noisier). The force on each
+  string wobbles by `InstrumentDef::glassyJitSd` rms (violin and viola 0.15;
+  cello and bass 0: the Good-sounds cellist's collapse was clean), low-passed
+  at 20 Hz, from a generator of its own, faded in with the glassy kind's
+  weight (smoothstep over contact 0.58–0.85, × Ponticello Style). Contact
+  ≤ 0.58 and Ordinario are untouched bit for bit. The violin's sul pont at pp
+  now has the recordings' noise (harmonic-to-noise −11.2 dB re normal; −11.7)
+  and a shallower fundamental (−13.5 dB; −9.9, was −18.0).
 - The force follows the players' line through the Schelleng diagram:
   F = F_ref (v_b / 0.13) (β / 0.07)^−1.39 (Z / 0.22)^1.39. F_ref = 0.35 N
   [T], trimmed from Demoucron's 0.47 N to sit mid-window in this model.

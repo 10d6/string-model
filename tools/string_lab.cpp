@@ -37,6 +37,16 @@ void tuneFriction(BowedString& str) {
 float midiHz(float n) { return 440.f * std::pow(2.f, (n - 69.f) / 12.f); }
 
 Stats run(int s, float note, float vb, float fb, float beta, FrictionModel model, std::vector<float>* out, float seconds = 1.5f) {
+  // LAB_NOISE: the rosin noise amount (the synth: Rosin Noise 0.12 x the string's rosinScale; default 0)
+  const float noiseAmt = std::getenv("LAB_NOISE") ? static_cast<float>(std::atof(std::getenv("LAB_NOISE"))) : 0.f;
+  // LAB_FJIT, LAB_FJITHZ: the bow force fluctuates (rms fraction of nominal) as low-passed noise with this
+  // corner (one pole; default 100 Hz), from a generator of its own. Default 0: none.
+  const float fjit = std::getenv("LAB_FJIT") ? static_cast<float>(std::atof(std::getenv("LAB_FJIT"))) : 0.f;
+  const float fjHz = std::getenv("LAB_FJITHZ") ? static_cast<float>(std::atof(std::getenv("LAB_FJITHZ"))) : 100.f;
+  const float fjA = 1.f - std::exp(-6.2831853f * fjHz / kFs);
+  const float fjScale = fjit / std::sqrt((1.f / 12.f) * fjA / (2.f - fjA));  // uniform [-0.5, 0.5): variance 1/12
+  float fjState = 0.f;
+  unsigned fjSeed = 977u;
   BowedString str;
   str.prepare(kFs, std::min(60.f, labInstrument().lowestHz));
   const InstrumentDef& inst = labInstrument();
@@ -60,7 +70,13 @@ Stats run(int s, float note, float vb, float fb, float beta, FrictionModel model
     const float ramp = std::min(1.f, i / (0.03f * kFs));
     seed = seed * 1664525u + 1013904223u;
     const float noise = (seed >> 8) * (1.f / 16777216.f);
-    f[static_cast<std::size_t>(i)] = str.process(vb * ramp, fb * ramp, model, 0.f, noise);
+    float fmul = 1.f;
+    if (fjit > 0.f) {
+      fjSeed = fjSeed * 1664525u + 1013904223u;
+      fjState += fjA * (((fjSeed >> 8) * (1.f / 16777216.f) - 0.5f) - fjState);
+      fmul = std::max(0.f, 1.f + fjScale * fjState);
+    }
+    f[static_cast<std::size_t>(i)] = str.process(vb * ramp, fb * ramp * fmul, model, noiseAmt, noise);
     if (i >= a0) {
       const bool sl = str.slipping();
       if (sl && !prev) ++slips;
