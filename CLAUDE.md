@@ -147,6 +147,9 @@ python3 tools/goodsounds.py ~/data/goodsounds cello   # the Good-sounds takes pr
 python3 tools/radiation_target.py --goodsounds ~/data/goodsounds cello build/stringmodel_render - 3   # the cello's output vs the Good-sounds cellists, per band
 python3 tools/shift_target.py data/cello/radiation_target.csv iowa.txt gs.txt   # move a target by the mean residual below 1 kHz (then gen_radiation.py, radiation_lab calib, room_power.py)
 python3 tools/attack_sustain.py --instrument cello --goodsounds ~/data/goodsounds --json a.json   # cello attacks vs the Good-sounds cellists (4 min)
+python3 tools/ponticello.py --poppy                # violin pp: sul pont - normal vs Poppy Crum's pairs (pont doc §3.2; 10 s)
+python3 tools/ponticello.py --goodsounds           # cello open strings: ponticello/tasto - middle vs the Good-sounds cellist (pont doc §3.1)
+python3 tools/mdw_window.py [--rows]               # the cello G string's window at every robot-measured point (mdw part 1; 3 min)
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake && cmake --build build-web   # Release by default, like every build here (CMakeLists.txt)
@@ -290,8 +293,8 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   `tools/calibrate_force.py --instrument cello` (the stick test; a
   periodicity test of the output passes irregular slipping, KB §7.3), and
   the wolf with `tools/wolf_check.py`. The cello's companion research is
-  instrument-research `docs/cello_modelling_data.md`; the mdw Vienna
-  (Zenodo) datasets are on hold at the owner's request (licence).
+  instrument-research `docs/cello_modelling_data.md`. The mdw Vienna
+  (Zenodo) datasets were on hold for Phase 8 and are cleared since Phase 12.
 - **Phase 10 (viola)** follows docs/PLAN.md "Phase 10: the viola": six
   PRs, starting from the violin (the viola's A, D, G carry the violin's
   impedances; only the C is heavier). Companion research: instrument-research
@@ -304,6 +307,26 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   ("bass doc"). Keyswitches move to C0-B0 for every instrument in 11.1 (the
   bass plays at sounding pitch). The violin, cello and viola stay
   bit-identical.
+- **Phase 12 (sul ponticello)** follows docs/PLAN.md "Phase 12: sul
+  ponticello". Companion research: instrument-research
+  `docs/bowed_strings/sul_ponticello.md` ("pont doc"). Two kinds: Helmholtz
+  near the bridge (louder, same colour) and the glassy multiple slipping below
+  the window's floor. Measure with `tools/ponticello.py --poppy` (violin pp vs
+  Poppy Crum, CC0) and `--goodsounds` (cello open strings vs the Good-sounds
+  cellist), and the string's window with `tools/mdw_window.py` (the robot).
+  Contact ≤ 0 and ordinario stay bit-identical unless a PR says otherwise.
+- **mdw Vienna (outside the repo, never commit the archives):** Lampis,
+  Chatziioannou, Mayer, "A collection of bowed responses of cello strings",
+  parts 1–8, Zenodo, **CC BY 4.0, cleared by the owner (December 2026)**: may
+  be fitted, credit it (README). Robot-bowed cello G strings on a rigid
+  monochord: bow force, speed, bridge and nut force at 50 kHz over Schelleng
+  grids (β 0.02–0.2, 0.1–4 N at 0.05 / 0.1 / 0.2 m/s; parts 7–8 to 12 N). Each
+  archive is one solid 7z block (14–29 GB, ~1 h at 3–4 MB/s): fetch whole with
+  instrument-research `tools/fetch_mdw_cello.py 17749111 TypeA ~/data/mdw`,
+  read it as a stream (`tools/analysis/mdw_stream.py`, no extraction: 74 GB of
+  CSV), summarise with `mdw_summarise.py` then `mdw_regimes.py`. The per-point
+  summary is committed there (`data/mdw_bowed_responses/`); `mdw_window.py`
+  reads it from the clone next to this repo.
 - **Good-sounds (outside the repo, never commit):** MTG/UPF's single notes (violin, cello and
   others; studio, close Neumann + side AKG, A = 442 Hz, rated good or deliberately bad; cello
   open strings labelled by bow speed and contact point), fetched from Zenodo 4588740 by HTTP
