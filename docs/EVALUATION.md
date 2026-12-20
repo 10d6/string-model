@@ -771,6 +771,82 @@ data).
 passages per instrument, Glassy at contact 0.9; Style 0.6 at 0.75): every
 note stops.
 
+### The string's window: friction against the robot (Phase 12.4, December 2026)
+
+**The change** (docs/MODEL.md "Friction"): the contact's heat paths into the string
+and the bow at rest ×1.5 (`heatScale`, was ×3), the moving hair's ×4 (`moveScale`,
+was ×3, the same scale), the slip drop's floor 0.6 on every instrument (`hFloor`,
+was 0.8; the bass's already 0.6).
+
+**How it was found** (`tools/mdw_window.py --beta-max 0.1`, string_lab's knobs on
+both contact points; rise = the model's floor at 0.1 and 0.2 m/s re 0.05 m/s; the
+robot ×2.88, ×7.23):
+
+| setting | floor ÷ robot's (0.05 / 0.1 / 0.2) | rise | same regime | robot M, model A |
+|---|---|---|---|---|
+| before | 2.31 / 1.17 / 0.94 | ×1.46, ×2.94 | 57 / 65 / 67% | 262 / 299 / 332 |
+| h speed 0.2 / 2 | 2.60 / 1.39 / 1.09; 2.50 / 1.24 / 0.92 | ×1.54, ×3.04; ×1.43, ×2.67 | 61–69%; 51–62% | |
+| h floor 0.6 / 0.9 | 2.40 / 1.38 / 1.02; 2.50 / 1.15 / 0.89 | ×1.66, ×3.06; ×1.33, ×2.58 | 62–69%; 53–63% | 188 / 229 / 279; |
+| heat ×1.5 / ×6 | 1.81 / 1.06 / 1.28; 4.35 / 1.79 / 0.99 | ×1.69, ×5.12; ×1.19, ×1.65 | 66–73%; 38–58% | 171 / 165 / 253; |
+| temperature drop 15 K | as heat ×1.5 (the same knob) | | | |
+| heat ×1.0 | 1.56 / 1.12 / 6.00 | the fast bow loses Helmholtz | | |
+| heat ×1.5, h 0.6 | 1.85 / 1.23 / 2.01 | ×1.92, ×7.86 | 73 / 74 / 69% | 126 / 140 / 225 |
+| heat ×1.5, hair ×4, h 0.6 | 1.85 / 1.17 / 1.31 | ×1.82, ×5.15 | 74 / 75 / 74% | 139 / 153 / 189 |
+
+Over the full range (β ≤ 0.2), main → this: the same regime 61 / 69 / 69% →
+**75 / 76 / 75%**; the model's floor 2.1 / 1.2 / 0.8× the robot's → 1.5 / 1.04 /
+0.84×; robot multiple slipping turned aperiodic 276 / 314 / 347 → 149 / 160 / 190.
+Still off: the glassy bridge force doesn't drop in level (+0.2 dB, robot −9).
+
+**Why the hair is separate.** Heat ×1.5 on every path overheated the synth's ff bow
+(0.3–0.4 m/s, past the robot's 0.2): `calibrate_force.py` found no window at ff on 9
+of 12 violin rows. The moving hair's cooling grows with bow speed; keeping it (×4)
+holds ff: ×3 left the G at ff without a window, ×5 put several ff windows under the
+assistant.
+
+**Checks, main → this.**
+- `calibrate_force.py`, mean / worst margin: violin 0.54 / 0.00 → 0.35 / −0.20 (A
+  C#5 and E B5 at ff: a narrow window 0.2 under); cello 0.52 / −0.20 → 0.42 / −0.20
+  (the C at f and ff); viola 0.36 / −0.20 → 0.42 / −0.40 (ff windows just under the
+  assistant); bass 0.46 / −2.00 → 0.46 / −0.20 (the low E's pp window is back).
+- Attacks from rest (`string_lab guettler`, the synth's string: two points, rosin
+  noise; five grids): 28 perfect / 102 within 50 ms → 28 / 99.
+- Demoucron's points: all three in Helmholtz motion; flattening −5 → −2 cents.
+  Contact temperatures 3.5–33 K (Woodhouse 17–31).
+- Open strings (`open_strings.py`): the bow flattens less, so every instrument's
+  allowance was refitted (violin 15.5 / 10.3 / 11 / 9.2 → 8.8 / 4.0 / 6.2 / 7.0;
+  cello 13 / 16 / 12 / 11 → 5.6 / 6.2 / 5.4 / 3.5; viola 17.5 / 13.5 / 7.8 / 6.5 →
+  11.75 / 5.9 / 2.5 / 3.1; bass 15 / 12 / 14 / 11 → 17.7 / 13.2 / 20 / 15): within
+  about ±5 cents p–ff, as main, except the cello G at pp (−8.2, main −2.8), the bass
+  E at pp (−7.9, −2.8) and the viola C at ff (−23, −15.6: raucous there already).
+- Stopped notes and harmonics (`intonation_check.py`, `harmonics_tuning.py`): within
+  1–2 cents of main. The cello's stopped C 8.5 → 4.7 cents, D 1 → 0
+  (`attack_sustain.py`: ~4 and ~1 cents sharper).
+- Attacks: notes start 1.5–3 dB stronger in their first 60 ms (all three cellists;
+  the violin 1–2 dB against the Philharmonia): the swell ×1.25 on the cello and the
+  violin.
+- Colour: the cello 1–2.5 dB too quiet at 200–800 Hz and 1–2.4 dB too loud above
+  2.5 kHz (residual vs the Iowa arco); the violin 0.5–3 dB too loud from 4 kHz (vs
+  VSCO). Each radiation target moved by that change (smoothed over three half-octave
+  bands; data/README.md): the cello's residual within ±0.6 dB of main's in every
+  band. The viola and bass didn't move.
+- `brightness_spread.py` (violin f − p vs VSCO): 2–4 / 4–8 / 8–16 kHz +2.3 / +5.3 /
+  +8.2 (VSCO +2.5 / +6.4 / +8.0; main +2.6 / +5.9 / +8.2).
+- `room_power.py`: within 0.6 dB of main's measurement (main already differs from
+  the committed `kRoomPower` by up to 1.2 dB; left as committed); the bus trim ~0.
+- **Against the Philharmonia** (`perceptual.py`, median score, lower is nearer):
+  violin 32.5 → 33.4 (attack 26.7 → 26.2; sustain 32.1 → 35.1: the mid band, which
+  VSCO doesn't show, so not fitted); cello 37.5 → **36.6** (nearer on 229 of 367);
+  viola 32.1 → 32.4; bass 28.6 → 28.3.
+- The ponticello fits (12.2, 12.3) refitted: the glassy bow ×1.75, at most 1.75
+  octaves under (`kGlassyGain`, `kGlassyMax`); the wobble 0.25 (violin, viola);
+  Ordinario's shares: the violin's E 0.3 (B5 at ff is rough near the bridge at any
+  share, 0.2–0.6), the viola's A 0.55, the cello's A 0.7. Violin pp, sul pont −
+  normal (Poppy's pairs, recordings / this): level −4.9 / −3.9, fundamental −9.9 /
+  −16.6, centroid +1.44 / +1.23, harmonic-to-noise −11.7 / −11.3. Cello Ordinario
+  (mf / f): level +3.1 / +4.3 against +4.1 / +4.0, fundamental and centroid within
+  0.3. Tasto −4.3 to −4.6 dB (cellist −2.2 to −4.7).
+
 ## Techniques
 
 - **Measure through the synth, not only the labs.** The harmonics were in

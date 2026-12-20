@@ -100,8 +100,8 @@ details: [MODEL.md](MODEL.md).
 ## Next
 
 1. **Phase 12: sul ponticello** (below): 12.1 measures, 12.2 Ponticello
-   Style, 12.3 glassy unsteadiness; next 12.4 (the string's window) or 12.5
-   (bow tilt).
+   Style, 12.3 glassy unsteadiness, 12.4 the friction against the robot; next
+   12.5 (bow tilt).
 2. **Phase 11: the double bass**, PR by PR (below). The violin, cello
    (Phase 8) and viola (Phase 10) are done.
 3. **Phase 9: several players** (`docs/PLAN-multi.md`): factory multis (M6)
@@ -773,7 +773,15 @@ base build.
   the players' shape and level (`InstrumentDef::glassyJitSd`: violin, viola;
   the cellist's collapse was clean, so not the cello or bass). A third contact
   point stays an idea if the string's last 2 dB matter.
-- **12.4 The string's window against the robot** (friction-model work): make the
+- **12.4 The string's window against the robot** (done; the owner chose the full
+  change, December 2026). The contact's heat sensitivity doubled on the slow paths
+  (`heatScale` 1.5), the moving hair's cooling kept (`moveScale` 4), the slip drop's
+  floor 0.6 everywhere: the same regime as the robot 75–76% (was 61–69%), the floor
+  rising with speed ×1.66 / ×3.5 (robot ×2.5 / ×6.5; was ×1.4 / ×2.5). Refitted with
+  it: open-string allowances, the cello's stopped C and D, the cello's and violin's
+  attack swell and radiation targets, the ponticello fits. EVALUATION.md "The
+  string's window". Still open: the glassy bridge force's level (robot −9 dB, model
+  0), the violin's held mid band against the Philharmonia. Before: make the
   model's floor follow bow speed as the string's does (as the synth runs it:
   2.1× the string's at 5 cm/s, 1.2× at 10, 0.8× at 20), and its lightest forces
   slip periodically rather than irregularly (`mdw_window.py`), keeping

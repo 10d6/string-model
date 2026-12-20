@@ -71,7 +71,7 @@ inline const InstrumentDef& violin() {
       // Full compensation of the flattening under the bow (enhanced friction,
       // two-point bow) at p-mf; the performer scales it down above mf
       // (tools/open_strings.py).
-      {15.5f, 10.3f, 11.f, 9.2f},
+      {8.8f, 4.0f, 6.2f, 7.0f},  // 12.4: 15.5 / 10.3 / 11 / 9.2 before the friction's heat change (less flattening)
       data::kViolinRadiationHz, data::kViolinRadiationDb, data::kViolinRadiationCount,
       245.f,  // below A0 (~280 Hz) the violin radiates little; weak at the open G (KB §12.7)
       1.19f,  // same loudness (300 Hz-5 kHz) as the Library Mic (Smooth) output
@@ -99,11 +99,15 @@ inline const InstrumentDef& violin() {
     // Ponticello Style's ordinario kind (InstrumentDef::pontOrdLine): under the players'
     // line near the bridge; the E least (B5 raucous at ff above 0.3; the G slips twice
     // per period at mf under 0.45) (tools/ponticello.py --style 0) [T].
+    // The attack swell (InstrumentDef's table) x1.25 since 12.4: the friction's heat change
+    // starts notes 1-2 dB stronger in their first 60 ms (attack_sustain.py --instrument violin
+    // against the Philharmonia), as on the cello [T].
+    for (float& d : v.swellDb) d *= 1.25f;
     v.pontOrdLine[0] = 0.55f;
     v.pontOrdLine[1] = 0.55f;
     v.pontOrdLine[2] = 0.55f;
-    v.pontOrdLine[3] = 0.3f;
-    v.glassyJitSd = 0.15f;  // glassy unsteadiness: Poppy Crum's violin pairs (InstrumentDef::glassyJitSd)
+    v.pontOrdLine[3] = 0.3f;  // 12.4: B5 at ff is rough near the bridge at any share (0.2-0.6); 0.3 least
+    v.glassyJitSd = 0.25f;  // glassy unsteadiness: Poppy Crum's violin pairs (InstrumentDef::glassyJitSd); 0.15 before the friction's heat change (12.4)
     return v;
   }();
   return d;

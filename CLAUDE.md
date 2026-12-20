@@ -322,7 +322,13 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   violin, viola) touches only the glassy kind past contact 0.58. `string_lab`
   runs a bare string by default (one point, no rosin noise, plain Thermal):
   `LAB_WIDTH`, `LAB_SHARE`, `LAB_NOISE` and `enhanced` make it the synth's
-  (`mdw_window.py` sets them); `LAB_FJIT`/`LAB_FJITHZ` wobble the force.
+  (`mdw_window.py` sets them); `LAB_FJIT`/`LAB_FJITHZ` wobble the force;
+  `LAB_HEAT`, `LAB_MOVE`, `LAB_HFLOOR`, `LAB_HSPEED`, `LAB_TDROPE` set the
+  friction on both contact points. Since 12.4 the friction is fitted to the
+  robot (`heatScale` 1.5 on the slow heat paths, `moveScale` 4 on the moving
+  hair's, `hFloor` 0.6): after changing it, rerun `mdw_window.py`, the force
+  calibration on all four instruments, `open_strings.py` and `perceptual.py`
+  (EVALUATION.md "The string's window" has 12.4's numbers).
 - **mdw Vienna (outside the repo, never commit the archives):** Lampis,
   Chatziioannou, Mayer, "A collection of bowed responses of cello strings",
   parts 1–8, Zenodo, **CC BY 4.0, cleared by the owner (December 2026)**: may

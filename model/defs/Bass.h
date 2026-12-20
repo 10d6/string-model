@@ -116,7 +116,7 @@ inline const InstrumentDef& bass() {
         {1.55f, 1.3f, 1.13f, 1.f},
         {1.0f, 0.9f, 1.6f, 1.4f},  // ff lift (calibrate_force.py): the D and G need more at ff (their fast bows), the A less; 11.x +0.6 (the faster ff bow)
         {-0.3f, -0.4f, 0.f, 0.f},  // pp lift (calibrate_force.py): the E's and A's pp windows lie a little below the law's force
-        {15.f, 12.f, 14.f, 11.f},  // open-string allowance (open_strings.py --instrument bass, 11.2; 11.x: 26/22/17/14 -> these, the slip drop flattens less): the heavy strings flatten most
+        {17.7f, 13.2f, 20.f, 15.f},  // 12.4: 15 / 12 / 14 / 11 before the friction's heat change; open-string allowance (open_strings.py --instrument bass, 11.2; 11.x: 26/22/17/14 -> these, the slip drop flattens less): the heavy strings flatten most
         // The radiation target (11.4): the library curve below 800 Hz plus the
         // Modelled output's residual there, the Pickup's measure above (both
         // against the Iowa Krutz singles and runs, averaged; tools/combine_target.py,
