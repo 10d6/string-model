@@ -99,13 +99,15 @@ details: [MODEL.md](MODEL.md).
 
 ## Next
 
-1. **Phase 11: the double bass**, PR by PR (below). The violin, cello
+1. **Phase 12: sul ponticello** (below): 12.1 measures; 12.2 waits on the
+   owner's choice of control.
+2. **Phase 11: the double bass**, PR by PR (below). The violin, cello
    (Phase 8) and viola (Phase 10) are done.
-2. **Phase 9: several players** (`docs/PLAN-multi.md`): factory multis (M6)
+3. **Phase 9: several players** (`docs/PLAN-multi.md`): factory multis (M6)
    next.
-3. Phase 7c (close mics: near field, bow-noise source, mic types and
+4. Phase 7c (close mics: near field, bow-noise source, mic types and
    proximity, presets) when the owner asks for it.
-4. **Good-sounds** (docs/EVALUATION.md "Good-sounds: the cello"; the owner
+5. **Good-sounds** (docs/EVALUATION.md "Good-sounds: the cello"; the owner
    prefers its players to Iowa's): the cello's middle register and attack
    swell (done); then its two-mic pairs as Phase 7c's close/side reference,
    its repeated takes as yardsticks, and the cello's open strings (bow speed
@@ -153,9 +155,9 @@ Decoded to WAV in `~/data/iowa/cello/wav/{arco,pizz}` and
 The cello's research is instrument-research's
 `docs/cello_modelling_data.md` (Nov 2026): measured body modes, rosin,
 Galluzzo's D-string window, flattening and ALFs, wolf acceptance tests,
-cellists' bowing. **The mdw Vienna datasets (CC BY, Zenodo) are on hold** at
-the owner's request (licence questions): the checks below use the published
-numbers instead, and nothing is fitted to those datasets.
+cellists' bowing. The mdw Vienna datasets (CC BY, Zenodo) were on hold at
+the owner's request (licence questions) during Phase 8, so its checks used the
+published numbers; they were cleared in December 2026 (Phase 12).
 
 ### The PRs
 
@@ -258,8 +260,7 @@ from the recordings' source × body (10d6/strings) if the extremes still fall sh
 Philharmonia recordings are for measuring only; nothing from them ships.
 
 Later, beyond Phase 8: the C string's narrow windows and dynamic range
-(friction-model work: the mdw data would be the test if its use is
-cleared); string-type presets (four measured G strings, a steel G; cello
+(friction-model work: the mdw data is the test, cleared in Phase 12); string-type presets (four measured G strings, a steel G; cello
 doc §2.1-2.2); a rosin control; a "new strings" preset; Mansour's
 body-aware minimum force in the assistant (cello doc §4.2).
 
@@ -679,6 +680,107 @@ compare `--check` hashes with a base build.
 - A flat-back body (§3.5): brace modes near 240 Hz, 180-200 Hz cut.
 - Jazz pizzicato (low action, side of the finger) and snap pizzicato.
 - The BYU directivity set, once its licence is confirmed (§1).
+
+## Phase 12: sul ponticello
+
+Companion research: instrument-research `docs/bowed_strings/sul_ponticello.md`
+("pont doc", December 2026). It found that "sul ponticello" is two sounds, and
+measured both on recordings and on a robot-bowed string. The synth has had one
+Contact Point control since Phase 5 (KB §11.2; MODEL.md "Playability
+assistant"): past c = 0.58 the force falls below the players' line, so near the
+bridge the string drops into multiple slipping (the glassy kind).
+
+### What the research says, and where the synth stands (12.1's baseline)
+
+- **Two kinds** (pont doc §1, §3.1). Inside the narrowed window the string stays
+  in Helmholtz motion: louder (v_b/β), nearly the same colour. Below its floor
+  (F_min ∝ v_b/β²) it slips several times per period: the fundamental collapses
+  (the glassy *sul pont*). One cellist (Good-sounds, CC BY) played the first at
+  mf and f (+3 to +4 dB re middle, the fundamental within 1 dB, the centroid
+  +0.1 to +0.2 harmonics) and the second at p (the C string's fundamental 19–37
+  dB down, more with a faster bow). **The synth's cello at contact 0.85 makes the
+  glassy kind at every dynamic**: at mf and f it is 1–3 dB *quieter* than
+  middle, its fundamental 13–15 dB down, its centroid +1.7 to +2.7 harmonics
+  (`tools/ponticello.py --goodsounds`).
+- **Noise is the glassy kind's clearest marker** (pont doc §3.2). Poppy Crum's
+  violin at pp (CC0), sul pont − normal: level −4.9, fundamental −9.9, partials
+  5–10 +6.7, centroid +1.44 harmonics, **harmonic-to-noise −11.7 dB**. The
+  synth's violin (pp, contact 0.85): level −5.1, centroid +1.65 (both close),
+  fundamental −18.0 (twice as deep), harmonic-to-noise **−4.7** (`--poppy`).
+- **Sul tasto** (the same recordings): the synth at contact −0.85 is 8 dB
+  quieter than middle and loses 5–8 dB above the 15th partial; the cellist was
+  2–5 dB quieter with the same colour.
+- **The robot-bowed string** (mdw Vienna part 1, string type A, CC BY 4.0; pont
+  doc §3.3): the measured window's floor near the bridge, and how a light bow
+  there splits into multiple slipping (slow bow) or irregular motion (fast bow).
+  The string's floor fits F_min ≈ 0.00068/β² N at 5 cm/s and rises with bow
+  speed (× 2.5 at 10 cm/s, × 6.5 at 20). `tools/mdw_window.py` replays every
+  measured point on the model's open G string (string_lab, no body, as the
+  robot's rigid monochord) and classifies both bridge forces the same way: the
+  model's floor is 2.5× the string's at 5 cm/s, right at 10 and 0.7× at 20 (it
+  hardly follows bow speed); at the lightest forces it is irregular where the
+  string slips several times per period; its glassy motion has the measured
+  fundamental and centroid but no added noise (+1.7 dB, measured −4.4) and no
+  drop in level (+0.7 dB, measured −9). EVALUATION.md "Sul ponticello".
+- **Bow width matters most near the bridge** (pont doc §1.3): the ribbon spans a
+  large part of the bow–bridge distance there. The synth's two contact points
+  merge into one close to the bridge (MODEL.md "Bow width"), the reverse.
+- **Where the noise comes from.** The robot's glassy bridge force is only 4.4 dB
+  noisier than its Helmholtz; the violin recordings' 11.7 dB includes the player
+  (a steady robot leaves out the hand's own fluctuations). So part of the gap is
+  the string's (the model: +1.7 dB) and part the player's.
+
+### The PRs
+
+Each keeps contact ≤ 0 bit-identical unless it says otherwise (12.2 changes
+tasto too), and every instrument's ordinario: compare `--check` hashes with a
+base build.
+
+- **12.1 Measure** (done): `tools/ponticello.py --poppy / --goodsounds`
+  (instrument-research's measures, the same maths), `tools/mdw_window.py`
+  (the model's string at every robot-measured point), `string_lab`'s
+  `LAB_SECONDS`; the baseline in EVALUATION.md "Sul ponticello". No sound
+  changes.
+- **12.2 Two kinds of ponticello** (the owner decides the control first):
+  - A: a **Ponticello Style** parameter (Ordinario ↔ Glassy), at the end of
+    `defineParams`, linkable in multis.
+  - B: no new control: the dynamic chooses, as the cellist did: the force stays
+    inside the narrowed window at mf–f (pont ordinario: force near the geometric
+    mean of F_min and F_max at that β) and drops below its floor at p and pp.
+    Loses a loud glassy sound, which scores ask for.
+  - Either way the glassy force no longer rises with bow speed (a faster bow
+    collapses more: pont doc §3.1, the mdw data), hysteresis is left to the
+    string (pont doc §1.4), and tasto is moved toward the recordings' level and
+    colour.
+  - Targets: cello mf/f +3 dB, fundamental within 2 dB, centroid within 0.5
+    harmonics; cello C at p fundamental 20–35 dB down; violin pp to Poppy's
+    numbers within their spread. Check `calibrate_force.py`, `window_map.py`,
+    `open_strings.py`, `brightness_spread.py` (ordinario untouched).
+- **12.3 Bow width near the bridge** (KB §3.5; pont doc §1.3, §4.2): three
+  contact points where β·L < 3 × the ribbon width, no merging to one point near
+  the bridge, and partial-slip noise that grows as β falls. Target the string's
+  share first: the glassy bridge force 4–5 dB noisier than Helmholtz and ~9 dB
+  quieter (`mdw_window.py`); then the radiated −12 dB (`--poppy`) with the
+  player's fluctuations of force and speed in the glassy kind. Check the held
+  ordinario tone's noise (`bow_noise.py`) is unchanged.
+- **12.4 The string's window against the robot** (friction-model work): make the
+  model's floor follow bow speed as the string's does, and its lightest forces
+  slip periodically rather than irregularly (`mdw_window.py`), keeping
+  Demoucron's points (`string_lab sweep`) and the calibration. The ceiling near
+  the bridge needs part 7 (part 1 stops at 4 N). Then the other string types in part 1 (B, C) and part 7 (4–12 N
+  at β 0.02–0.07) if needed.
+- **12.5 Bow tilt** (optional, the owner decides): a Tilt control that narrows
+  the ribbon and makes it more compliant (pont doc §1.3: a 45° tilt +1 to +5 dB
+  on partials 6–50 near the bridge).
+- **12.6 Viola, bass, presets, docs**: the modes on the viola and bass; the
+  Sul Ponticello preset (or two); MODEL.md; a KB write-back (instrument-research).
+
+### Decisions
+
+- **The mdw Vienna data is cleared** (the owner, December 2026): CC BY 4.0, so
+  it may be fitted and fitted parameters shipped, with credit (README). Raw
+  archives stay outside the repo (`~/data/mdw/`); the per-point summary is in
+  instrument-research `data/mdw_bowed_responses/`.
 
 ## Ideas not done yet (with why)
 

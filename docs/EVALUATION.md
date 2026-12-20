@@ -588,6 +588,76 @@ room, at dynamics 0.25 / 0.55 / 0.85. Since the ponticello force law
 - Every contact ≤ 0 renders bit-identical to before (all `--check` renders
   but `presets/sul-ponticello`).
 
+### Against recordings and a robot (Phase 12.1, December 2026)
+
+instrument-research's sul ponticello companion (`sul_ponticello.md`, "pont doc")
+measured two recordings and a robot-bowed string; `tools/ponticello.py
+--poppy / --goodsounds` measures the synth with the same maths, and
+`tools/mdw_window.py` replays the robot's points on the model's string. This is
+Phase 12's baseline (docs/PLAN.md); no sound changed.
+
+**Violin at pp** (`--poppy`; dynamics 0.24, velocity sensitivity off; the 12
+sounding pitches of Poppy Crum's pairs, notes 72-83), sul pont − normal, mean
+± sd:
+
+| | recordings (pont doc §3.2) | synth, contact 0.85 | synth, contact 1 |
+|---|---|---|---|
+| level | −4.9 ± 5.3 dB | −5.1 ± 6.3 | −4.8 ± 6.5 |
+| fundamental re total | −9.9 ± 4.8 dB | **−18.0 ± 7.0** | −20.4 ± 6.9 |
+| partials 5–10 re total | +6.7 ± 4.0 dB | +4.7 ± 5.2 | +5.7 ± 8.2 |
+| partials 15–30 (n = 4) | +9.2 ± 2.6 dB | +14.6 ± 6.6 | +13.2 ± 2.2 |
+| centroid | +1.44 ± 0.54 harmonics | +1.65 ± 1.04 | +2.12 ± 1.53 |
+| harmonic-to-noise | **−11.7 ± 5.0 dB** | **−4.7 ± 6.2** | −3.7 ± 6.7 |
+
+The level and colour are right; the fundamental drops twice as far and the
+noise hardly rises.
+
+**Cello open strings** (`--goodsounds`; p / mf / f = dynamics 0.35 / 0.571 /
+0.681; contact −0.85 / 0 / 0.85 as tasto / middle / ponticello; the
+recordings' three bow speeds pooled), means over the four strings, recording /
+synth:
+
+| ponticello − middle | level | fundamental | partials 5–10 | centroid | HNR |
+|---|---|---|---|---|---|
+| p | +2.4 / −2.0 | −10.1 / −9.7 | −1.1 / +4.8 | +0.5 / +1.8 | −0.7 / +1.1 |
+| mf | +3.1 / **−3.2** | −0.7 / **−14.8** | −0.1 / +5.0 | +0.1 / **+2.7** | +2.1 / 0.0 |
+| f | +4.3 / **−1.4** | −0.8 / **−12.6** | −0.1 / +4.0 | +0.2 / **+1.7** | +1.9 / +1.4 |
+
+The cellist played Helmholtz near the bridge at mf and f (louder, the same
+colour) and collapsed only at p, deepest on the C (−29 dB; the synth −13). The
+synth collapses at every dynamic and gets quieter. Sul tasto: the synth is
+7.5–10 dB under middle and loses 3–9 dB above the 15th partial; the cellist was
+2–5 dB under with the same colour.
+
+**The open cello G string against the mdw robot** (`mdw_window.py`; mdw part 1,
+string type A, 5079 points with β ≤ 0.2 and force > 0.05 N; the model's string
+alone, a 3.2 s stroke, the last 0.4 s; both bridge forces classed H / M / A by
+the same spectral test):
+
+| bow speed | same regime | measured floor (F_min β²) | model floor | model / measured |
+|---|---|---|---|---|
+| 0.05 m/s | 54% | 0.00068 | 0.00173 | 2.5 |
+| 0.10 m/s | 68% | 0.00167 | 0.00185 | 1.1 |
+| 0.20 m/s | 70% | 0.00440 | 0.00315 | 0.7 |
+
+- The string's floor rises with bow speed (× 2.5, × 6.5); the model's hardly
+  does (× 1.1, × 1.8).
+- At the lightest forces the model is aperiodic where the string slips several
+  times per period (226 / 246 / 218 points measured M, model A, per speed), and
+  it holds a short Helmholtz island below its multiple slipping that the string
+  doesn't have (`--rows`).
+- Multiple slipping re Helmholtz at β ≤ 0.05, measured / model: fundamental
+  −16.8 / −15.7 dB, centroid +2.36 / +2.08 harmonics, harmonic-to-noise −4.4 /
+  **+1.7 dB**, bridge-force level −9.0 / **+0.7 dB**: the right spectrum, too
+  clean and too loud.
+- The floor estimate depends on the test: with narrower partial bands (±3 Hz in
+  a 0.4 s window) or "the first four Helmholtz points in a row", the model's
+  floor moved by up to 4×; the measured one by under 20%. Compare only through
+  this tool.
+- With a 1.5 s stroke (the lab's default) the model's floor came out ~2× higher
+  still: light-force notes take seconds to settle. `LAB_SECONDS` sets the
+  stroke.
+
 ## Techniques
 
 - **Measure through the synth, not only the labs.** The harmonics were in

@@ -1,6 +1,6 @@
 // string_lab: offline experiments on one bowed string (no synthkit).
 //
-//   string_lab tone   <string 0-3> <note> <vb m/s> <fb N> <beta> [classic] [out.wav]
+//   string_lab tone   <string 0-3> <note> <vb m/s> <fb N> <beta> [classic] [out.wav]   (LAB_SECONDS: stroke length, default 1.5)
 //   string_lab sweep  <string 0-3> <note> <vb m/s> [classic]      Schelleng map (beta x force)
 //
 // For each run it reports the measured pitch (cents from the note), slips per
@@ -49,7 +49,7 @@ Stats run(int s, float note, float vb, float fb, float beta, FrictionModel model
   const bool stopped = static_cast<int>(note) != inst.strings[s].openNote;
   str.setGeometry(hz, hz, beta, stopped);
   const int n = static_cast<int>(seconds * kFs);
-  const int a0 = static_cast<int>(0.75f * kFs);  // analyse the second half
+  const int a0 = static_cast<int>(std::max(0.75f, seconds - 0.75f) * kFs);  // analyse from 0.75 s (a long stroke: its last 0.75 s)
   std::vector<float> f(static_cast<std::size_t>(n));
   int slips = 0, slipSamples = 0;
   bool prev = false;
@@ -193,7 +193,9 @@ int main(int argc, char** argv) {
   if (!std::strcmp(argv[1], "tone")) {
     const float fb = static_cast<float>(std::atof(argv[5])), beta = static_cast<float>(std::atof(argv[6]));
     std::vector<float> out;
-    Stats st = run(s, note, vb, fb, beta, model, &out);
+    // LAB_SECONDS: a longer stroke (default 1.5 s; analysed from 0.75 s, a long stroke over its last 0.75 s)
+    const float secs = std::getenv("LAB_SECONDS") ? static_cast<float>(std::atof(std::getenv("LAB_SECONDS"))) : 1.5f;
+    Stats st = run(s, note, vb, fb, beta, model, &out, secs);
     std::printf("cents %+.1f  slips/period %.2f  slip fraction %.3f (beta %.3f)  T %.1f [%.1f..%.1f] K  rms %.3f N\n",
                 st.cents, st.slipsPerPeriod, st.slipFraction, beta, st.tempMean, st.tempMin, st.tempMax, st.rms);
     for (int i = 7; i < argc; ++i)
