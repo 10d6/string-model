@@ -97,6 +97,10 @@
           "label": "Ordinario ↔ Glassy"
         },
         {
+          "param": "bow.tilt",
+          "label": "Flat ↔ Tilted"
+        },
+        {
           "param": "bow.velSens"
         },
         {
@@ -263,6 +267,7 @@
     "bow.dynamics": "Bow speed and bow–bridge distance together, as players do it (mod wheel, CC 11). Velocity adds to it per note.",
     "bow.pressure": "Bow force relative to the playable window. Low: airy, surface sound. High: crunch and growl. Aftertouch adds to it.",
     "bow.contact": "Where the bow meets the string: over the fingerboard (dark, soft) to near the bridge (bright, or glassy: see Ponticello Style). CC 74.",
+    "bow.tilt": "How far the bow is tilted toward the fingerboard. Flat: all the hair meets the string, a wide ribbon with the force spread across it, fuller and a little darker, with a crisper bounce in spiccato. Tilted (about 45 degrees): fewer hairs, a narrow ribbon on its edge, a touch more brilliance, most of all near the bridge, and a softer bounce. The middle is the bow before this control existed.",
     "bow.pontStyle": "What the bow does near the bridge (Contact Point above the middle). Ordinario: the bow keeps the string in its normal motion, slower and pressing a little more: louder, with nearly the same colour (what cellists play at mf and f). Glassy: a light bow lets the string slip several times per period: the fundamental drops away and the tone turns thin, whistling and noisy (what a score's sul pont. usually asks for). In between blends the two.",
     "bow.bite": "How hard notes start: higher means a faster bow acceleration and a stronger accent on loud notes.",
     "bow.change": "How quickly the bow reverses, on detached notes and when a long note runs out of bow. Slower is more audible.",

@@ -180,6 +180,7 @@ class Instrument {
     }
     dcX_ = dcY_ = 0.f;
     for (auto& t : tilt_) t.lp = 0.f;
+    ribbon_.lp = 0.f;
     bridge_.reset();
     uPrev_ = 0.f;
   }
@@ -255,6 +256,7 @@ class Instrument {
     slipSteps_ = 0;
     for (int k = 0; k < os_; ++k) x[k] = internalSample(vb, ic);
     float y = tilt_[1].process(tilt_[0].process(dec_.process(x)));
+    if (ribbonOn_) y = ribbon_.process(y);
     const float y0 = y;
     if (def_->onsets) {
       // The note's envelope for the onsets (Onsets.h): RMS over ~2.5 ms
@@ -299,6 +301,26 @@ class Instrument {
     }
   };
   Shelf tilt_[2];
+  // Bow Tilt's brilliance (pont doc §1.3, SP5): a narrower ribbon sharpens the
+  // slip's corner. Flat -> 45 degrees near the bridge raised the partials from
+  // the 6th by 1 dB to over 5 dB at the 50th; the waveguide's two contact points
+  // are too coarse for it (one sample is ~3 mm of string on the violin's A), so
+  // the output carries it: a first-order shelf of kRibbonDb over the tilt's
+  // range at the bowed note's kRibbonPartial-th partial (fitted: +1.0/+2.3/
+  // +4.2/+5.4 dB at partials 6/10/20/50), weighted toward the bridge. Off at
+  // the default tilt (0.5), the bow before Phase 12.5.
+  static constexpr float kRibbonDb = 6.25f, kRibbonPartial = 11.f;
+  Shelf ribbon_;
+  // Bow Tilt's partial slipping: a wide (flat) ribbon slips in part during the
+  // stick, noisier near the bridge (pont doc §1.3, SP3, SP5); the rosin noise
+  // x(1 + kSlipNoise (1 - 2 tilt) near): x1.6 flat at the bridge, x0.4 tilted [T].
+  static constexpr float kSlipNoise = 0.6f;
+  float slipNoise_ = 1.f;
+  bool ribbonOn_ = false;
+  float ribbonHz_ = 0.f;
+  // How much the ribbon's width matters: little in the middle, most at the
+  // bridge (the width against the bow-bridge distance, KB §3.5) [T].
+  static float ribbonNear(float contact) { return std::clamp((contact + 0.5f) / 1.5f, 0.f, 1.f); }
   // Harmonics' purity (see controlTick): 2-pole low-pass, crossfaded in.
   struct LowPass2 {
     float b0 = 1.f, b1 = 0.f, b2 = 0.f, a1 = 0.f, a2 = 0.f, z1 = 0.f, z2 = 0.f;
@@ -353,7 +375,7 @@ class Instrument {
       // A finger landing or lifting (slurs) taps the string at the finger.
       st.setFingerNoise(wn + tap_[s]);
       direct += st.z0() * wn;
-      Sv[s] = 2.f * st.z0() * st.step(vb, fb, ic.friction, ic.noise * def_->rosinScale[s], noise, damp, pluck_[s]);
+      Sv[s] = 2.f * st.z0() * st.step(vb, fb, ic.friction, ic.noise * def_->rosinScale[s] * slipNoise_, noise, damp, pluck_[s]);
       S += Sv[s];
       // Intonation: slip onsets mark periods in Helmholtz motion.
       const bool sl = st.slipping();
@@ -456,6 +478,23 @@ class Instrument {
     const float g = std::pow(10.f, 0.5f * tiltDb / 20.f);
     tilt_[0].set(2500.f, g, host_);
     tilt_[1].set(7000.f, g, host_);
+    {
+      // Bow Tilt's brilliance at the bowed note's partials (ribbon_ above).
+      const float near = ribbonNear(perf_.contact());
+      slipNoise_ = 1.f + kSlipNoise * (1.f - 2.f * perf_.tilt()) * near;
+      const float db = kRibbonDb * (perf_.tilt() - 0.5f) * near;
+      float hz = 0.f;
+      for (int s = 0; s < 4; ++s)
+        if (target_[s].force > 0.f) hz = std::max(hz, target_[s].hz);
+      if (hz > 0.f) ribbonHz_ = hz;
+      const bool on = db != 0.f && ribbonHz_ > 0.f;
+      if (on && !ribbonOn_) ribbon_.lp = 0.f;
+      ribbonOn_ = on;
+      if (on) {
+        const float gr = std::pow(10.f, db / 20.f);
+        ribbon_.set(std::min(kRibbonPartial * ribbonHz_ * std::sqrt(gr), 0.45f * host_), gr, host_);
+      }
+    }
     // The level law (InstrumentDef::levelDbPerDyn), glided over ~20 ms; not
     // for plucks (their level already follows the velocity: process() snaps
     // the gains when the articulation turns).
@@ -490,8 +529,16 @@ class Instrument {
         str_[s].land(target_[s].landUp, target_[s].landT);
       }
       // Width in samples: the wave speed is 2 x scale x open pitch on any stop.
+      // Bow Tilt (pont doc §1.3; KB §3.5, §12): flat hair is a wide ribbon with
+      // the force spread over it, tilted hair a narrow one on its edge. The two
+      // contact points' distance x(1 + 1.2 (0.5 - tilt)) (9.6 mm flat, 2.4 mm
+      // at 45 degrees) and the outer point's share 0.8 + 0.4 (tilt - 0.5)
+      // (0.6 flat, 0.95 tilted): 6 mm and 0.8 at the default 0.5 [T].
+      const float tilt = perf_.tilt();
+      const float widthM = ic.bowWidth * (1.f + 1.2f * (0.5f - tilt));
+      const float share = std::clamp(0.8f + 0.4f * (tilt - 0.5f), 0.6f, 0.95f);
       const float openHz = 440.f * std::pow(2.f, (static_cast<float>(def_->strings[s].openNote) - 69.f) / 12.f);
-      str_[s].setBowWidth(ic.bowWidth > 0.f ? static_cast<int>(std::lround(ic.bowWidth * fs_ / (2.f * def_->scaleLength * openHz))) : 0);
+      str_[s].setBowWidth(ic.bowWidth > 0.f ? static_cast<int>(std::lround(widthM * fs_ / (2.f * def_->scaleLength * openHz))) : 0, share);
       str_[s].setRingLoss(target_[s].ringLoss);
       vert_[s].setRingLoss(target_[s].ringLoss);
       str_[s].setGeometry(target_[s].hz * k, target_[s].noteHz * k, beta, target_[s].stopped, target_[s].slide);

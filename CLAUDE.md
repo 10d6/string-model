@@ -328,7 +328,10 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   robot (`heatScale` 1.5 on the slow heat paths, `moveScale` 4 on the moving
   hair's, `hFloor` 0.6): after changing it, rerun `mdw_window.py`, the force
   calibration on all four instruments, `open_strings.py` and `perceptual.py`
-  (EVALUATION.md "The string's window" has 12.4's numbers).
+  (EVALUATION.md "The string's window" has 12.4's numbers). `Bow Tilt`
+  (`bow.tilt`, 12.5): 0.5 is the bow before bit for bit; its brilliance is an
+  output shelf (the ribbon is below the waveguide's resolution); measure with
+  `tools/bow_tilt.py [--instrument ...]`.
 - **mdw Vienna (outside the repo, never commit the archives):** Lampis,
   Chatziioannou, Mayer, "A collection of bowed responses of cello strings",
   parts 1–8, Zenodo, **CC BY 4.0, cleared by the owner (December 2026)**: may

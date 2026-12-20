@@ -129,6 +129,7 @@ struct StringModel : Synth {
   Param poly;
   Param polyLoad;
   Param pontStyle;
+  Param tilt;
 
   void defineParams(ParamBuilder& b) override {
     instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola", "Double Bass"}).group("Instrument");
@@ -223,6 +224,10 @@ struct StringModel : Synth {
     // Toward the bridge (Contact Point > 0): 0 ordinario (Helmholtz: louder, the same colour), 1 glassy
     // (multiple slipping: the fundamental down, a score's "sul pont."); pont doc §1, §4 (Phase 12.2).
     pontStyle = b.add("bow.pontStyle").name("Ponticello Style").range(0, 1).def(1).smoothing(0).group("Bow");
+    // Bow Tilt (Phase 12.5; pont doc §1.3): 0 flat hair (a wide ribbon, the force spread: fuller, a
+    // little darker, crisper bounce) .. 1 tilted toward the fingerboard (~45 degrees: a narrow ribbon on
+    // its edge, brighter near the bridge, softer bounce). 0.5 is the bow before Phase 12.5.
+    tilt = b.add("bow.tilt").name("Bow Tilt").range(0, 1).def(0.5).smoothing(0).group("Bow");
   }
 
   // The key check (checkKeys): the engine tells the page when a rule about
@@ -668,6 +673,7 @@ struct StringModel : Synth {
     pc_.pressure = std::clamp(ctx.get(pressure) + ctx.get(atPressure) * pressureAt_, -1.f, 1.f);
     pc_.contact = ctx.get(contact);
     pc_.pontStyle = ctx.get(pontStyle);
+    pc_.tilt = ctx.get(tilt);
     pc_.bite = ctx.get(bite);
     pc_.swell = ctx.get(attackSwell);
     pc_.avoidOpen = ctx.choice(avoidOpen) != 0;

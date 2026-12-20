@@ -1559,7 +1559,9 @@ own friction and contact temperature. The outer edge carries 80% of the force
 the Schelleng map (pp) turned to multiple slipping. The points can slip at
 slightly different moments (differential slipping), which adds 3–5 dB of
 noise between the harmonics at 5–10 kHz (A4 mf). Where the bow is within a
-few samples of the bridge (very high notes), it's one point.
+few samples of the bridge (very high notes), it's one point. Bow Tilt
+(Phase 12.5, "Sul ponticello") moves the distance and the share; 6 mm and 80%
+are its default.
 
 **Rosin noise (KB §6.4):** during slip, μ × (1 − A·u) with u uniform in [0, 1).
 
@@ -1745,6 +1747,33 @@ What this shows:
   harmonic-to-noise −11.0 (−11.7). Ordinario's shares moved too: the violin's
   E 0.3 (B5 at ff is rough near the bridge at any share), the viola's A 0.55,
   the cello's A 0.7.
+- **Bow Tilt** (`bow.tilt`, Phase 12.5; pont doc §1.3): 0 flat hair .. 1
+  tilted toward the fingerboard (about 45°); 0.5, the default, is the bow
+  before 12.5 bit for bit. Tilting narrows the ribbon and makes the hair more
+  compliant. Four effects, each zero at 0.5:
+  - **The ribbon** (`Instrument`, `setBowWidth`): the two contact points'
+    distance × (1 + 1.2 (0.5 − tilt)), 9.6 mm flat to 2.4 mm tilted, and the
+    outer point's share 0.8 + 0.4 (tilt − 0.5), 0.6 to 1.0 (clamped 0.95)
+    [T]. It barely changes the tone: one sample is ~3 mm of string on the
+    violin's A at 96 kHz, and the width is at least 2 samples, so on the upper
+    strings flat and tilted are the same width.
+  - **The brilliance** (`ribbon_`): the narrower ribbon sharpens the slip's
+    corner (Pitteroff, in SP5: release and recapture shorten). SP5 measured
+    flat → 45° near the bridge: partials from the 6th +1 dB, rising past
+    +5 dB at the 50th. A first-order output shelf carries it, in the bowed
+    note's partials: 6.25 dB over the tilt's range at the 11th partial
+    (`kRibbonDb`, `kRibbonPartial`; fitted: +1.0 / +2.3 / +4.2 / +5.4 dB at
+    partials 6 / 10 / 20 / 50), × how near the bridge the bow is,
+    clamp((contact + 0.5) / 1.5) (a third in the middle, none at tasto −0.5)
+    [T]. Off at 0.5.
+  - **Partial slipping** (SP3, SP5: a wide ribbon slips in part during the
+    stick, noisier near the bridge): the rosin noise × (1 + 0.6 (1 − 2 tilt) ×
+    the same nearness), ×1.6 flat at the bridge, ×0.4 tilted (`kSlipNoise`)
+    [T].
+  - **The compliance** (KB §11.5: fewer hairs, a softer contact spring, a
+    slower bounce): spiccato's force ripple at 13 Hz × 2^(−(tilt − 0.5) / 2),
+    15.5 Hz flat, 11 Hz tilted [T].
+  Measured with `tools/bow_tilt.py` (EVALUATION.md "Bow tilt").
 - The force follows the players' line through the Schelleng diagram:
   F = F_ref (v_b / 0.13) (β / 0.07)^−1.39 (Z / 0.22)^1.39. F_ref = 0.35 N
   [T], trimmed from Demoucron's 0.47 N to sit mid-window in this model.

@@ -50,6 +50,7 @@ struct PerformerControls {
   float pressure = 0.f;       // -1..1 (log2 force offset / 1.5)
   float contact = 0.f;        // -1 tasto .. +1 ponticello
   float pontStyle = 1.f;      // toward the bridge: 0 ordinario (Helmholtz, louder) .. 1 glassy (multiple slipping)
+  float tilt = 0.5f;          // bow tilt: 0 flat hair (wide ribbon, even force) .. 1 tilted (~45 degrees: narrow, on its edge)
   float bite = 0.3f;          // 0..1 attack harshness
   float swell = 0.75f;        // 0..1 Attack Swell: notes grow into their level (1 = the Philharmonia player)
   bool legato = true;
@@ -647,6 +648,7 @@ class Performer {
     pressureIn_ += (c.pressure - pressureIn_) * k;
     contactIn_ += (c.contact - contactIn_) * k;
     pontIn_ += (c.pontStyle - pontIn_) * k;
+    tiltIn_ += (c.tilt - tiltIn_) * k;
     // Brightness drive: the bow force on the players' line, in octaves re mf
     // (dynamics 0.557, the middle of the p/f pair the radiation was fitted on).
     // f ~ e^(3.62 d) x 2^(1.5 pressure) x 2^contactForceOct(contact)
@@ -701,6 +703,7 @@ class Performer {
     pressureIn_ = c.pressure;
     contactIn_ = c.contact;
     pontIn_ = c.pontStyle;
+    tiltIn_ = c.tilt;
     primed_ = true;
   }
 
@@ -1318,7 +1321,10 @@ class Performer {
       else damp_ = std::min(1.f, damp_ + 2.f * dt / 0.015f);  // at rest on the string: it damps
       want = dir_ * v;
       const float drop = u < 0.2f ? 0.5f * (fp - fmin) * (1.f + std::cos(3.14159265f * u / 0.2f)) : 0.f;
-      const float ripple = 0.15f * fp * std::exp(-u / 0.08f) * std::cos(6.2831853f * 13.f * u);
+      // Bow Tilt: fewer hairs, a softer contact spring, a slower bounce (KB §11.5: tilt lowers
+      // k_c; f ~ sqrt(k_c)): x2^(-(tilt - 0.5) / 2), 13 Hz at the default [T].
+      const float bounceHz = 13.f * std::pow(2.f, -0.5f * (tiltIn_ - 0.5f));
+      const float ripple = 0.15f * fp * std::exp(-u / 0.08f) * std::cos(6.2831853f * bounceHz * u);
       templateForce_ = std::max(0.f, fmin + drop + ripple);
     } else if (art_ == kSautille) {
       // The bow bounces by itself (Guettler & Askenfelt 1997, KB §11.5): the
@@ -1639,6 +1645,10 @@ class Performer {
 
  public:
   // The player's sway (degrees, added to the mic's azimuth and elevation).
+  // Bow Tilt, smoothed (0 flat .. 1 tilted; the Instrument sets the ribbon from it).
+  float tilt() const { return tiltIn_; }
+  // Contact point, smoothed (-1 tasto .. 0 middle .. 1 at the bridge).
+  float contact() const { return contactIn_; }
   float swayAz() const { return swayAz_; }
   float swayEl() const { return swayEl_; }
 
@@ -1696,7 +1706,7 @@ class Performer {
   int chordN_ = 0, chordStr_[4]{}, chordNote_[4]{}, rollIdx_ = 0;
   float rollStart_ = 0.f;
   float vel_now_ = 0.7f;
-  float dynIn_ = 0.55f, pressureIn_ = 0.f, contactIn_ = 0.f, pontIn_ = 1.f;  // smoothed controls
+  float dynIn_ = 0.55f, pressureIn_ = 0.f, contactIn_ = 0.f, pontIn_ = 1.f, tiltIn_ = 0.5f;  // smoothed controls
   float bright_ = 0.f;  // brightness drive, octaves of force re mf
   bool primed_ = false;
   bool bowing_ = false, changing_ = false, rounding_ = false;
