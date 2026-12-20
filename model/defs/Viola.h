@@ -222,11 +222,16 @@ inline const InstrumentDef& viola() {
     // Ponticello Style's ordinario kind (InstrumentDef::pontOrdLine): the C lightest
     // (raucous at ff above 0.4, slipping at mf under 0.3; its middle is rough at ff
     // too), the A heaviest (E5 slips at mf under 0.7) (tools/ponticello.py --style 0) [T].
+    v.pontOrdTuneCents[0] = 6.5f;
+    v.pontOrdTuneCents[1] = 4.f;
+    v.pontOrdTuneCents[2] = 3.5f;
+    v.pontOrdTuneCents[3] = 1.f;
     v.pontOrdLine[0] = 0.4f;
     v.pontOrdLine[1] = 0.55f;
     v.pontOrdLine[2] = 0.55f;
     v.pontOrdLine[3] = 0.55f;  // 0.7 before the friction's heat change (12.4)
     v.glassyJitSd = 0.25f;  // glassy unsteadiness: Poppy Crum's violin pairs (InstrumentDef::glassyJitSd); the viola as the violin (no data)
+    v.glassyDepth = 0.7f;   // the glassy kind's depth (InstrumentDef::glassyDepth)
     return v;
   }();
   return d;

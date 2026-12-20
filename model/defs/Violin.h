@@ -106,6 +106,10 @@ inline const InstrumentDef& violin() {
     v.pontOrdLine[0] = 0.55f;
     v.pontOrdLine[1] = 0.55f;
     v.pontOrdLine[2] = 0.55f;
+    v.pontOrdTuneCents[0] = 6.f;
+    v.pontOrdTuneCents[1] = 4.f;
+    v.pontOrdTuneCents[2] = 4.f;
+    v.pontOrdTuneCents[3] = 6.5f;
     v.pontOrdLine[3] = 0.3f;  // 12.4: B5 at ff is rough near the bridge at any share (0.2-0.6); 0.3 least
     v.glassyJitSd = 0.25f;  // glassy unsteadiness: Poppy Crum's violin pairs (InstrumentDef::glassyJitSd); 0.15 before the friction's heat change (12.4)
     return v;

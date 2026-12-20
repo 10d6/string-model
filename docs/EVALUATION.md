@@ -886,6 +886,38 @@ bit-identical with `main` (69 `--check` renders); key tests, both fuzzers,
 `reprepare_tests` and the strict stress at tilt 0 and 1 (violin; cello at
 contact 0.9) pass.
 
+### The viola and bass, presets (Phase 12.6, December 2026)
+
+`ponticello.py --instrument viola|bass --style 0|1` and a level sweep of the
+glassy kind over 12 notes (contact 0.85 re 0, vibrato off):
+
+- **Ordinario** held on both: +2 to +4 dB re the middle, the fundamental within
+  1–2 dB, Helmholtz motion (harmonic-to-noise as the middle's or better). Its
+  **open strings ran sharp** on every instrument but the cello (violin +3 to +8
+  cents at pp and mf, viola C and G +4 to +10, bass D and G +7 to +9). The bass E
+  ran flat (−11 / −25 at pp / mf) and rough at mf (harmonic-to-noise 18 dB).
+  The Good-sounds cellist: +0.7 cents (pont doc §3.1, from instrument-research's
+  per-take f0). Now (`pontOrdTuneCents`, the bass E's share 0.8): open strings at
+  contact 0.85 re 0, pp / mf / ff:
+
+  | | lowest | 2nd | 3rd | highest |
+  |---|---|---|---|---|
+  | violin | +2 / +1 / 0 | +2 / 0 / −3 | +3 / 0 / −1 | +1 / −1 / −1 |
+  | viola | +4 / −1 / (ref. rough) | +3 / 0 / −1 | +2 / −1 / 0 | +2 / +1 / 0 |
+  | cello | +1 / +1 / −1 | +3 / +1 / +2 | +1 / +3 / +3 | +2 / +2 / +5 |
+  | bass | +4 / −1 / −4 | −2 / +1 / −1 | +2 / +1 / −3 | +1 / +2 / +8 |
+
+  The viola C at ff is rough in the middle itself (12.4's limit: −23 cents
+  there). The bass G at ff stays +8.
+- **Glassy**: the viola fell 10–12 dB (median) below the middle, the violin 2–4;
+  `glassyDepth` 0.7 brings it to −5.4 / −9.0 / −7.6 (pp / mf / ff; 0.55:
+  −4.5 / −6.6 / −4.9, but more notes back in Helmholtz). The bass's −6 to −11 is
+  the robot's −9 (cello G): left as is.
+- **Presets**: Sul Ponticello Ordinario (violin: contact 0.85, Style 0, Tilt
+  0.75) beside the glassy Sul Ponticello, and Cello Sul Ponticello (glassy, as the
+  violin's). `--check`: only the two Ordinario test scenarios differ from `main`
+  (their open strings), plus the new presets.
+
 ## Techniques
 
 - **Measure through the synth, not only the labs.** The harmonics were in

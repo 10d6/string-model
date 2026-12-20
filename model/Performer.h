@@ -533,6 +533,11 @@ class Performer {
       const float allow = (touchQ_[s] > 0.f ? 0.55f : 1.f) * (1.f - 0.3f * dt * dt * (3.f - 2.f * dt))
                           * (1.f - pontIn_ * (1.f - std::clamp(1.f - contactIn_ / 0.9f, 0.f, 1.f)));
       float tune = stopped ? 0.f : def_->openTuneCents[s] * 0.01f * openAllow_[s] * allow;
+      // Ordinario near the bridge: its lighter bow flattens the open string less
+      // (InstrumentDef::pontOrdTuneCents), less so toward ff (its faster bow).
+      if (!stopped && pontIn_ < 1.f && contactIn_ > 0.f && def_->pontOrdTuneCents[s] != 0.f)
+        tune -= def_->pontOrdTuneCents[s] * 0.01f * openAllow_[s] * (1.f - pontIn_)
+                * std::min(contactIn_ / 0.85f, 1.2f) * (1.f - 0.6f * dt * dt * (3.f - 2.f * dt));
       // Open strings in pure fifths around A (G -3.9, D -2.0, E +2.0 cents).
       if (!stopped) tune += 0.01f * c.intonStyle * openPureCents(s);
       // Stopped notes: the finger corrects the bow's flattening (the
@@ -657,7 +662,7 @@ class Performer {
     // contact moves beta by 2^(-1.5 c)). Not bowing: neutral. ~20 ms glide.
     {
       const bool bowed = bowing_ && art_ != kPizzicato;
-      const float want = bowed ? std::clamp(5.23f * (dyn_ - 0.557f) + 1.5f * pressureIn_ + contactBrightOct(contactIn_, pontIn_), -3.f, 3.f) : 0.f;
+      const float want = bowed ? std::clamp(5.23f * (dyn_ - 0.557f) + 1.5f * pressureIn_ + contactBrightOct(contactIn_, pontIn_, def_->glassyDepth), -3.f, 3.f) : 0.f;
       bright_ += (want - bright_) * (1.f - std::exp(-dtControl / 0.02f));
     }
     // Open-string bow allowance: eases in and out with the bow (~30 ms).
@@ -1565,7 +1570,7 @@ class Performer {
     // floor ~beta^-2, the ceiling ~beta^-1); glassy (1) is the light bow above.
     const bool pont = contactIn_ > 0.f && !(labBeta > 0.f && pinned);  // a lab's pinned beta takes the players' line
     float f = def_->forceRef * (vb / def_->vbRef) * std::pow((pont ? betaOrd : beta) / def_->betaRef, -1.39f);
-    if (pont) f *= std::pow(2.f, pontForceOct(contactIn_, pontIn_, def_->pontOrdLine[str_]));
+    if (pont) f *= std::pow(2.f, pontForceOct(contactIn_, pontIn_, def_->pontOrdLine[str_], def_->glassyDepth));
     // Soft playing sits near the bottom of the Helmholtz window in this model
     // (calibrate_force.py): lift it, most at pp; ff close to the bridge on
     // the lower strings is near the bottom too: lift it a little (ffLift) [T].
@@ -1748,17 +1753,17 @@ class Performer {
   // friction's heat change widened the window at mid beta, and the old light
   // bow stayed in Helmholtz motion at contact 0.85 on the violin at pp).
   static constexpr float kGlassyGain = 1.75f, kGlassyMax = 1.75f;  // fitted to Poppy Crum's pairs (tools/ponticello.py --poppy) [T]
-  static float contactForceOct(float c) {
+  static float contactForceOct(float c, float depth = 1.f) {
     if (c < 0.f) return 2.09f * c;
     const float o = 2.09f * c * (1.f - c / kPontZero);
-    return std::max(-kGlassyMax, o < 0.f ? kGlassyGain * o : o);
+    return std::max(-kGlassyMax * depth, o < 0.f ? kGlassyGain * depth * o : o);
   }
   // Ponticello Style s (0 ordinario .. 1 glassy) toward the bridge (c > 0): the
   // force re the ordinary contact point's, in octaves, blends the players' line
   // (2.09 c) with the glassy law (contactForceOct). s = 1 is the law before
   // Phase 12 exactly.
   // (the ordinario kind's share of the line's rise: InstrumentDef::pontOrdLine)
-  static float pontForceOct(float c, float s, float line) { return s >= 1.f ? contactForceOct(c) : (1.f - s) * line * 2.09f * c + s * contactForceOct(c); }
+  static float pontForceOct(float c, float s, float line, float depth = 1.f) { return s >= 1.f ? contactForceOct(c, depth) : (1.f - s) * line * 2.09f * c + s * contactForceOct(c, depth); }
   // The speed trade (computeTargets), in octaves of bow speed: -kContactSpeed
   // of the contact's octaves of beta (1.5 c), toward the fingerboard always,
   // toward the bridge in the ordinario kind only. 0 at c = 0 [T: pont doc §3.1].
@@ -1769,7 +1774,7 @@ class Performer {
   // the Good-sounds cellist's centroid within 0.1-0.2 harmonics, partials
   // 15-30 within ~2 dB; the tilt had followed tasto's lighter force down,
   // 5-7 dB under the recordings above the 15th partial).
-  static float contactBrightOct(float c, float s) { return c <= 0.f ? 0.f : s >= 1.f ? contactForceOct(c) : s * contactForceOct(c); }
+  static float contactBrightOct(float c, float s, float depth = 1.f) { return c <= 0.f ? 0.f : s >= 1.f ? contactForceOct(c, depth) : s * contactForceOct(c, depth); }
   float kSwellSpeed = 0.4f;             // share of the swell taken by bow speed (the rest by distance)
   float landRate_ = 0.01f, liftRate_ = 0.01f, accentDecay_ = 0.999f;
   float startLift_ = 0.f, startLiftDecay_ = 0.999f;

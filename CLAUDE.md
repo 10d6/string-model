@@ -331,7 +331,9 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   (EVALUATION.md "The string's window" has 12.4's numbers). `Bow Tilt`
   (`bow.tilt`, 12.5): 0.5 is the bow before bit for bit; its brilliance is an
   output shelf (the ribbon is below the waveguide's resolution); measure with
-  `tools/bow_tilt.py [--instrument ...]`.
+  `tools/bow_tilt.py [--instrument ...]`. 12.6: Ordinario's open strings carry
+  `InstrumentDef::pontOrdTuneCents` (fitted to the cellist's +0.7 cents near the
+  bridge) and the viola's glassy kind `glassyDepth` 0.7; Phase 12 is done.
 - **mdw Vienna (outside the repo, never commit the archives):** Lampis,
   Chatziioannou, Mayer, "A collection of bowed responses of cello strings",
   parts 1–8, Zenodo, **CC BY 4.0, cleared by the owner (December 2026)**: may
