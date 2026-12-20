@@ -127,6 +127,7 @@ struct StringModel : Synth {
   Param player, timingSpread, tuningSpread, vibVariation, habitVariation;
   Param releaseRing, wander, pitchWander, stringColour, bodyFit;
   Param poly;
+  Param polyLoad;
 
   void defineParams(ParamBuilder& b) override {
     instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola", "Double Bass"}).group("Instrument");
@@ -214,6 +215,10 @@ struct StringModel : Synth {
     // Polyphony (docs/MODEL.md "Poly"): Solo is one player (slurs, double
     // stops, rolled chords); Poly gives each key its own player, up to kPoly.
     poly = b.add("chord.poly").name("Polyphony").choices({"Solo", "Poly"}).def(0).group("Bow");
+    // Poly's processing load (docs/MODEL.md "Poly"): Light shares one body
+    // radiation among the players and keeps players 2-4's untouched strings
+    // still (no sympathetic ringing of their own).
+    polyLoad = b.add("chord.polyLoad").name("Poly Load").choices({"Full", "Light"}).def(0).group("Bow");
   }
 
   // The key check (checkKeys): the engine tells the page when a rule about
@@ -294,6 +299,8 @@ struct StringModel : Synth {
     polyOn_ = polyRun_ = false;
     polyNow_ = 0;
     decayFadeLen_ = std::max(1, static_cast<int>(kDecayedFade * sr_));
+    for (int k = 0; k < sm::kInstrumentCount; ++k)
+      peakHpA_[k] = std::exp(-2.f * 3.14159265f * sm::instrumentDef(k).radiationLowCut / static_cast<float>(sr_));
     cur_ = 0;
     old_ = -1;
     fade_ = 0;
@@ -634,6 +641,8 @@ struct StringModel : Synth {
     // Polyphony: switching stops the held notes (as the Instrument switch
     // does); the players' strings ring on. Poly's loop runs while Poly is on
     // or an extra player still sounds, so Solo runs exactly as before.
+    polyLight_ = ctx.choice(polyLoad) == 1;
+    for (auto& x : extra_) x.inst.setSympathy(!polyLight_);
     const bool wantPoly = ctx.choice(poly) == 1;
     if (wantPoly != polyOn_) {
       polyOn_ = wantPoly;
@@ -998,6 +1007,9 @@ struct StringModel : Synth {
     int below = 0;                        // samples its note has been kDecayedDb under its peak, released
     int fade = -1;                        // samples into its fade to sleep (-1: none)
     float traits[5] = {};                 // style: vibrato rate, width, three habits (as a Player's)
+    bool shareRad = false;                // plays through player 0's radiation (Poly Load Light, set at its note-on)
+    float hpX = 0.f, hpY = 0.f, hpX2 = 0.f, hpY2 = 0.f;  // its force above the body's low cut, two poles (its level while sharing)
+    int radTail = 0;                      // samples left of its own radiation ringing out (after it began sharing)
     float tuneLean = 0.f;
     uint32_t rng = 1;
   };
@@ -1007,6 +1019,8 @@ struct StringModel : Synth {
   sm::PerformerControls polyPc_[kPoly];  // players 1..3's controls (player 0 plays pc_)
   bool polyOn_ = false;   // Polyphony is Poly
   bool polyRun_ = false;  // Poly's loop runs (Poly, or an extra player still sounds)
+  bool polyLight_ = false;  // Poly Load is Light
+  float peakHpA_[sm::kInstrumentCount] = {};  // per instrument: a one-pole high-pass's coefficient at its radiation's low cut
   int64_t polyNow_ = 0;   // the sample being played (for the players' press and release times)
   int decayFadeLen_ = 960;  // samples: a died-away player's fade to sleep (kDecayedFade)
 
@@ -1022,9 +1036,12 @@ struct StringModel : Synth {
   // One sample of a player's bridge force through its own radiation (play()'s
   // Modelled branch, per player).
   void radiate(int s, float force, float& l, float& r, float& ra, float& rb) {
+    radOf(s).process(force * radGain(s), l, r, ra, rb);
+  }
+  float radGain(int s) const {
     const int k = defOf(s);
     const sm::InstrumentDef& d = body_[k].inst.def();
-    radOf(s).process(force * (body_[k].alt && d.altFit ? d.altFit->radiationGain : d.radiationGain), l, r, ra, rb);
+    return body_[k].alt && d.altFit ? d.altFit->radiationGain : d.radiationGain;
   }
   // An extra player not of the current type (an Instrument switch, or
   // never set) is set to it once any fade is over: one a block, so the work
@@ -1044,6 +1061,7 @@ struct StringModel : Synth {
       x.pending = false;
       slot_[s].asleep = true;
       slot_[s].last = -1;
+      slot_[s].radTail = 0;
       return;
     }
   }
@@ -1118,6 +1136,12 @@ struct StringModel : Synth {
       if (s == 0) pc_.noteCents = noteError();
       else polyPc_[s].noteCents = slotNoteError(s);
       p.noteOn(n, e.vel, pcOf(s));
+      // Poly Load, from this note: Light plays an extra player through player
+      // 0's radiation, its own ringing out what it had (kSwitchTail).
+      if (s > 0 && st.shareRad != polyLight_) {
+        st.radTail = polyLight_ && !st.asleep ? tailLen_ : 0;
+        st.shareRad = polyLight_;
+      }
       // Zone gain, per player: at once for a player at rest, ramped otherwise.
       st.gain = e.gain >= 0.f ? e.gain : 1.f;
       if (st.asleep) st.gainNow = st.gain;
@@ -1159,20 +1183,32 @@ struct StringModel : Synth {
       bendSmooth_ += (pitchBend_ - bendSmooth_) * 0.004f;
       pc_.bend = bendSmooth_ * bendSt;
       for (int s = 1; s < kPoly; ++s) polyPc_[s].bend = pc_.bend;
+      // Poly Load Light (latched per player at its note-on): the sharing
+      // players and player 0 play through player 0's radiation, once.
+      bool sharing = false, sharerAwake = false;
+      for (int s = 1; s < kPoly; ++s)
+        if (slot_[s].shareRad) {
+          sharing = true;
+          sharerAwake = sharerAwake || !slot_[s].asleep;
+        }
       if (radTick_ == 0) {
         muteSmooth_ += (muteTarget - muteSmooth_) * 0.18f;
         if (std::fabs(muteTarget - muteSmooth_) < 1e-3f) muteSmooth_ = muteTarget;
         ic_.mute = muteSmooth_;
         rs.mute = muteSmooth_;
-        for (int s = 0; s < kPoly; ++s)
-          if (!slot_[s].asleep && defOf(s) >= 0) radOf(s).control(swayed(rs, inst(s).performer()));
+        for (int s = 0; s < kPoly; ++s) {
+          const Slot& st = slot_[s];
+          if (defOf(s) < 0) continue;
+          const bool run = s == 0 ? !st.asleep || sharerAwake : st.shareRad ? st.radTail > 0 : !st.asleep;
+          if (run) radOf(s).control(swayed(rs, inst(s).performer()));
+        }
         if (ob && slot_[0].oldOn) ob->radiation().control(swayed(rs, ob->inst.performer()));
       }
       radTick_ = (radTick_ + 1) & 15;
       float cutGain = 1.f;
       if (cut_ >= 0) cutGain = 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(cut_) / static_cast<float>(cutLen_));
-      float l = 0.f, r = 0.f, fa = 0.f, fb = 0.f, sum = 0.f, oldSum = 0.f;
-      bool any = false;
+      float l = 0.f, r = 0.f, fa = 0.f, fb = 0.f, sum = 0.f, oldSum = 0.f, shared = 0.f;
+      bool any = false, sharedOn = false;
       for (int s = 0; s < kPoly; ++s) {
         Slot& st = slot_[s];
         Extra* x = s > 0 ? &extra_[s - 1] : nullptr;
@@ -1190,7 +1226,20 @@ struct StringModel : Synth {
           if (x && x->switchFade >= 0)
             f *= 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(x->switchFade) / static_cast<float>(fadeLen_));
           float pk;
-          if (mode == 3) {
+          if (mode == 3 && sharing && (s == 0 || st.shareRad)) {
+            shared += f * radGain(s);
+            sharedOn = true;
+            // Its level (for its sleep) without a radiation of its own: the
+            // force above the body's low cut, where the radiation passes it
+            // (else a low open string's strong fundamental in the force, which
+            // the body hardly radiates, keeps it awake much longer).
+            const float a = peakHpA_[defOf(s)];
+            st.hpY = a * (st.hpY + f - st.hpX);
+            st.hpX = f;
+            st.hpY2 = a * (st.hpY2 + st.hpY - st.hpX2);
+            st.hpX2 = st.hpY;
+            pk = std::fabs(st.hpY2);
+          } else if (mode == 3) {
             float sl = 0.f, sr = 0.f, sa = 0.f, sb = 0.f;
             radiate(s, f, sl, sr, sa, sb);
             l += sl, r += sr, fa += sa, fb += sb;
@@ -1214,11 +1263,23 @@ struct StringModel : Synth {
             // Its strings to rest and its radiation with them; it sleeps, its
             // performer carrying on.
             inst(s).silence();
-            radOf(s).reset();
+            // (a radiation others play through rings on: Poly Load Light)
+            if (!(s == 0 ? sharing : st.shareRad)) radOf(s).reset();
             st.asleep = true;
             st.fade = -1;
             st.below = st.quiet = 0;
+            st.hpX = st.hpY = st.hpX2 = st.hpY2 = 0.f;
           }
+        }
+        if (x && st.radTail > 0) {
+          // Its own radiation rings out what it had (it plays through player
+          // 0's now).
+          if (mode == 3) {
+            float sl = 0.f, sr = 0.f, sa = 0.f, sb = 0.f;
+            radOf(s).process(0.f, sl, sr, sa, sb);
+            l += sl, r += sr, fa += sa, fb += sb;
+          }
+          if (--st.radTail == 0) radOf(s).reset();
         }
         if (s == 0 && ob && st.oldOn) {
           // Player 0's old instrument (body_): the force fades (a raised
@@ -1238,6 +1299,11 @@ struct StringModel : Synth {
         }
       }
       if (any) asleep_ = false;
+      if (sharedOn) {
+        float sl = 0.f, sr = 0.f, sa = 0.f, sb = 0.f;
+        radOf(0).process(shared, sl, sr, sa, sb);
+        l += sl, r += sr, fa += sa, fb += sb;
+      }
       if (mode != 3) {
         // The Library Mic and the Pickup take every player's sum (an extra
         // player fading out of the old type plays through the new type's:
@@ -1287,7 +1353,7 @@ struct StringModel : Synth {
 #ifndef SM_NO_SLEEP
       if (st.quiet >= static_cast<int>(kSleepAfter * sr_)) st.asleep = true;
 #endif
-      if (s > 0 && (!st.asleep || st.oldOn)) extrasAsleep = false;
+      if (s > 0 && (!st.asleep || st.oldOn || st.radTail > 0)) extrasAsleep = false;
     }
     if (!polyOn_ && extrasAsleep && !slot_[0].oldOn) {
       polyRun_ = false;
@@ -1301,7 +1367,7 @@ struct StringModel : Synth {
     float peak = 0.f;
     for (int i = 0; i < io.frames; ++i) peak = std::max(peak, std::max(std::fabs(io.left[i]), std::fabs(io.right[i])));
     bool all = true;
-    for (const Slot& st : slot_) all = all && st.asleep && !st.oldOn;
+    for (const Slot& st : slot_) all = all && st.asleep && !st.oldOn && st.radTail == 0;
     const bool quiet = all && peak < kSleepLevel && keys_.downCount() == 0 && old_ < 0 && cut_ < 0 && queued_ == 0;
     quiet_ = quiet ? quiet_ + io.frames : 0;
 #ifndef SM_NO_SLEEP

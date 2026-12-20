@@ -48,6 +48,7 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <utility>
 #include <cstdint>
 #include <vector>
 #include "Simd.h"
@@ -149,6 +150,7 @@ class Radiation {
     tHz_.assign(targetHz, targetHz + targetCount);
     tDb_.assign(targetDb, targetDb + targetCount);
     buildModes(seed);
+    levelsValid_ = false;
     settings_ = RadiationSettings{};
     settings_.hillHz = baseHillHz;
     micGeometry(settings_);  // the calibration is at the default place
@@ -168,12 +170,13 @@ class Radiation {
     // with silent modes) so it vectorises.
     voiceNow_ = 0.f;
     const std::size_t n = (modes_.size() + 3) & ~std::size_t(3);
-    for (auto* v : {&b0_, &a1_, &a2_, &s1_, &s2_, &rl_, &rr_, &ra_, &rb_}) v->assign(n, 0.f);
+    for (auto* v : {&b0_, &a1_, &a2_, &s1_, &s2_, &rl_, &rr_, &ra_, &rb_, &tl_, &tr_, &ta_, &tb_}) v->assign(n, 0.f);
     for (std::size_t k = 0; k < modes_.size(); ++k) {
       b0_[k] = modes_[k].b0;
       a1_[k] = modes_[k].a1;
       a2_[k] = modes_[k].a2;
     }
+    syncTargets();
     syncResidues();
     reset();
   }
@@ -198,6 +201,7 @@ class Radiation {
       if (!s.sameMic(settings_)) micPending_ = true;
       settings_ = s;
       applySettings(s, false);
+      syncTargets();
     }
     // Moving the mic re-evaluates every mode's pattern (~80k multiply-adds):
     // at most every kMicEvery control ticks; the residues glide meanwhile.
@@ -206,13 +210,12 @@ class Radiation {
       micPending_ = false;
       micGeometry(settings_);
       applySettings(settings_, false);
+      syncTargets();
     }
-    for (auto& m : modes_) {
-      m.rl += (m.tl - m.rl) * kGlide;
-      m.rr += (m.tr - m.rr) * kGlide;
-      m.ra += (m.ta - m.ra) * kGlide;
-      m.rb += (m.tb - m.rb) * kGlide;
-    }
+    // The residues glide to their targets, in the audio loop's arrays (four
+    // at a time where the compiler can); once a whole pass moves none (they sit
+    // at the float they converge to), they rest until the targets move.
+    if (gliding_) gliding_ = glide();
     directNow_ += (direct_ / directRef_ - directNow_) * kGlide;
     if (shape_.backDb != 0.f && (shelfNowL_ != shelfWantL_ || shelfNowR_ != shelfWantR_)) {
       shelfNowL_ += (shelfWantL_ - shelfNowL_) * kGlide;
@@ -222,7 +225,6 @@ class Radiation {
       setShelf(shelfL_, shelfNowL_);
       setShelf(shelfR_, shelfNowR_);
     }
-    syncResidues();
     // Voice moves the modes themselves: glide, recomputing their filters.
     if (voiceNow_ != settings_.voice) {
       voiceNow_ += (settings_.voice - voiceNow_) * kGlide;
@@ -291,6 +293,7 @@ class Radiation {
     micPending_ = false;
     directNow_ = direct_ / directRef_;
     snapShelves();
+    syncTargets();
     syncResidues();
   }
   // Labs: the residue of mode k toward a unit direction (pattern only, no level).
@@ -310,7 +313,7 @@ class Radiation {
       m.b0 = b0_[k];
       m.a1 = a1_[k];
       m.a2 = a2_[k];
-      const float res = ch == 0 ? m.rl : ch == 1 ? m.rr : ch == 2 ? m.ra : m.rb;
+      const float res = ch == 0 ? rl_[k] : ch == 1 ? rr_[k] : ch == 2 ? ra_[k] : rb_[k];
       sum += static_cast<double>(res) * modeResponse(m, hz);
     }
     for (const auto& h : hp_) sum *= h.response(hz, fs_);
@@ -371,6 +374,7 @@ class Radiation {
     float blend = 0.f;                 // 0 below 600 Hz (monopole) .. 1 above 1.2 kHz (pattern)
     float envNorm = 1.f;               // 1 / rms of the overall shape over the sphere
     float tl = 0, tr = 0, rl = 0, rr = 0;
+    float an = 0;                      // its level x norm_ (applySettings, before the mics' patterns)
   };
   static constexpr float kGlide = 0.06f;
   static constexpr float kHighDensity = 48.f;
@@ -795,6 +799,7 @@ class Radiation {
       peak = std::max(peak, std::abs(L) * std::sqrt(shL[g]));
     }
     norm_ = 1.f / std::max(peak, 1e-9f);
+    levelsValid_ = false;
   }
 
   // Bridge hill as a 2nd-order resonance shape (KB §5.3), |H| at hz.
@@ -803,11 +808,36 @@ class Radiation {
     return (x / q) / std::sqrt((1.f - x * x) * (1.f - x * x) + (x / q) * (x / q));
   }
 
+  // The settings that set the modes' levels (all but the mic pair's place).
+  static bool sameLevels(const RadiationSettings& a, const RadiationSettings& b) {
+    return a.hillHz == b.hillHz && a.mute == b.mute && a.resonance == b.resonance && a.a0 == b.a0 && a.nasal == b.nasal &&
+           a.brilliance == b.brilliance && a.softness == b.softness && a.voice == b.voice;
+  }
   void applySettings(const RadiationSettings& s, bool snap) {
     // Mute: adds mass to the bridge, moving the hill down (to ~65%) and
     // cutting the highs (KB §11.2 "Mute") [T].
     const float hill = s.hillHz * (1.f - 0.35f * s.mute);
+    // The levels (a dozen pow()s a mode) move only with the body controls; a
+    // moved mic (Tone Wander's sway, a few times a second) needs only the
+    // patterns (bit-identical: the same products).
+    const bool levels = !levelsValid_ || !sameLevels(s, levelKey_);
+    levelsValid_ = true;
+    levelKey_ = s;
+    gliding_ = true;
     for (auto& m : modes_) {
+      if (!levels) {
+        m.tl = m.an * m.gl;
+        m.tr = m.an * m.gr;
+        m.ta = m.an * ((1.f - m.blend) + m.blend * m.sa);
+        m.tb = m.an * ((1.f - m.blend) + m.blend * m.sb);
+        if (snap) {
+          m.rl = m.tl;
+          m.rr = m.tr;
+          m.ra = m.ta;
+          m.rb = m.tb;
+        }
+        continue;
+      }
       float a = m.amp + (m.ampSmooth - m.amp) * (1.f - s.resonance) * (m.hz < 1200.f ? 1.f : 0.f);
       // Move the hill: the ratio of the new hill shape to the measured one,
       // normalised so frequencies well below the hill don't move, limited to
@@ -826,11 +856,12 @@ class Radiation {
                        s.brilliance * bump(hz, hill, 0.4f) - s.softness * soft;
       a *= std::pow(10.f, db / 20.f);
       // Each mic's own residue (its direction; the pair's spacing is the width).
-      m.tl = a * norm_ * m.gl;
-      m.tr = a * norm_ * m.gr;
+      m.an = a * norm_;
+      m.tl = m.an * m.gl;
+      m.tr = m.an * m.gr;
       // The room: the same level, a random sign (blended like the patterns).
-      m.ta = a * norm_ * ((1.f - m.blend) + m.blend * m.sa);
-      m.tb = a * norm_ * ((1.f - m.blend) + m.blend * m.sb);
+      m.ta = m.an * ((1.f - m.blend) + m.blend * m.sa);
+      m.tb = m.an * ((1.f - m.blend) + m.blend * m.sb);
       if (snap) {
         m.rl = m.tl;
         m.rr = m.tr;
@@ -840,6 +871,32 @@ class Radiation {
     }
   }
 
+  // The targets into the glide's arrays (after applySettings).
+  void syncTargets() {
+    for (std::size_t k = 0; k < modes_.size() && k < tl_.size(); ++k) {
+      tl_[k] = modes_[k].tl;
+      tr_[k] = modes_[k].tr;
+      ta_[k] = modes_[k].ta;
+      tb_[k] = modes_[k].tb;
+    }
+  }
+  // One control tick of the residues' glide (the residues live in rl_..rb_;
+  // syncResidues sets them from the modes when snapped). Returns whether any
+  // moved.
+  bool glide() {
+    int moved = 0;
+    for (auto [r, t] : {std::pair{&rl_, &tl_}, std::pair{&rr_, &tr_}, std::pair{&ra_, &ta_}, std::pair{&rb_, &tb_}}) {
+      float* __restrict rv = r->data();
+      const float* __restrict tv = t->data();
+      const std::size_t n = r->size();
+      for (std::size_t k = 0; k < n; ++k) {
+        const float o = rv[k], v = o + (tv[k] - o) * kGlide;
+        moved |= v != o;
+        rv[k] = v;
+      }
+    }
+    return moved != 0;
+  }
   void syncResidues() {
     for (std::size_t k = 0; k < modes_.size() && k < rl_.size(); ++k) {
       rl_[k] = modes_[k].rl;
@@ -864,8 +921,13 @@ class Radiation {
   float yL_[kMaxOrder1 * kMaxOrder1]{}, yR_[kMaxOrder1 * kMaxOrder1]{};
   bool micPending_ = false;
   int micTick_ = 0;
+  // applySettings' levels are for levelKey_ (levelsValid_); gliding_: the
+  // residues haven't settled on their targets.
+  bool levelsValid_ = false, gliding_ = true;
+  RadiationSettings levelKey_;
   std::vector<Mode> modes_;
-  std::vector<float> b0_, a1_, a2_, s1_, s2_, rl_, rr_, ra_, rb_;  // audio-loop copies (SoA)
+  std::vector<float> b0_, a1_, a2_, s1_, s2_, rl_, rr_, ra_, rb_;  // audio-loop copies (SoA); rl_..rb_ glide (control)
+  std::vector<float> tl_, tr_, ta_, tb_;                           // the residues' targets (syncTargets)
   float direct_ = 1.f, directRef_ = 1.f, directNow_ = 1.f;  // the direct sound's 1/r gain (re the reference)
   static constexpr int kLowCutSections = 3;    // order 6
   static constexpr double kLowCutRipple = 0.5;  // dB

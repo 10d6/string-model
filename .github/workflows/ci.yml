@@ -91,6 +91,8 @@ jobs:
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap chord.poly=1
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 chord.poly=1 instrument=1
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 8 --multi multis/duo.json room.mix=0 chord.poly=1
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 5 --mode overlap chord.poly=1 chord.polyLoad=1
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 8 chord.poly=1 chord.polyLoad=1 instrument=1
           # Melody: a tune over the keys played as a bass, an octave up as the kit advises.
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap sk.counter=3 sk.transpose=12 sk.scale=1
       - name: Upload renders

@@ -184,6 +184,45 @@ player of its own, up to four (`kPoly`), as a small section plays divisi.
   type per player 234–294; four runs). On GitHub's runners the browser
   test's first chord took 655–854 ms before Poly and 1053–1500+ ms with
   every type per player.
+- **Poly Load** (`chord.polyLoad`: Full / Light; the Chords panel, Poly
+  only). Full is the above, unchanged. Light takes two things away, each a
+  player's own, for less processing:
+  - **One body for all.** The players play through player 0's radiation
+    (Modelled output), so it runs once instead of four times, swaying with
+    player 0 (Tone Wander). The Library Mic and the Pickup already took the
+    players' sum, so there Light saves only the second part. A sharing
+    player's level, for its sleep, is its force through a two-pole high-pass
+    at the body's low cut (`peakHpA_`), standing in for its radiated level.
+  - **No sympathy in players 1-3** (`Instrument::setSympathy`): the bridge's
+    motion no longer wakes a resting string, so each runs only the strings it
+    plays; a string it left rings on. Player 0 keeps its sympathetic ringing.
+
+  It takes effect at each player's next note (`Slot::shareRad`): a player
+  that starts sharing lets its own radiation ring out over `kSwitchTail`
+  with no input (`radTail`), so turning it on or off mid-passage doesn't
+  click (checked by toggling it every 0.7 s through the strict stress test
+  and four scenarios: the largest second difference stays as Full's).
+  Measured (workspace, best of 5 natively, of 3 in the browser):
+
+  | | Before (#90) | Full | Light |
+  |---|---|---|---|
+  | Chorale, native | 7.9× real time | 9.2× | 11.3× |
+  | Cello chorale, native | 6.1× | 6.8× | 9.3× |
+  | `poly-steal`, native | 10.1× | 11.6× | 14.8× |
+  | Chorale, browser | 4.6× | 5.0× | 5.9× |
+  | Cello chorale, browser | 3.4× | 3.8× | 4.6× |
+
+  (Full's gain is the control-rate work, bit-identical: "Speed" below.) Of
+  Light's natively: the shared body 9.2× → 10.5× (cello 6.8× → 8.4×), no
+  sympathy the rest. What it sounds like: another take of the same section.
+  Against Full, per 200 ms window over the Poly scenarios, the level's 90th
+  percentile difference is 0.3-3.7 dB and the spectral centroid's 2-28%, the
+  same range as Full against Full with Player 2 (0.9-3.5 dB, 8-28%); no
+  direction beyond a slightly louder sum (median +0.03 to +0.22 dB per window;
+  centroid median −0.9% to +0.7%). Its released players can ring up to ~0.5 s
+  longer before they sleep (the chorale's open G: the high-passed force keeps
+  more of a low open string's fundamental than the body radiates), 60 dB
+  under their peak. `tests/poly-light.json` is the chorale in Light.
 - Tests: `poly-cello.json` (the chorale on the cello, an octave down: its
   extra players are set to the cello in the first blocks, under `--check`'s
   allocation check; every chord note within 12 dB of the loudest),
@@ -306,6 +345,25 @@ every `--check` render and the browser's cello render bit-identical:
 | Trio multi, 3 parts playing | 3.8× | 5.3× |
 | Browser, chord | 5.7× | 8.4× |
 | Browser, cello | 5.1× | 8.3× |
+
+**Control rate** (2026-12-20, the Poly Load PR). Most of each 16-sample
+control tick is recomputed from inputs that haven't moved, and Poly runs four
+instruments' worth: callgrind put a quarter of the Poly chorale there. Now,
+each the same arithmetic, so every render is bit-identical:
+
+- `BowedString::setGeometry` recomputes its loss shelves, their delays
+  (`atan2`) and the torsion's corner only when the pitch, the stop, the
+  slide, Release Ring or the touch has moved (open strings, the vertical
+  polarisations and a note without vibrato repeat them): 9.3% → 2.1% of the
+  chorale.
+- `Radiation::applySettings` keeps each mode's level (`Mode::an`, a dozen
+  `pow`s) until a body control moves; a moved mic (Tone Wander's sway, a few
+  times a second per player) recomputes only the patterns' products.
+- The residues glide in the audio loop's arrays (`glide`, vectorised), and
+  rest once a whole pass moves none of them, until the targets move.
+
+The Poly chorale: 7.9× → 9.2× real time natively, 4.6× → 5.0× in the
+browser.
 
 Where a playing voice's time goes now (callgrind, the cello, room off):
 the strings ~35% (delay reads half of it), the bridge and the body ~9%

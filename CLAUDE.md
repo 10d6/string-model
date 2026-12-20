@@ -231,6 +231,9 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   Solo must stay bit-identical (its loop is untouched; Poly's runs in
   `polyLoop`). After changing it, replay the test scenarios with
   `chord.poly=1` on the strict build and run the Poly stress lines in CI.
+  Poly Load (`chord.polyLoad`) Full must stay bit-identical too; Light
+  (one shared radiation, no sympathy in players 1-3) is replayed with
+  `chord.polyLoad=1` as well.
 - **Players** (docs/MODEL.md "Players"): Player 1 must stay bit-identical
   (every Player effect is skipped for it). Others are seeded by their number
   and may be late: the instrument's queue holds absolute due times (`due_`)
