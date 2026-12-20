@@ -658,6 +658,53 @@ the same spectral test):
   still: light-force notes take seconds to settle. `LAB_SECONDS` sets the
   stroke.
 
+### Ponticello Style and the speed trade (Phase 12.2, December 2026)
+
+`tools/ponticello.py --goodsounds --style 0` (Ordinario) against the
+Good-sounds cellist, means over the four open strings, recording / synth:
+
+| ponticello − middle | level | fundamental | partials 5–10 | partials 15–30 | centroid |
+|---|---|---|---|---|---|
+| p | +2.4 / +4.0 | −10.1 / −0.9 | −1.1 / +0.2 | +3.2 / +2.1 | +0.5 / +0.2 |
+| mf | +3.1 / +4.0 | −0.7 / −0.8 | −0.1 / +0.2 | −0.2 / +2.6 | +0.1 / +0.3 |
+| f | +4.3 / +3.9 | −0.8 / −0.7 | −0.1 / +0.2 | +2.1 / +2.3 | +0.2 / +0.3 |
+
+(Before 12.2, at mf: level −3.2, fundamental −14.8, centroid +2.7.) At p the
+cellist collapsed (the glassy kind) and Ordinario doesn't, by design: that is
+Glassy's p.
+
+Tasto − middle, the same recordings (since 12.2 for every Style):
+
+| | level | partials 15–30 | centroid |
+|---|---|---|---|
+| p | −2.2 / −4.3 | −0.2 / −3.9 | −0.1 / −0.2 |
+| mf | −2.7 / −4.1 | 0.0 / −4.6 | 0.0 / −0.2 |
+| f | −4.7 / −4.4 | +1.8 / −3.8 | +0.1 / −0.2 |
+
+(Before 12.2: level −7.5 to −10, partials 15–30 −3 to −9.) The remaining
+dullness on top is the string's own at the larger β.
+
+Ordinario on four open strings and one note above, per instrument, at
+dynamics 0.25 / 0.55 / 0.85 (`ponticello.py --style 0 --instrument ...`):
+no note slips twice per period (the fundamental within 3 dB of contact 0's)
+or turns raucous (harmonic-to-noise under 12 dB) with the per-string shares
+in MODEL.md, except the viola C at ff (3.5 dB; its middle is already rough
+there, 9.7). Level re the middle +2 to +4.4 dB, but the violin E at ff
+(−0.6, −3.5: its share is the smallest) and the viola A's upper note at ff
+(−0.5). Tasto, every instrument: −2.4 to −5.1 dB, none raucous (the bass at
+pp less, +0.1 to −3).
+
+Glassy (the default) is unchanged bit for bit, so its 12.1 numbers stand
+(violin pp: the fundamental too deep, too little noise; the cello C at p
+too shallow). Its depth waits on 12.3 (the string's noise near the bridge)
+and 12.4 (the string's floor, which doesn't follow bow speed): fitting the
+performer to the model's wrong floor first would have to be undone.
+
+`--check`: only the two tasto presets differ from the base (Dark and Warm,
+Sul Tasto); `tests/ponticello-ordinario{,-cello}.json` play Ordinario across
+each instrument's strings at three velocities. Stress (40 passages per
+instrument, Ordinario at contact 0.9; Style 0.5 at 0.7): every note stops.
+
 ## Techniques
 
 - **Measure through the synth, not only the labs.** The harmonics were in

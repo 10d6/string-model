@@ -189,6 +189,13 @@ struct InstrumentDef {
   // mf (Instrument, "Force-dependent brightness"), fitted to the violin's
   // VSCO p/f takes [T]; the other instruments keep it unless measured.
   float tiltDb = 5.f;
+  // Ponticello Style's ordinario kind (Performer::pontForceOct): the share of the
+  // players' line's force rise toward the bridge, per string (lowest first). The
+  // line keeps the cello's strings in Helmholtz motion near the bridge (its
+  // windows are wide there); the violin's, viola's and bass's upper strings turn
+  // raucous on it at ff and hold with less, and less still lets the lower ones
+  // slip twice per period at mf [T: tools/ponticello.py --style 0, Phase 12.2].
+  float pontOrdLine[4] = {1.f, 1.f, 1.f, 1.f};
   // Each string's own colour (dB per octave band at 125, 250, 500, 1000,
   // 2000, 4000, 8000 Hz; strings from the lowest): the string's radiation
   // residual against recordings less the mean of the strings', where two

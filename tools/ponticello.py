@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Sul ponticello through the synth.
 
-Default: held notes at Contact Point 0 / 0.5 / 0.85 (the preset) / 1, per dynamic. Reports, per contact point:
+Default: held notes at Contact Point 0 / 0.5 / 0.85 (the preset) / 1 / -0.85 (tasto), per dynamic (--instrument violin / cello /
+viola / bass: four open strings and one note above). Reports, per contact point:
   lvl   level re the same note at contact 0 (dB)
   h1    the 1st partial re the whole tone (dB): multiple slipping weakens it
   dom   the strongest partial (KB §1.2, §11.2: n slips, the n-th partial)
@@ -15,6 +16,7 @@ tools/analysis/ponticello_goodsounds.py; sul_ponticello.md §3):
   --goodsounds  the cello's open strings at p / mf / f (0.35 / 0.571 / 0.681): contact -0.85 / 0 / 0.85
                 as tasto / middle / ponticello, against the Good-sounds cellist (speeds pooled; §3.1)
   --csv DIR     instrument-research's data/articulation_measurements (default: ../instrument-research/...)
+  --style S     Ponticello Style for every render (0 ordinario .. 1 glassy, the default)
 
 Use after changing the contact law (Performer::contactForceOct), the force law or friction.
   python3 tools/ponticello.py [--instrument cello] [--poppy | --goodsounds]   (RENDER=... to pick a build)"""
@@ -27,10 +29,13 @@ from evalkit import render, pitch, cents, mtof, level_db
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 args = sys.argv[1:]
-cello = "cello" in args
+INST = {"violin": 0, "cello": 1, "viola": 2, "bass": 3}
+inst = next((INST[a] for a in args if a in INST), 0)   # --instrument NAME (default: the violin)
+cello = inst == 1
 CSV = os.path.join(HERE, "..", "..", "instrument-research", "data", "articulation_measurements")
 if "--csv" in args:
     CSV = args[args.index("--csv") + 1]
+STYLE = {"bow.pontStyle": float(args[args.index("--style") + 1])} if "--style" in args else {}
 HOLD, GAP = 2.2, 0.4
 BAND = (50.0, 10000.0)
 
@@ -89,7 +94,7 @@ def notes(ns, params, hold=3.0, gap=0.6):
     for n in ns:
         ev += [{"t": t, "on": n, "vel": 80}, {"t": t + hold, "off": n}]
         t += hold + gap
-    base = {"room.mix": 0, "vib.depth": 0, "finger.style": 0, "finger.avoidOpen": 0, "bow.velSens": 0}
+    base = {"room.mix": 0, "vib.depth": 0, "finger.style": 0, "finger.avoidOpen": 0, "bow.velSens": 0, **STYLE}
     sr, x = render({"patch": "init", "length": t + 0.5, "params": {**base, **params}, "events": ev})
     return sr, [x[int(i * (hold + gap) * sr):int((i * (hold + gap) + hold) * sr)] for i in range(len(ns))]
 
@@ -144,16 +149,17 @@ def goodsounds():
                 y = [syn[(s, d, pos)][k] - syn[(s, d, "middle")][k] for k, _ in KEYS]
                 print(f"  {s} {d:3s} " + "".join(f"{a:+7.1f} /{b:+6.1f} " for a, b in zip(r, y)))
         print("  (each cell: recording / synth)")
-    print("Means over strings, by dynamic (recording / synth), ponticello - middle:")
-    for d in DYN:
-        r = [np.mean([np.mean([float(x[k]) for x in rec[(s, d, 'ponticello')]]) - np.mean([float(x[k]) for x in rec[(s, d, 'middle')]]) for s in "CGDA"]) for k, _ in KEYS]
-        y = [np.mean([syn[(s, d, 'ponticello')][k] - syn[(s, d, 'middle')][k] for s in "CGDA"]) for k, _ in KEYS]
-        print(f"  {d:3s} " + "  ".join(f"{name} {a:+.1f}/{b:+.1f}" for (_, name), a, b in zip(KEYS, r, y)))
+    for pos in ("ponticello", "tasto"):
+        print(f"Means over strings, by dynamic (recording / synth), {pos} - middle:")
+        for d in DYN:
+            r = [np.mean([np.mean([float(x[k]) for x in rec[(s, d, pos)]]) - np.mean([float(x[k]) for x in rec[(s, d, 'middle')]]) for s in "CGDA"]) for k, _ in KEYS]
+            y = [np.mean([syn[(s, d, pos)][k] - syn[(s, d, 'middle')][k] for s in "CGDA"]) for k, _ in KEYS]
+            print(f"  {d:3s} " + "  ".join(f"{name} {a:+.1f}/{b:+.1f}" for (_, name), a, b in zip(KEYS, r, y)))
 
 
 def default():
-    NOTES = (36, 43, 50, 57, 64) if cello else (55, 62, 69, 76, 83)
-    CONTACTS = (0.0, 0.5, 0.85, 1.0)
+    NOTES = {0: (55, 62, 69, 76, 83), 1: (36, 43, 50, 57, 64), 2: (48, 55, 62, 69, 76), 3: (28, 33, 38, 43, 50)}[inst]
+    CONTACTS = (0.0, 0.5, 0.85, 1.0, -0.85)   # levels re the first (contact 0); -0.85: sul tasto
     for dyn in (0.25, 0.55, 0.85):
         print(f"dynamics {dyn}")
         ref = {}
@@ -164,7 +170,7 @@ def default():
                 t += HOLD + GAP
             sr, x = render({"patch": "init", "length": t + 0.5,
                             "params": {"room.mix": 0, "vib.depth": 0, "finger.style": 0, "finger.avoidOpen": 0,
-                                       "bow.dynamics": dyn, "bow.contact": c, "instrument": 1 if cello else 0},
+                                       "bow.dynamics": dyn, "bow.contact": c, "instrument": inst, **STYLE},
                             "events": ev})
             row = []
             for i, n in enumerate(NOTES):

@@ -96,6 +96,13 @@ inline const InstrumentDef& violin() {
     // The held tone's bow noise (BowNoise.h), as the cello's, viola's and bass's.
     v.bowNoise = &violinBowNoise();
     v.bowNoiseTrimDb = 22.f;
+    // Ponticello Style's ordinario kind (InstrumentDef::pontOrdLine): under the players'
+    // line near the bridge; the E least (B5 raucous at ff above 0.3; the G slips twice
+    // per period at mf under 0.45) (tools/ponticello.py --style 0) [T].
+    v.pontOrdLine[0] = 0.55f;
+    v.pontOrdLine[1] = 0.55f;
+    v.pontOrdLine[2] = 0.55f;
+    v.pontOrdLine[3] = 0.3f;
     return v;
   }();
   return d;

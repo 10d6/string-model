@@ -93,7 +93,8 @@ voice on their channel (§4).
 - **Linked controls** (API.md §5b "Linked controls", `synth.json` `links`):
   one knob for a control in every voice, on the multi's Link bar.
   Articulation, Attack Swell, Dynamics, Vibrato Delay, Legato Slurs,
-  Contact Point (sul tasto to sul ponticello), Polyphony and Poly Load, all
+  Contact Point (sul tasto to sul ponticello), Polyphony, Poly Load and
+  Ponticello Style, all
   on the bar when Link is first turned on. Linking is absolute: turning it on gives every voice the
   selected voice's values, so a pizzicato bass and a bowed violin both take
   the selected one's articulation until a voice is unlinked (its dot on the
@@ -1668,6 +1669,29 @@ What this shows:
   gritty kind. The brightness tilt follows the same force law, and the open
   strings' bow allowance falls to nothing by c = 0.9 (the light bow hardly
   flattens them).
+- **Ponticello Style** (`bow.pontStyle`, Phase 12.2; pont doc §1, §3.1, §4)
+  chooses which of two sounds the bridge side makes. **Glassy** (1, the
+  default) is the law above, unchanged bit for bit. **Ordinario** (0) is what
+  the Good-sounds cellist played at mf and f: Helmholtz motion near the bridge,
+  louder, the same colour. Its force stays on the players' line at the moved
+  β, a share of the line's rise per string (`InstrumentDef::pontOrdLine`:
+  cello 1; bass E, A 1, D, G 0.55; violin G, D, A 0.55, E 0.3; viola C 0.4,
+  G, D 0.55, A 0.7): the line held the cello but turned the other instruments'
+  upper strings raucous at ff, and less let the lower ones slip twice per
+  period at mf (`tools/ponticello.py --style 0`). Its brightness tilt and open-
+  string allowance don't follow the contact. In between, the force (in
+  octaves), the speed trade and the tilt blend linearly.
+- **The speed trade** (`Performer::contactSpeedOct`): players slow the bow
+  near the bridge and speed it over the fingerboard, so the level moves ~3–4 dB
+  per step rather than the ~7 dB of β alone (the cellist: +3.1 / +4.3 at
+  ponticello, −2.2 to −4.7 at tasto). The bow speed moves by half the
+  contact's octaves of β, the other way (2^(−0.75 c)): toward the fingerboard
+  always, toward the bridge in the ordinario kind only. It applies after the
+  long-note cap (`kLongVb`), which would otherwise undo a faster tasto bow.
+  Toward the fingerboard the tilt no longer follows the lighter force either:
+  the recordings keep the middle's colour there (it had been 5–7 dB dull above
+  the 15th partial). So Sul Tasto is louder and less dull than before 12.2
+  (−3 to −5 dB under the middle, was −7.5 to −10).
 - The force follows the players' line through the Schelleng diagram:
   F = F_ref (v_b / 0.13) (β / 0.07)^−1.39 (Z / 0.22)^1.39. F_ref = 0.35 N
   [T], trimmed from Demoucron's 0.47 N to sit mid-window in this model.

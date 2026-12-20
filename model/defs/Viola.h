@@ -219,6 +219,13 @@ inline const InstrumentDef& viola() {
                         {0.f, 0.f, 0.f, 0.9f, 0.f, -2.6f, -2.6f},
                         {0.f, 0.f, -0.4f, -0.6f, 0.f, 0.f, 0.f},
                         {0.f, 0.f, -1.8f, -1.2f, 0.f, 3.3f, 2.4f}});
+    // Ponticello Style's ordinario kind (InstrumentDef::pontOrdLine): the C lightest
+    // (raucous at ff above 0.4, slipping at mf under 0.3; its middle is rough at ff
+    // too), the A heaviest (E5 slips at mf under 0.7) (tools/ponticello.py --style 0) [T].
+    v.pontOrdLine[0] = 0.4f;
+    v.pontOrdLine[1] = 0.55f;
+    v.pontOrdLine[2] = 0.55f;
+    v.pontOrdLine[3] = 0.7f;
     return v;
   }();
   return d;

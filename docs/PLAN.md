@@ -99,8 +99,8 @@ details: [MODEL.md](MODEL.md).
 
 ## Next
 
-1. **Phase 12: sul ponticello** (below): 12.1 measures; 12.2 waits on the
-   owner's choice of control.
+1. **Phase 12: sul ponticello** (below): 12.1 measures, 12.2 Ponticello
+   Style; next 12.3 (bow width near the bridge).
 2. **Phase 11: the double bass**, PR by PR (below). The violin, cello
    (Phase 8) and viola (Phase 10) are done.
 3. **Phase 9: several players** (`docs/PLAN-multi.md`): factory multis (M6)
@@ -736,22 +736,27 @@ Each keeps contact ≤ 0 bit-identical unless it says otherwise (12.2 changes
 tasto too), and every instrument's ordinario: compare `--check` hashes with a
 base build.
 
-- **12.1 Measure** (done): `tools/ponticello.py --poppy / --goodsounds`
+- **12.1 Measure** (done, #92): `tools/ponticello.py --poppy / --goodsounds`
   (instrument-research's measures, the same maths), `tools/mdw_window.py`
   (the model's string at every robot-measured point), `string_lab`'s
   `LAB_SECONDS`; the baseline in EVALUATION.md "Sul ponticello". No sound
   changes.
-- **12.2 Two kinds of ponticello** (the owner decides the control first):
+- **12.2 Two kinds of ponticello** (done; the owner chose A):
   - A: a **Ponticello Style** parameter (Ordinario ↔ Glassy), at the end of
     `defineParams`, linkable in multis.
   - B: no new control: the dynamic chooses, as the cellist did: the force stays
     inside the narrowed window at mf–f (pont ordinario: force near the geometric
     mean of F_min and F_max at that β) and drops below its floor at p and pp.
     Loses a loud glassy sound, which scores ask for.
-  - Either way the glassy force no longer rises with bow speed (a faster bow
-    collapses more: pont doc §3.1, the mdw data), hysteresis is left to the
-    string (pont doc §1.4), and tasto is moved toward the recordings' level and
-    colour.
+  - Done: **Ponticello Style** (`bow.pontStyle`, 0 Ordinario .. 1 Glassy,
+    default 1 = the old law bit for bit); Ordinario's force a share of the
+    players' line per string (`InstrumentDef::pontOrdLine`); the speed trade
+    (the bow slower near the bridge in Ordinario, faster over the fingerboard
+    always) and a tilt that no longer follows the contact (tasto louder and
+    brighter). Hysteresis is left to the string (pont doc §1.4).
+  - Moved to 12.3/12.4: Glassy's depth (violin pp too deep, cello C at p too
+    shallow) and its force not rising with bow speed. The model's own floor
+    doesn't follow bow speed (`mdw_window.py`), so 12.4 comes first for that.
   - Targets: cello mf/f +3 dB, fundamental within 2 dB, centroid within 0.5
     harmonics; cello C at p fundamental 20–35 dB down; violin pp to Poppy's
     numbers within their spread. Check `calibrate_force.py`, `window_map.py`,
@@ -769,7 +774,7 @@ base build.
   Demoucron's points (`string_lab sweep`) and the calibration. The ceiling near
   the bridge needs part 7 (part 1 stops at 4 N). Then the other string types in part 1 (B, C) and part 7 (4–12 N
   at β 0.02–0.07) if needed.
-- **12.5 Bow tilt** (optional, the owner decides): a Tilt control that narrows
+- **12.5 Bow tilt** (the owner: yes): a Tilt control that narrows
   the ribbon and makes it more compliant (pont doc §1.3: a 45° tilt +1 to +5 dB
   on partials 6–50 near the bridge).
 - **12.6 Viola, bass, presets, docs**: the modes on the viola and bass; the
@@ -777,6 +782,8 @@ base build.
 
 ### Decisions
 
+- **The control: A**, a Ponticello Style parameter (the owner, December 2026).
+- **Bow tilt: yes** (12.5).
 - **The mdw Vienna data is cleared** (the owner, December 2026): CC BY 4.0, so
   it may be fitted and fitted parameters shipped, with credit (README). Raw
   archives stay outside the repo (`~/data/mdw/`); the per-point summary is in

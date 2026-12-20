@@ -128,6 +128,7 @@ struct StringModel : Synth {
   Param releaseRing, wander, pitchWander, stringColour, bodyFit;
   Param poly;
   Param polyLoad;
+  Param pontStyle;
 
   void defineParams(ParamBuilder& b) override {
     instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola", "Double Bass"}).group("Instrument");
@@ -219,6 +220,9 @@ struct StringModel : Synth {
     // radiation among the players and keeps players 2-4's untouched strings
     // still (no sympathetic ringing of their own).
     polyLoad = b.add("chord.polyLoad").name("Poly Load").choices({"Full", "Light"}).def(0).group("Bow");
+    // Toward the bridge (Contact Point > 0): 0 ordinario (Helmholtz: louder, the same colour), 1 glassy
+    // (multiple slipping: the fundamental down, a score's "sul pont."); pont doc §1, §4 (Phase 12.2).
+    pontStyle = b.add("bow.pontStyle").name("Ponticello Style").range(0, 1).def(1).smoothing(0).group("Bow");
   }
 
   // The key check (checkKeys): the engine tells the page when a rule about
@@ -663,6 +667,7 @@ struct StringModel : Synth {
     pc_.velSens = ctx.get(velSens);
     pc_.pressure = std::clamp(ctx.get(pressure) + ctx.get(atPressure) * pressureAt_, -1.f, 1.f);
     pc_.contact = ctx.get(contact);
+    pc_.pontStyle = ctx.get(pontStyle);
     pc_.bite = ctx.get(bite);
     pc_.swell = ctx.get(attackSwell);
     pc_.avoidOpen = ctx.choice(avoidOpen) != 0;
