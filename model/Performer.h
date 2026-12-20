@@ -49,6 +49,7 @@ struct PerformerControls {
   float velSens = 0.7f;       // velocity -> dynamics
   float pressure = 0.f;       // -1..1 (log2 force offset / 1.5)
   float contact = 0.f;        // -1 tasto .. +1 ponticello
+  float pontStyle = 1.f;      // toward the bridge: 0 ordinario (Helmholtz, louder) .. 1 glassy (multiple slipping)
   float bite = 0.3f;          // 0..1 attack harshness
   float swell = 0.75f;        // 0..1 Attack Swell: notes grow into their level (1 = the Philharmonia player)
   bool legato = true;
@@ -522,11 +523,12 @@ class Performer {
       // Above mf the faster bow, its force capped (forceMax), flattens the
       // string less: the allowance falls to 70% at ff (tools/open_strings.py) [T].
       const float dt = std::clamp((dyn_ - 0.5f) / 0.35f, 0.f, 1.f);
-      // Toward the bridge the light bow (contactForceOct) hardly flattens it:
-      // the allowance falls to nothing by contact 0.9 (open strings within
-      // ~4 cents at p and mf, sul ponticello included) [T].
+      // Toward the bridge the glassy kind's light bow (contactForceOct) hardly
+      // flattens it: the allowance falls to nothing by contact 0.9 (open strings
+      // within ~4 cents at p and mf, sul ponticello included) [T]; the
+      // ordinario kind's bow is on the players' line and keeps it.
       const float allow = (touchQ_[s] > 0.f ? 0.55f : 1.f) * (1.f - 0.3f * dt * dt * (3.f - 2.f * dt))
-                          * std::clamp(1.f - contactIn_ / 0.9f, 0.f, 1.f);
+                          * (1.f - pontIn_ * (1.f - std::clamp(1.f - contactIn_ / 0.9f, 0.f, 1.f)));
       float tune = stopped ? 0.f : def_->openTuneCents[s] * 0.01f * openAllow_[s] * allow;
       // Open strings in pure fifths around A (G -3.9, D -2.0, E +2.0 cents).
       if (!stopped) tune += 0.01f * c.intonStyle * openPureCents(s);
@@ -641,6 +643,7 @@ class Performer {
     dynIn_ += (c.dynamics - dynIn_) * k;
     pressureIn_ += (c.pressure - pressureIn_) * k;
     contactIn_ += (c.contact - contactIn_) * k;
+    pontIn_ += (c.pontStyle - pontIn_) * k;
     // Brightness drive: the bow force on the players' line, in octaves re mf
     // (dynamics 0.557, the middle of the p/f pair the radiation was fitted on).
     // f ~ e^(3.62 d) x 2^(1.5 pressure) x 2^contactForceOct(contact)
@@ -649,7 +652,7 @@ class Performer {
     // contact moves beta by 2^(-1.5 c)). Not bowing: neutral. ~20 ms glide.
     {
       const bool bowed = bowing_ && art_ != kPizzicato;
-      const float want = bowed ? std::clamp(5.23f * (dyn_ - 0.557f) + 1.5f * pressureIn_ + contactForceOct(contactIn_), -3.f, 3.f) : 0.f;
+      const float want = bowed ? std::clamp(5.23f * (dyn_ - 0.557f) + 1.5f * pressureIn_ + contactBrightOct(contactIn_, pontIn_), -3.f, 3.f) : 0.f;
       bright_ += (want - bright_) * (1.f - std::exp(-dtControl / 0.02f));
     }
     // Open-string bow allowance: eases in and out with the bow (~30 ms).
@@ -694,6 +697,7 @@ class Performer {
     dynIn_ = c.dynamics;
     pressureIn_ = c.pressure;
     contactIn_ = c.contact;
+    pontIn_ = c.pontStyle;
     primed_ = true;
   }
 
@@ -1490,9 +1494,16 @@ class Performer {
     const float ease = age * age * (3.f - 2.f * age);
     const float vbLong = std::min(vbAttack, kLongVb);
     float vb = vbAttack + (vbLong - vbAttack) * ease;
+    // Players trade bow speed for contact point (pont doc §3.1: the Good-sounds
+    // cellist's level rose only ~3 dB per tasto -> middle -> ponticello step,
+    // not the ~7 dB of beta alone): toward the fingerboard a faster bow, toward
+    // the bridge (ordinario kind only) a slower one, by contactSpeedOct. After
+    // the long-note cap (which would undo a faster tasto bow); beta stays.
+    const float trade = std::pow(2.f, contactSpeedOct(contactIn_, pontIn_));
+    vb *= trade;
     if (art_ == kSpiccato || art_ == kSautille) beta = 0.18f - 0.1f * d;   // Demoucron: 58 / 40 / 29 mm at p / mf / f
     if (art_ == kPizzicato) beta = pluckBeta_;        // the pluck point
-    levelRatio_ = vbAttack / std::clamp(beta * std::pow(2.f, -1.5f * contactIn_), 0.015f, 0.3f);
+    levelRatio_ = vbAttack * trade / std::clamp(beta * std::pow(2.f, -1.5f * contactIn_), 0.015f, 0.3f);
     // Attack swell (startStroke): the level deficit, 40% from a slower bow
     // (the bow accelerates through the stroke, KB §11.5) and 60% from further
     // from the bridge, on the level law L = 7.7 ln(vb/beta); the force below
@@ -1540,9 +1551,12 @@ class Performer {
     if (labVb > 0.f && pinned) vb = labVb;
     // Base force on the players' line at the reference impedance; per-string
     // factors (impedance, position, double stops) are in fFactor_.
+    // Ponticello Style (pont doc §4): ordinario (0) stays on the players' line
+    // at the moved beta, inside the narrowed window (~its geometric mean: the
+    // floor ~beta^-2, the ceiling ~beta^-1); glassy (1) is the light bow above.
     const bool pont = contactIn_ > 0.f && !(labBeta > 0.f && pinned);  // a lab's pinned beta takes the players' line
     float f = def_->forceRef * (vb / def_->vbRef) * std::pow((pont ? betaOrd : beta) / def_->betaRef, -1.39f);
-    if (pont) f *= std::pow(2.f, contactForceOct(contactIn_));
+    if (pont) f *= std::pow(2.f, pontForceOct(contactIn_, pontIn_, def_->pontOrdLine[str_]));
     // Soft playing sits near the bottom of the Helmholtz window in this model
     // (calibrate_force.py): lift it, most at pp; ff close to the bridge on
     // the lower strings is near the bottom too: lift it a little (ffLift) [T].
@@ -1645,7 +1659,7 @@ class Performer {
   int chordN_ = 0, chordStr_[4]{}, chordNote_[4]{}, rollIdx_ = 0;
   float rollStart_ = 0.f;
   float vel_now_ = 0.7f;
-  float dynIn_ = 0.55f, pressureIn_ = 0.f, contactIn_ = 0.f;  // smoothed controls
+  float dynIn_ = 0.55f, pressureIn_ = 0.f, contactIn_ = 0.f, pontIn_ = 1.f;  // smoothed controls
   float bright_ = 0.f;  // brightness drive, octaves of force re mf
   bool primed_ = false;
   bool bowing_ = false, changing_ = false, rounding_ = false;
@@ -1683,6 +1697,23 @@ class Performer {
   // (computeTargets) [T].
   static constexpr float kPontZero = 0.58f;
   static float contactForceOct(float c) { return c < 0.f ? 2.09f * c : std::max(-1.f, 2.09f * c * (1.f - c / kPontZero)); }
+  // Ponticello Style s (0 ordinario .. 1 glassy) toward the bridge (c > 0): the
+  // force re the ordinary contact point's, in octaves, blends the players' line
+  // (2.09 c) with the glassy law (contactForceOct). s = 1 is the law before
+  // Phase 12 exactly.
+  // (the ordinario kind's share of the line's rise: InstrumentDef::pontOrdLine)
+  static float pontForceOct(float c, float s, float line) { return s >= 1.f ? contactForceOct(c) : (1.f - s) * line * 2.09f * c + s * contactForceOct(c); }
+  // The speed trade (computeTargets), in octaves of bow speed: -kContactSpeed
+  // of the contact's octaves of beta (1.5 c), toward the fingerboard always,
+  // toward the bridge in the ordinario kind only. 0 at c = 0 [T: pont doc §3.1].
+  static constexpr float kContactSpeed = 0.5f;
+  static float contactSpeedOct(float c, float s) { return c < 0.f ? -kContactSpeed * 1.5f * c : -(1.f - s) * kContactSpeed * 1.5f * c; }
+  // The brightness tilt's contact term: only the glassy kind's light force.
+  // Tasto and ordinario ponticello keep the middle's colour (pont doc §3.1:
+  // the Good-sounds cellist's centroid within 0.1-0.2 harmonics, partials
+  // 15-30 within ~2 dB; the tilt had followed tasto's lighter force down,
+  // 5-7 dB under the recordings above the 15th partial).
+  static float contactBrightOct(float c, float s) { return c <= 0.f ? 0.f : s >= 1.f ? contactForceOct(c) : s * contactForceOct(c); }
   float kSwellSpeed = 0.4f;             // share of the swell taken by bow speed (the rest by distance)
   float landRate_ = 0.01f, liftRate_ = 0.01f, accentDecay_ = 0.999f;
   float startLift_ = 0.f, startLiftDecay_ = 0.999f;

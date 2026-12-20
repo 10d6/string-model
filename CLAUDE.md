@@ -314,7 +314,11 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   the window's floor. Measure with `tools/ponticello.py --poppy` (violin pp vs
   Poppy Crum, CC0) and `--goodsounds` (cello open strings vs the Good-sounds
   cellist), and the string's window with `tools/mdw_window.py` (the robot).
-  Contact ≤ 0 and ordinario stay bit-identical unless a PR says otherwise.
+  `Ponticello Style` (`bow.pontStyle`, 12.2): 1 Glassy, the default, is the
+  law before Phase 12 bit for bit; 0 Ordinario (`InstrumentDef::pontOrdLine`
+  per string; check with `ponticello.py --style 0 --instrument ...`). Since
+  12.2 tasto is louder and brighter (the speed trade); contact 0 stays
+  bit-identical.
 - **mdw Vienna (outside the repo, never commit the archives):** Lampis,
   Chatziioannou, Mayer, "A collection of bowed responses of cello strings",
   parts 1–8, Zenodo, **CC BY 4.0, cleared by the owner (December 2026)**: may

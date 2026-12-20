@@ -351,6 +351,12 @@ inline const InstrumentDef& bass() {
                         {0.5f, 1.1f, 0.6f, 0.f, -0.8f, 0.f, 0.9f},
                         {-0.8f, -0.1f, -0.9f, -0.7f, 0.2f, -0.8f, -0.2f},
                         {-3.3f, -1.6f, -1.7f, -2.1f, 1.0f, 1.5f, 0.f}});
+    // Ponticello Style's ordinario kind (InstrumentDef::pontOrdLine): the players' line
+    // on the E and A; the D and G raucous on it at ff (tools/ponticello.py --style 0) [T].
+    b.pontOrdLine[0] = 1.f;
+    b.pontOrdLine[1] = 1.f;
+    b.pontOrdLine[2] = 0.55f;
+    b.pontOrdLine[3] = 0.55f;
     return b;
   }();
   return d;
