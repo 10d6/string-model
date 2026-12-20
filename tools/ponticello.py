@@ -17,6 +17,7 @@ tools/analysis/ponticello_goodsounds.py; sul_ponticello.md §3):
                 as tasto / middle / ponticello, against the Good-sounds cellist (speeds pooled; §3.1)
   --csv DIR     instrument-research's data/articulation_measurements (default: ../instrument-research/...)
   --style S     Ponticello Style for every render (0 ordinario .. 1 glassy, the default)
+  --param ID=V  any parameter for every render (repeatable)
 
 Use after changing the contact law (Performer::contactForceOct), the force law or friction.
   python3 tools/ponticello.py [--instrument cello] [--poppy | --goodsounds]   (RENDER=... to pick a build)"""
@@ -36,6 +37,10 @@ CSV = os.path.join(HERE, "..", "..", "instrument-research", "data", "articulatio
 if "--csv" in args:
     CSV = args[args.index("--csv") + 1]
 STYLE = {"bow.pontStyle": float(args[args.index("--style") + 1])} if "--style" in args else {}
+for i, a_ in enumerate(args):          # --param ID=VALUE (repeatable): any parameter, every render
+    if a_ == "--param":
+        k, v = args[i + 1].split("=")
+        STYLE[k] = float(v)
 HOLD, GAP = 2.2, 0.4
 BAND = (50.0, 10000.0)
 

@@ -149,7 +149,7 @@ python3 tools/shift_target.py data/cello/radiation_target.csv iowa.txt gs.txt   
 python3 tools/attack_sustain.py --instrument cello --goodsounds ~/data/goodsounds --json a.json   # cello attacks vs the Good-sounds cellists (4 min)
 python3 tools/ponticello.py --poppy                # violin pp: sul pont - normal vs Poppy Crum's pairs (pont doc §3.2; 10 s)
 python3 tools/ponticello.py --goodsounds           # cello open strings: ponticello/tasto - middle vs the Good-sounds cellist (pont doc §3.1)
-python3 tools/mdw_window.py [--rows]               # the cello G string's window at every robot-measured point (mdw part 1; 3 min)
+python3 tools/mdw_window.py [--rows] [--bare]      # the cello G string's window at every robot-measured point, run as the synth runs it (mdw part 1; 3 min; --bare: string_lab's defaults)
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake && cmake --build build-web   # Release by default, like every build here (CMakeLists.txt)
@@ -318,7 +318,11 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   law before Phase 12 bit for bit; 0 Ordinario (`InstrumentDef::pontOrdLine`
   per string; check with `ponticello.py --style 0 --instrument ...`). Since
   12.2 tasto is louder and brighter (the speed trade); contact 0 stays
-  bit-identical.
+  bit-identical. Glassy unsteadiness (12.3, `InstrumentDef::glassyJitSd`:
+  violin, viola) touches only the glassy kind past contact 0.58. `string_lab`
+  runs a bare string by default (one point, no rosin noise, plain Thermal):
+  `LAB_WIDTH`, `LAB_SHARE`, `LAB_NOISE` and `enhanced` make it the synth's
+  (`mdw_window.py` sets them); `LAB_FJIT`/`LAB_FJITHZ` wobble the force.
 - **mdw Vienna (outside the repo, never commit the archives):** Lampis,
   Chatziioannou, Mayer, "A collection of bowed responses of cello strings",
   parts 1–8, Zenodo, **CC BY 4.0, cleared by the owner (December 2026)**: may

@@ -226,6 +226,7 @@ inline const InstrumentDef& viola() {
     v.pontOrdLine[1] = 0.55f;
     v.pontOrdLine[2] = 0.55f;
     v.pontOrdLine[3] = 0.7f;
+    v.glassyJitSd = 0.15f;  // glassy unsteadiness: Poppy Crum's violin pairs (InstrumentDef::glassyJitSd); the viola as the violin (no data)
     return v;
   }();
   return d;

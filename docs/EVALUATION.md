@@ -629,6 +629,14 @@ synth collapses at every dynamic and gets quieter. Sul tasto: the synth is
 7.5–10 dB under middle and loses 3–9 dB above the 15th partial; the cellist was
 2–5 dB under with the same colour.
 
+**Correction (12.3): this table ran a bare string.** `string_lab`'s
+defaults are one contact point, no rosin noise and plain Thermal friction;
+the synth's string has two points (6 mm, 80% / 20%), Rosin Noise 0.12 and
+Enhanced Thermal. `mdw_window.py` now runs the synth's string by default
+(`--bare` for the table below); the corrected numbers are under "Glassy
+unsteadiness" (12.3). The bare string's glassy motion was too clean (+1.7 dB);
+the synth's is within 2 dB of the robot's.
+
 **The open cello G string against the mdw robot** (`mdw_window.py`; mdw part 1,
 string type A, 5079 points with β ≤ 0.2 and force > 0.05 N; the model's string
 alone, a 3.2 s stroke, the last 0.4 s; both bridge forces classed H / M / A by
@@ -704,6 +712,64 @@ performer to the model's wrong floor first would have to be undone.
 Sul Tasto); `tests/ponticello-ordinario{,-cello}.json` play Ordinario across
 each instrument's strings at three velocities. Stress (40 passages per
 instrument, Ordinario at contact 0.9; Style 0.5 at 0.7): every note stops.
+
+### Glassy unsteadiness (Phase 12.3, December 2026)
+
+**The synth's string against the robot** (`mdw_window.py`, now as the synth:
+Enhanced Thermal, two points, Rosin Noise 0.12):
+
+| bow speed | same regime | measured floor | model floor | model / measured |
+|---|---|---|---|---|
+| 0.05 m/s | 61% | 0.00068 | 0.00140 | 2.1 |
+| 0.10 m/s | 69% | 0.00167 | 0.00198 | 1.2 |
+| 0.20 m/s | 69% | 0.00440 | 0.00353 | 0.8 |
+
+The floor follows bow speed better than the bare string's (× 1.4, × 2.5;
+measured × 2.5, × 6.5). Multiple slipping re Helmholtz at β ≤ 0.05,
+measured / model: fundamental −16.8 / −18.6 dB, centroid +2.36 / +2.81,
+harmonic-to-noise **−4.4 / −2.6 dB**, level −9.0 / −0.1 dB. At the lightest
+forces the model is still aperiodic where the string slips periodically
+(276 / 314 / 347 points measured M, model A).
+
+**The noise is the player's, not the string's.** Poppy Crum's 12 violin
+pairs (pp), noise between the harmonics (±0.12 f0 masks), absolute, sul pont −
+normal, per octave band, mean (sd):
+
+| | 250–500 | 500–1k | 1–2k | 2–4k | 4–8k | 8–16k Hz |
+|---|---|---|---|---|---|---|
+| players | +7.0 (2.0) | +8.6 (1.4) | +7.8 (1.9) | +6.2 (2.3) | −0.1 (2.8) | −0.5 (4.2) |
+| synth before | −2.3 | −0.4 | −0.7 | −3.0 | −6.3 | −8.6 |
+| synth, glassy unsteadiness | +9.9 (1.2) | +8.7 (2.0) | +7.0 (1.5) | +4.0 (1.6) | −1.3 (2.0) | −5.4 (2.9) |
+
+The robot's steady bow lowers the absolute noise at the bridge (−4.4 dB
+re a level 9 dB down); the players raise it 6–9 dB inside the tone's band.
+What didn't move it (sul pont − normal harmonic-to-noise stayed −3 to −5 dB):
+Rosin Noise 0.24 and 0.4, Bow Noise 2, Tone Wander 100%. A fast force wobble
+everywhere made the normal notes noisier still (the synth's pp at contact 0
+is near its own floor), and at the string it made the robot match worse
+(10%: more light-force points aperiodic). Near the bridge only, it gives the
+players' shape: 10% at 20 Hz +6.3 / +5.6 / +4.3 / +1.4 / −3.5 / −7.2, 20%
++12.4 / +11.1 / +9.2 / +5.8 / +0.3 / −3.9 (80 Hz: too much low noise). 15%
+at 20 Hz (`InstrumentDef::glassyJitSd`, violin and viola):
+
+| violin pp, sul pont − normal | recordings | before | contact 0.85 | contact 1 |
+|---|---|---|---|---|
+| level | −4.9 ± 5.3 | −5.1 | −4.2 ± 5.6 | −5.4 ± 6.2 |
+| fundamental | −9.9 ± 4.8 | −18.0 | −13.5 ± 7.4 | −15.4 ± 6.5 |
+| partials 5–10 | +6.7 ± 4.0 | +4.7 | +5.7 ± 4.6 | +7.5 ± 6.5 |
+| centroid | +1.44 ± 0.54 | +1.65 | +1.44 ± 0.80 | +2.00 ± 1.31 |
+| harmonic-to-noise | −11.7 ± 5.0 | −4.7 | **−11.2 ± 5.3** | −11.6 ± 5.9 |
+
+**Not on the cello.** The Good-sounds cellist's near-bridge notes at p got
+cleaner, not noisier (harmonic-to-noise −0.7 dB re middle; the C, whose
+fundamental collapsed 29 dB, +4.7), as the robot's did; the same wobble made
+the synth's cello 8–10 dB noisier there. One player each, so the instrument
+or the player: the cello and bass keep 0, the viola takes the violin's (no
+data).
+
+`--check`: only `presets/sul-ponticello` differs from the base. Stress (40
+passages per instrument, Glassy at contact 0.9; Style 0.6 at 0.75): every
+note stops.
 
 ## Techniques
 

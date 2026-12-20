@@ -100,7 +100,8 @@ details: [MODEL.md](MODEL.md).
 ## Next
 
 1. **Phase 12: sul ponticello** (below): 12.1 measures, 12.2 Ponticello
-   Style; next 12.3 (bow width near the bridge).
+   Style, 12.3 glassy unsteadiness; next 12.4 (the string's window) or 12.5
+   (bow tilt).
 2. **Phase 11: the double bass**, PR by PR (below). The violin, cello
    (Phase 8) and viola (Phase 10) are done.
 3. **Phase 9: several players** (`docs/PLAN-multi.md`): factory multis (M6)
@@ -761,15 +762,20 @@ base build.
     harmonics; cello C at p fundamental 20–35 dB down; violin pp to Poppy's
     numbers within their spread. Check `calibrate_force.py`, `window_map.py`,
     `open_strings.py`, `brightness_spread.py` (ordinario untouched).
-- **12.3 Bow width near the bridge** (KB §3.5; pont doc §1.3, §4.2): three
-  contact points where β·L < 3 × the ribbon width, no merging to one point near
-  the bridge, and partial-slip noise that grows as β falls. Target the string's
-  share first: the glassy bridge force 4–5 dB noisier than Helmholtz and ~9 dB
-  quieter (`mdw_window.py`); then the radiated −12 dB (`--poppy`) with the
-  player's fluctuations of force and speed in the glassy kind. Check the held
-  ordinario tone's noise (`bow_noise.py`) is unchanged.
+- **12.3 Glassy unsteadiness** (done; was "bow width near the bridge"). The
+  plan was three contact points and partial-slip noise at the string. Run as
+  the synth runs it (12.1 had measured a bare string: one point, no rosin
+  noise, plain Thermal), the string's glassy noise is already within 2 dB of
+  the robot's (−2.6 / −4.4 dB), so more points could buy at most that. The gap
+  is the player's: Poppy Crum's violinist added +6 to +9 dB of noise between
+  the harmonics at 250 Hz–4 kHz; the synth's fell. No existing noise control
+  moved it; a fast force wobble near the bridge only (15% rms at 20 Hz) gives
+  the players' shape and level (`InstrumentDef::glassyJitSd`: violin, viola;
+  the cellist's collapse was clean, so not the cello or bass). A third contact
+  point stays an idea if the string's last 2 dB matter.
 - **12.4 The string's window against the robot** (friction-model work): make the
-  model's floor follow bow speed as the string's does, and its lightest forces
+  model's floor follow bow speed as the string's does (as the synth runs it:
+  2.1× the string's at 5 cm/s, 1.2× at 10, 0.8× at 20), and its lightest forces
   slip periodically rather than irregularly (`mdw_window.py`), keeping
   Demoucron's points (`string_lab sweep`) and the calibration. The ceiling near
   the bridge needs part 7 (part 1 stops at 4 N). Then the other string types in part 1 (B, C) and part 7 (4–12 N

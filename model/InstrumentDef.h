@@ -196,6 +196,13 @@ struct InstrumentDef {
   // raucous on it at ff and hold with less, and less still lets the lower ones
   // slip twice per period at mf [T: tools/ponticello.py --style 0, Phase 12.2].
   float pontOrdLine[4] = {1.f, 1.f, 1.f, 1.f};
+  // Glassy unsteadiness (Performer::glassyTick): the rms of the force's wobble
+  // in the glassy kind near the bridge. Poppy Crum's violinist (sul pont, pp)
+  // added +6 to +9 dB of noise between the harmonics, fitted by 0.15; the
+  // Good-sounds cellist's collapse at p near the bridge was clean (harmonic-
+  // to-noise -0.7 dB re middle, the C +4.7), which a wobble makes 8-10 dB
+  // noisier: 0 (one player each: the instrument or the player?) [T].
+  float glassyJitSd = 0.f;
   // Each string's own colour (dB per octave band at 125, 250, 500, 1000,
   // 2000, 4000, 8000 Hz; strings from the lowest): the string's radiation
   // residual against recordings less the mean of the strings', where two
