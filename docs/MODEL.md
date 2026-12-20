@@ -92,9 +92,9 @@ voice on their channel (§4).
     7.2 s with the shared one (one room costs ~1.1 s there).
 - **Linked controls** (API.md §5b "Linked controls", `synth.json` `links`):
   one knob for a control in every voice, on the multi's Link bar.
-  Articulation, Attack Swell, Dynamics, Vibrato Delay, Legato Slurs and
-  Contact Point (sul tasto to sul ponticello), all on the bar when Link is
-  first turned on. Linking is absolute: turning it on gives every voice the
+  Articulation, Attack Swell, Dynamics, Vibrato Delay, Legato Slurs,
+  Contact Point (sul tasto to sul ponticello), Polyphony and Poly Load, all
+  on the bar when Link is first turned on. Linking is absolute: turning it on gives every voice the
   selected voice's values, so a pizzicato bass and a bowed violin both take
   the selected one's articulation until a voice is unlinked (its dot on the
   bar). A keyswitch or a Dynamics controller (CC 1, 11) still sets a voice's
@@ -185,7 +185,7 @@ player of its own, up to four (`kPoly`), as a small section plays divisi.
   test's first chord took 655–854 ms before Poly and 1053–1500+ ms with
   every type per player.
 - **Poly Load** (`chord.polyLoad`: Full / Light; the Chords panel, Poly
-  only). Full is the above, unchanged. Light takes two things away, each a
+  only; a linked control, so one switch lightens every voice of a multi). Full is the above, unchanged. Light takes two things away, each a
   player's own, for less processing:
   - **One body for all.** The players play through player 0's radiation
     (Modelled output), so it runs once instead of four times, swaying with
@@ -222,7 +222,9 @@ player of its own, up to four (`kPoly`), as a small section plays divisi.
   centroid median −0.9% to +0.7%). Its released players can ring up to ~0.5 s
   longer before they sleep (the chorale's open G: the high-passed force keeps
   more of a low open string's fundamental than the body radiates), 60 dB
-  under their peak. `tests/poly-light.json` is the chorale in Light.
+  under their peak. `tests/poly-light.json` is the chorale in Light;
+  `tests/multi-poly-light.json` a duo with Polyphony and Poly Load linked
+  (Poly, Light), chords in both voices.
 - Tests: `poly-cello.json` (the chorale on the cello, an octave down: its
   extra players are set to the cello in the first blocks, under `--check`'s
   allocation check; every chord note within 12 dB of the loudest),
