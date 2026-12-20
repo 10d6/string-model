@@ -153,7 +153,7 @@ python3 tools/mdw_window.py [--rows] [--bare]      # the cello G string's window
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake && cmake --build build-web   # Release by default, like every build here (CMakeLists.txt)
-node synthkit/web/test/browser-test.cjs build-web/web/stringmodel.html build-web/test tests/chord.json
+node synthkit/web/test/browser-test.cjs build-web/web/stringmodel.html build-web/test tests/crescendo.json   # the scenario CI compares against native (ci.yml SCENARIO)
 node synthkit/web/test/bench-web.cjs build-web/web/stringmodel.html tests/chord.json   # browser speed
 
 # plugins (API.md §12)
@@ -419,7 +419,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
 ## CI
 
 Every PR: native checks (`--check`, `key_tests`, `performer_fuzz` single and doubled on both instruments, and the stress test on a strict build where the key check aborts on any break), the browser page (Chromium test + browser-vs-native
-comparison on `tests/chord.json`; chaotic passages diverge between the two
+comparison on `tests/crescendo.json` (`chord.json` until 12.4); chaotic passages diverge between the two
 builds, see `ci.yml`), a Pages preview linked on the PR, and plugin builds for Windows,
 macOS and Linux (plugin check, pluginval, auval; a zip per OS in the run's
 Artifacts, ~15 min). Plugins also build for `v*` tags (which publish a release)
