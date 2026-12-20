@@ -210,6 +210,11 @@ class Instrument {
 
   Performer& performer() { return perf_; }
   const Bridge& bridge() const { return bridge_; }
+  // Sympathetic ringing (on by default): off, the bridge's motion no longer
+  // wakes a resting string, so only the strings this instrument touches
+  // (bow, pluck, finger) run. Poly Load's Light takes it from Poly's extra
+  // players (docs/MODEL.md "Poly"). A string already ringing rings on.
+  void setSympathy(bool on) { sympathy_ = on; }
   BowedString& string(int s) { return str_[s]; }
   const InstrumentDef& def() const { return *def_; }
 
@@ -327,7 +332,7 @@ class Instrument {
     bool any = false;
     bool slipNow = false;  // a bowed string slipping this step (BowNoise.h)
     const bool coupled = bridge_.coupling() > 0.f;
-    const bool bridgeMoving = coupled && std::fabs(uPrev_) > 1e-7f;
+    const bool bridgeMoving = sympathy_ && coupled && std::fabs(uPrev_) > 1e-7f;
     for (int s = 0; s < 4; ++s) {
       BowedString& st = str_[s];
       const float fb = target_[s].force;
@@ -697,6 +702,7 @@ class Instrument {
   float windAmp_[4]{};
   StringTarget target_[4];
   float host_ = 48000.f, fs_ = 96000.f;
+  bool sympathy_ = true;
   int os_ = 2, tick_ = 0;
   float corr_[4]{}, wantHz_[4]{440, 440, 440, 440};
   int landSeen_[4]{};

@@ -55,6 +55,7 @@ class BowedString {
  public:
   void prepare(float fs, float lowestHz) {
     fs_ = fs;
+    memo_ = false;
     const int maxLen = static_cast<int>(fs / lowestHz) + 16;
     maxLen_ = maxLen;
     for (Delay* d : lines()) d->prepare(maxLen);
@@ -70,6 +71,7 @@ class BowedString {
   void setDef(const StringDef& s, const LossDef& l) {
     def_ = s;
     loss_ = l;
+    memo_ = false;
     updateZeff();
   }
   const StringDef& def() const { return def_; }
@@ -115,20 +117,36 @@ class BowedString {
     noteHz = std::min(noteHz, fs_ / kMinPeriod);
     // Losses per round trip (1/hz s): each end's shelf takes its share of the
     // rates. A sliding finger presses lighter, so the stop is lossier [T].
-    const float hi = loss_.highRate / std::max(def_.hf, 0.1f);
-    const float sb = loss_.bridgeShare;
-    const float fk = stopped ? 1.f + 1.5f * slide : 0.f;
-    // ringLoss_: Release Ring's damping after a lift, the same rate at every
-    // partial (0 otherwise).
-    const float nLow = (1.f - sb) * loss_.lowRate + fk * loss_.fingerLow + ringLoss_;
-    const float nHigh = (1.f - sb) * hi + fk * loss_.fingerHigh + ringLoss_;
-    nutLoss_.set(std::exp(-nLow / hz), std::exp(-nHigh / hz), loss_.fT, fs_);
-    bridgeLoss_.set(std::exp(-sb * loss_.lowRate / hz), std::exp(-sb * hi / hz), loss_.fT, fs_);
+    // The loss shelves, their delays and the torsion's corner depend only on
+    // the pitch, the stop, the slide, Release Ring and the touch: most calls
+    // (open strings, the vertical polarisations, a note without vibrato) repeat
+    // the last ones, so they're recomputed only when one of those moves
+    // (docs/MODEL.md "Speed"; the same arithmetic, so bit-identical).
+    const bool same = memo_ && hz == mHz_ && stopped == mStopped_ && slide == mSlide_ && ringLoss_ == mRing_ && touchQ_ == mTouch_;
+    if (!same) {
+      const float hi = loss_.highRate / std::max(def_.hf, 0.1f);
+      const float sb = loss_.bridgeShare;
+      const float fk = stopped ? 1.f + 1.5f * slide : 0.f;
+      // ringLoss_: Release Ring's damping after a lift, the same rate at every
+      // partial (0 otherwise).
+      const float nLow = (1.f - sb) * loss_.lowRate + fk * loss_.fingerLow + ringLoss_;
+      const float nHigh = (1.f - sb) * hi + fk * loss_.fingerHigh + ringLoss_;
+      nutLoss_.set(std::exp(-nLow / hz), std::exp(-nHigh / hz), loss_.fT, fs_);
+      bridgeLoss_.set(std::exp(-sb * loss_.lowRate / hz), std::exp(-sb * hi / hz), loss_.fT, fs_);
+      // The loss shelves delay low partials more than high ones: tune at the
+      // partial that sounds (the k-th, for a harmonic touched at 1/k).
+      const float fTune = touchQ_ > 0.f ? hz / touchQ_ : hz;
+      mTauN_ = nutLoss_.delayAt(fTune, fs_);
+      mFilt_ = mTauN_ + bridgeLoss_.delayAt(fTune, fs_);
+      memo_ = true;
+      mHz_ = hz;
+      mStopped_ = stopped;
+      mSlide_ = slide;
+      mRing_ = ringLoss_;
+      mTouch_ = touchQ_;
+    }
     const float period = fs_ / hz;
-    // The loss shelves delay low partials more than high ones: tune at the
-    // partial that sounds (the k-th, for a harmonic touched at 1/k).
-    const float fTune = touchQ_ > 0.f ? hz / touchQ_ : hz;
-    const float filt = nutLoss_.delayAt(fTune, fs_) + bridgeLoss_.delayAt(fTune, fs_);
+    const float filt = mFilt_;
     const float net = std::max(period - filt, 8.f);
     const float netNote = std::max(fs_ / noteHz - filt, 8.f);
     float dB = 0.5f * beta * netNote;
@@ -140,7 +158,7 @@ class BowedString {
     // vibrating length from the finger/nut end: the round trip finger ->
     // touch -> finger, including the nut filter's delay, is q of the period,
     // so the touched partial is in tune. Off, the split just sits mid-way.
-    const float tauN = nutLoss_.delayAt(fTune, fs_);
+    const float tauN = mTauN_;
     tdT_ = std::clamp(touchQ_ > 0.f ? 0.5f * (noteHz > 0.f ? fs_ / noteHz : period) * touchQ_ - 0.5f * tauN : 0.5f * dN, kMinD,
                       dN - kMinD);
     if (first_) {
@@ -163,8 +181,10 @@ class BowedString {
       tdT_ = dT_;
     }
     // Torsion high-pass y = a (y1 + x - x1), corner at 2 x the pitch [T].
-    torA_ = std::exp(-2.f * 3.14159265f * 2.f * hz / fs_);
-    updateZeff();
+    if (!same) {
+      torA_ = std::exp(-2.f * 3.14159265f * 2.f * hz / fs_);
+      updateZeff();
+    }
     // The shelves' gain falls with frequency, so the loop's gain at DC never
     // exceeds the fundamental's: a DC wave (a uniform slope a fixed string
     // can't have, that the bow's one-way drag would feed) decays at the low
@@ -668,6 +688,9 @@ class BowedString {
   // it's computed when they change rather than every step (the same bits).
   float zeff_ = 1.f;
   void updateZeff() { zeff_ = 1.f / (1.f / def_.z0 + torA_ / def_.zr); }
+  // setGeometry's last loss inputs and what they gave (memo_ false: none yet).
+  bool memo_ = false, mStopped_ = false;
+  float mHz_ = 0.f, mSlide_ = 0.f, mRing_ = 0.f, mTouch_ = 0.f, mFilt_ = 0.f, mTauN_ = 0.f;
   float dN_ = 100.f, dB_ = 10.f, tdN_ = 100.f, tdB_ = 10.f, betaActual_ = 0.1f;
   float dT_ = 50.f, tdT_ = 50.f, touchQ_ = 0.f, touchTarget_ = 0.f, touchR_ = 0.f, pluck_ = 0.f;
   float touchGlide_ = 0.001f;

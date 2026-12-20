@@ -147,6 +147,9 @@
           "param": "chord.poly"
         },
         {
+          "param": "chord.polyLoad"
+        },
+        {
           "param": "chord.window"
         },
         {
@@ -268,6 +271,7 @@
     "body.hill": "The bridge's main resonance on the body (the 'bridge hill', around 2.6 kHz on a violin; the viola's and cello's sit lower, around 1.7 and 1.35 kHz, and move with this control in proportion): lower is darker and warmer, higher is brighter. It moves the string's damping too, not just the tone.",
     "body.wolf": "A wolf eliminator (cello and viola). On a cello the string and the body's strong resonance near 185 Hz (around F#3 on the G and C strings) trade energy, on a viola its most mobile resonance near 450 Hz (around A4), though a viola's light strings rarely wolf: the note beats, growls, and at light bowing won't speak at all. Real cellists clamp a small mass on a string behind the bridge to damp that resonance. 0: no eliminator, the wolf as the body makes it; 1: fully damped, the note even (and the body a little less resonant there).",
     "chord.poly": "Solo: one player, as a violinist plays: overlapping keys slur, two keys make a double stop, three or four a rolled chord. Poly: each key gets its own player on their own instrument, up to four, so chords sustain like a small section playing divisi. Each player has its own playing style; a key goes to the free player whose last note was nearest, so a line stays with one player. With all four busy, a new key takes the player holding the oldest key (that note stops, its string rings on). No slurs or double stops in Poly: every key is its own bow stroke.",
+    "chord.polyLoad": "How much processing Poly takes. Full: every player has an instrument body of its own, swaying on its own, and every player's open strings ring in sympathy. Light: the players share one body (the first player's sway), and players 2-4 only ring the strings they play; the first player keeps its sympathetic ringing. Light sounds like another take of the same section and takes about a fifth less processing than Full (up to a quarter less on the cello). Takes effect at each player's next note. Only the Modelled output has a body per player, so there Light saves most.",
     "body.fit": "Which real violin the body is fitted to, for the Modelled and both Library Mic outputs. VSCO: the CC0 VSCO-2 solo violin (vibrato notes). Good-sounds: MTG's Good-sounds violin notes (CC BY 3.0), two players on a close mic, a different instrument and room: no deep dip near 400 Hz, darker above 4 kHz, and none of VSCO's narrow peaks near 1.5 and 3.9 kHz.",
     "body.stringColour": "Each string's own tone colour, fitted string by string to recordings: the low strings fuller and warmer, the top string leaner and brighter (on the cello the G fuller and the A brighter; on the bass the E and A fuller, the G brighter). 100%: as measured. 0%: every string coloured only by the body, as before.",
     "body.mute": "A mute on the bridge: its extra mass lowers and weakens the bridge hill, so the tone goes veiled and quieter in the highs.",
@@ -423,6 +427,13 @@
         ]
       },
       "why": "Player 1 is the reference player: choose Player 2–8 for this, or Polyphony Poly (its other players use it)."
+    },
+    "chord.polyLoad": {
+      "when": {
+        "param": "chord.poly",
+        "is": "Poly"
+      },
+      "why": "Only Poly has more than one player."
     }
   },
   "keyboard": true

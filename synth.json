@@ -27,8 +27,8 @@
     }
   },
   "links": {
-    "params": ["artic", "bow.swell", "bow.dynamics", "vib.delay", "bow.legato", "bow.contact", "chord.poly"],
-    "default": ["artic", "bow.swell", "bow.dynamics", "vib.delay", "bow.legato", "bow.contact", "chord.poly"]
+    "params": ["artic", "bow.swell", "bow.dynamics", "vib.delay", "bow.legato", "bow.contact", "chord.poly", "chord.polyLoad"],
+    "default": ["artic", "bow.swell", "bow.dynamics", "vib.delay", "bow.legato", "bow.contact", "chord.poly", "chord.polyLoad"]
   },
   "features": {
     "voices": 16,
