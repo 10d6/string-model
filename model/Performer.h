@@ -1733,7 +1733,16 @@ class Performer {
   // (c ~ 0.86: lighter, the bow can't hold the string and it turns to noise)
   // (computeTargets) [T].
   static constexpr float kPontZero = 0.58f;
-  static float contactForceOct(float c) { return c < 0.f ? 2.09f * c : std::max(-1.f, 2.09f * c * (1.f - c / kPontZero)); }
+  // The glassy kind's light bow, past the knee: kGlassyGain x the parabola, at
+  // most kGlassyMax octaves under (Phase 12.4 deepened it, 1 / -1 before: the
+  // friction's heat change widened the window at mid beta, and the old light
+  // bow stayed in Helmholtz motion at contact 0.85 on the violin at pp).
+  static constexpr float kGlassyGain = 1.75f, kGlassyMax = 1.75f;  // fitted to Poppy Crum's pairs (tools/ponticello.py --poppy) [T]
+  static float contactForceOct(float c) {
+    if (c < 0.f) return 2.09f * c;
+    const float o = 2.09f * c * (1.f - c / kPontZero);
+    return std::max(-kGlassyMax, o < 0.f ? kGlassyGain * o : o);
+  }
   // Ponticello Style s (0 ordinario .. 1 glassy) toward the bridge (c > 0): the
   // force re the ordinary contact point's, in octaves, blends the players' line
   // (2.09 c) with the glassy law (contactForceOct). s = 1 is the law before

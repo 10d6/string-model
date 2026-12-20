@@ -39,3 +39,12 @@ The VSCO recordings themselves aren't kept here. Fetch them with
 `Strings/Solo Violin/Arco Vib/` from https://github.com/sgossner/VSCO-2-CE).
 
 Credit: "derived from VSCO-2-CE (Versilian Studios, CC0)".
+
+**Phase 12.4 (the friction's heat change):** `violin/radiation_target.csv`,
+`violin/radiation_target_goodsounds.csv` and `cello/radiation_target.csv` were moved
+by the change's own effect, not re-derived: each band's residual
+(`tools/radiation_target.py`, VSCO Arco Vib for the violin, the Iowa arco for the
+cello) on the build before minus after, smoothed over three half-octave bands (bands
+with ≥ 20 notes, ≥ 8 for VSCO), interpolated in log frequency onto the target's grid
+and added; then `gen_radiation.py` as above and `radiation_lab calib`. The cello's
+residual came back within ±0.6 dB of the build before in every band.

@@ -117,7 +117,7 @@ inline const InstrumentDef& viola() {
         {1.f, 1.f, 1.f, 1.f},
         {1.0f, 0.9f, 0.6f, 0.6f},  // ff lift (calibrate_force.py): stopped notes at ff sat at their window's floor
         {-0.6f, -0.2f, 0.f, 0.f},  // pp lift (calibrate_force.py): the C's pp window lies below the law's force
-        {17.5f, 13.5f, 7.8f, 6.5f},  // open-string allowance (open_strings.py --instrument viola; refitted with the measured body, whose stiffer bridge flattens the open strings less)
+        {11.75f, 5.9f, 2.5f, 3.1f},  // 12.4: 17.5 / 13.5 / 7.8 / 6.5 before the friction's heat change; open-string allowance (open_strings.py --instrument viola; refitted with the measured body, whose stiffer bridge flattens the open strings less)
         data::kViolaRadiationHz, data::kViolaRadiationDb, data::kViolaRadiationCount,
         195.f,  // the Iowa violas radiate ~20 dB less below ~190 Hz (viola doc §7.3-7.4): the C string's weak fundamental
         1.66f,  // Modelled vs Library Mic (Smooth), 300 Hz-5 kHz: the same +1.5 dB as the violin's [T]
@@ -225,8 +225,8 @@ inline const InstrumentDef& viola() {
     v.pontOrdLine[0] = 0.4f;
     v.pontOrdLine[1] = 0.55f;
     v.pontOrdLine[2] = 0.55f;
-    v.pontOrdLine[3] = 0.7f;
-    v.glassyJitSd = 0.15f;  // glassy unsteadiness: Poppy Crum's violin pairs (InstrumentDef::glassyJitSd); the viola as the violin (no data)
+    v.pontOrdLine[3] = 0.55f;  // 0.7 before the friction's heat change (12.4)
+    v.glassyJitSd = 0.25f;  // glassy unsteadiness: Poppy Crum's violin pairs (InstrumentDef::glassyJitSd); the viola as the violin (no data)
     return v;
   }();
   return d;

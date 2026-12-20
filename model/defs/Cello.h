@@ -142,7 +142,7 @@ inline const InstrumentDef& cello() {
         {0.f, 0.1f, 0.f, 0.f},  // pp lift: a little more on the G (calibrate_force.py)
         // The bow's flattening of the open strings, corrected at p-mf
         // (tools/open_strings.py --instrument cello: within ~4 cents p..ff).
-        {13.f, 16.f, 12.f, 11.f},
+        {5.6f, 6.2f, 5.4f, 3.5f},  // 12.4: 13 / 16 / 12 / 11 before the friction's heat change (less flattening)
         data::kCelloRadiationHz, celloRadiationDb(), data::kCelloRadiationCount,
         80.f,   // below A0 (~100 Hz) the cello radiates little: the open C's fundamental is weak [T]
         1.60f,  // as loud as before the Good-sounds target (EBU R128 over tests/cello.json and a
@@ -163,7 +163,9 @@ inline const InstrumentDef& cello() {
     // within the recordings' spread, and +3 moved F#3 off the wolf mode the
     // wolf was tuned and tested around (tools/wolf_check.py's test 5 failed).
     {
-      const float t[4] = {8.5f, 0.f, 1.f, 0.f};
+      // 12.4: the friction's heat change flattens less (stopped notes ~4 cents sharper
+      // on the C, ~1 on the D): C 8.5 -> 4.7, D 1 -> 0.
+      const float t[4] = {4.7f, 0.f, 0.f, 0.f};
       for (int i = 0; i < 4; ++i) c.stoppedTuneCents[i] = t[i];
     }
     c.shape.lowestHz = 60.f;
@@ -298,7 +300,10 @@ inline const InstrumentDef& cello() {
     // "Good-sounds: the cello").
     {
       const float db[6] = {18.5f, 18.f, 22.f, 28.f, 20.f, 14.f}, t[6] = {0.36f, 0.3f, 0.34f, 0.4f, 0.18f, 0.1f};
-      for (int i = 0; i < 6; ++i) c.swellDb[i] = db[i] * (0.35f / 0.75f) * (2.f / 3.f), c.swellT[i] = t[i];
+      // x1.25 since 12.4: the friction's heat change starts notes ~2 dB stronger in their
+      // first 60 ms (attack_sustain.py, all three cellists); this puts them back between
+      // the Philharmonia's and bigcat's.
+      for (int i = 0; i < 6; ++i) c.swellDb[i] = db[i] * (0.35f / 0.75f) * (2.f / 3.f) * 1.25f, c.swellT[i] = t[i];
     }
     // Recorded onsets (MODEL.md "Recorded onsets"): bigcat's, at a level
     // fitted with tools/attack_sustain.py [T].
@@ -317,6 +322,10 @@ inline const InstrumentDef& cello() {
                         {0.f, 1.8f, 3.1f, 0.f, -0.1f, -0.1f, 0.f},
                         {0.f, 0.f, 0.f, 0.2f, -0.1f, -0.3f, 0.8f},
                         {0.f, -3.9f, -1.3f, 0.f, 0.f, 1.8f, 0.1f}});
+    // Ponticello Style's ordinario kind (InstrumentDef::pontOrdLine): the players' line,
+    // the A a little under it (raucous at ff on the line since the friction's heat change,
+    // 12.4; tools/ponticello.py --style 0) [T].
+    c.pontOrdLine[3] = 0.7f;
     return c;
   }();
   return d;

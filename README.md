@@ -114,3 +114,9 @@ The violin's second body (Body Fit: Good-sounds; `data/violin/violin_goodsounds_
 dataset and authors; players Raquel and Laia), only the 141 released by MTG on Freesound
 as [Violin single notes](https://freesound.org/people/MTG/packs/20224/) under CC BY 3.0.
 The violin's bow noise (`model/data/ViolinBowNoise.h`) is measured on the same notes.
+
+The bow's friction (its contact's heat paths and slip drop, `model/Friction.h`,
+`InstrumentDef::hFloor`) is fitted to "A collection of bowed responses of cello strings"
+by A. Lampis, V. Chatziioannou and A. Mayer (mdw – University of Music and Performing Arts
+Vienna; Zenodo, 2025, [doi:10.5281/zenodo.17749110](https://doi.org/10.5281/zenodo.17749110)),
+part 1, string type A, under CC BY 4.0.

@@ -29,9 +29,15 @@ struct Stats {
 // LAB_HFLOOR, LAB_HSPEED, LAB_TDROPE: the enhanced model's h(u) and Y(T).
 void tuneFriction(BowedString& str) {
   if (const char* e = std::getenv("LAB_WIDTH")) str.setBowWidth(std::atoi(e), std::getenv("LAB_SHARE") ? static_cast<float>(std::atof(std::getenv("LAB_SHARE"))) : 0.8f);  // contact points, samples apart; force share of the first
-  if (const char* e = std::getenv("LAB_HFLOOR")) str.thermal.hFloor = static_cast<float>(std::atof(e));
-  if (const char* e = std::getenv("LAB_HSPEED")) str.thermal.hSpeed = static_cast<float>(std::atof(e));
-  if (const char* e = std::getenv("LAB_TDROPE")) str.thermal.tDropEnhanced = static_cast<float>(std::atof(e));
+  // Both contact points' friction (thermal2 is the bow width's second point).
+  for (auto* t : {&str.thermal, &str.thermal2}) {
+    if (const char* e = std::getenv("LAB_HFLOOR")) t->hFloor = static_cast<float>(std::atof(e));
+    if (const char* e = std::getenv("LAB_HSPEED")) t->hSpeed = static_cast<float>(std::atof(e));
+    if (const char* e = std::getenv("LAB_TDROPE")) t->tDropEnhanced = static_cast<float>(std::atof(e));
+    if (const char* e = std::getenv("LAB_HEAT")) t->heatScale = static_cast<float>(std::atof(e));
+    if (const char* e = std::getenv("LAB_MOVE")) t->moveScale = static_cast<float>(std::atof(e));
+    if (const char* e = std::getenv("LAB_TDROP")) t->tDrop = static_cast<float>(std::atof(e));
+  }
 }
 
 float midiHz(float n) { return 440.f * std::pow(2.f, (n - 69.f) / 12.f); }
@@ -53,8 +59,6 @@ Stats run(int s, float note, float vb, float fb, float beta, FrictionModel model
   str.setDef(inst.strings[s], inst.loss);
   str.setSlipDrop(inst.hFloor);
   tuneFriction(str);
-  if (std::getenv("LAB_HEAT")) str.thermal.heatScale = static_cast<float>(std::atof(std::getenv("LAB_HEAT")));
-  if (std::getenv("LAB_TDROP")) str.thermal.tDrop = static_cast<float>(std::atof(std::getenv("LAB_TDROP")));
   const float hz = midiHz(note);
   const bool stopped = static_cast<int>(note) != inst.strings[s].openNote;
   str.setGeometry(hz, hz, beta, stopped);

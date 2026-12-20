@@ -30,8 +30,11 @@ env:
   # note with bow changes ends up -9 dB apart). The comparison is there to
   # catch porting bugs, so it uses a passage that stays well-behaved
   # (~-70 dB); legato-scale drifted to -34 dB once the player habits moved
-  # its slurred notes.
-  SCENARIO: tests/chord.json
+  # its slurred notes, and chord to -20 dB with the friction fitted to the
+  # robot (12.4: the more heat-sensitive contact; the two renders' level and
+  # brightness still agree to 0.1 dB and ~15 Hz, only the bow noise's detail
+  # parts). crescendo stays at -70 dB (main -71), harmonics at -75.
+  SCENARIO: tests/crescendo.json
 
 jobs:
   native:

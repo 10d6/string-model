@@ -153,7 +153,7 @@ python3 tools/mdw_window.py [--rows] [--bare]      # the cello G string's window
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake && cmake --build build-web   # Release by default, like every build here (CMakeLists.txt)
-node synthkit/web/test/browser-test.cjs build-web/web/stringmodel.html build-web/test tests/chord.json
+node synthkit/web/test/browser-test.cjs build-web/web/stringmodel.html build-web/test tests/crescendo.json   # the scenario CI compares against native (ci.yml SCENARIO)
 node synthkit/web/test/bench-web.cjs build-web/web/stringmodel.html tests/chord.json   # browser speed
 
 # plugins (API.md §12)
@@ -322,7 +322,13 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   violin, viola) touches only the glassy kind past contact 0.58. `string_lab`
   runs a bare string by default (one point, no rosin noise, plain Thermal):
   `LAB_WIDTH`, `LAB_SHARE`, `LAB_NOISE` and `enhanced` make it the synth's
-  (`mdw_window.py` sets them); `LAB_FJIT`/`LAB_FJITHZ` wobble the force.
+  (`mdw_window.py` sets them); `LAB_FJIT`/`LAB_FJITHZ` wobble the force;
+  `LAB_HEAT`, `LAB_MOVE`, `LAB_HFLOOR`, `LAB_HSPEED`, `LAB_TDROPE` set the
+  friction on both contact points. Since 12.4 the friction is fitted to the
+  robot (`heatScale` 1.5 on the slow heat paths, `moveScale` 4 on the moving
+  hair's, `hFloor` 0.6): after changing it, rerun `mdw_window.py`, the force
+  calibration on all four instruments, `open_strings.py` and `perceptual.py`
+  (EVALUATION.md "The string's window" has 12.4's numbers).
 - **mdw Vienna (outside the repo, never commit the archives):** Lampis,
   Chatziioannou, Mayer, "A collection of bowed responses of cello strings",
   parts 1–8, Zenodo, **CC BY 4.0, cleared by the owner (December 2026)**: may
@@ -413,7 +419,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
 ## CI
 
 Every PR: native checks (`--check`, `key_tests`, `performer_fuzz` single and doubled on both instruments, and the stress test on a strict build where the key check aborts on any break), the browser page (Chromium test + browser-vs-native
-comparison on `tests/chord.json`; chaotic passages diverge between the two
+comparison on `tests/crescendo.json` (`chord.json` until 12.4); chaotic passages diverge between the two
 builds, see `ci.yml`), a Pages preview linked on the PR, and plugin builds for Windows,
 macOS and Linux (plugin check, pluginval, auval; a zip per OS in the run's
 Artifacts, ~15 min). Plugins also build for `v*` tags (which publish a release)

@@ -114,7 +114,10 @@ struct InstrumentDef {
   // below ~80 N. A deeper drop keeps the sliding level (Y's hot end is
   // muDynamic / hFloor) and raises the hot sticking level (docs/MODEL.md
   // "The bass's slip drop") [T]. Bass rosin is much stickier (bass doc §4.1).
-  float hFloor = 0.8f;
+  // 0.6 for every instrument since Phase 12.4: with heatScale 1.5 it fits the
+  // mdw robot-bowed cello G string's window (its floor's rise with bow speed,
+  // the regime at each point; docs/MODEL.md "Friction") [T].
+  float hFloor = 0.6f;
   // The dynamics law's v_b / beta = ratioA exp(ratioB d) (Performer: L ~
   // 7.7 ln(v_b / beta), Demoucron's violin: 0.6, 3). The bass plays further
   // from the bridge (bass doc §6.5: pp beta 1/5-1/6, mf 1/7) [T].
@@ -198,7 +201,8 @@ struct InstrumentDef {
   float pontOrdLine[4] = {1.f, 1.f, 1.f, 1.f};
   // Glassy unsteadiness (Performer::glassyTick): the rms of the force's wobble
   // in the glassy kind near the bridge. Poppy Crum's violinist (sul pont, pp)
-  // added +6 to +9 dB of noise between the harmonics, fitted by 0.15; the
+  // added +6 to +9 dB of noise between the harmonics, fitted by 0.25 (0.15 before
+  // the friction's heat change, Phase 12.4); the
   // Good-sounds cellist's collapse at p near the bridge was clean (harmonic-
   // to-noise -0.7 dB re middle, the C +4.7), which a wobble makes 8-10 dB
   // noisier: 0 (one player each: the instrument or the player?) [T].

@@ -1513,10 +1513,39 @@ The moving-hair term isn't in the KB's summary. Without it, fast heavy
 strokes overheated and slid continuously (0.3 m/s, 1.2 N, β 0.05 on the A
 string: 68 K, no stick).
 
-**Heat-path calibration [T]: ×3** on the conductive paths. With ×1, ff
-strokes (β 0.03–0.04, 2–2.5 N) still lost Helmholtz motion. With ×3 they
-keep it, and contact temperatures swing about 7–46 K over a period. Woodhouse
-reports 17–31 K.
+**Heat-path calibration [T].** Until Phase 12.4: ×3 on every conductive
+path. With ×1, ff strokes (β 0.03–0.04, 2–2.5 N) lost Helmholtz motion; with
+×3 they kept it, and contact temperatures swung about 7–46 K over a period
+(Woodhouse reports 17–31 K).
+
+**Since Phase 12.4: ×1.5 into the string and the bow at rest (`heatScale`),
+×4 through the moving hair (`moveScale`), and the slip drop's floor 0.6 on
+every instrument (`InstrumentDef::hFloor`; the bass already had it).** Fitted
+to the mdw robot-bowed cello G string (instrument-research
+`data/mdw_bowed_responses/`, CC BY 4.0; `tools/mdw_window.py`): the
+model's string at every measured point, classed as the robot's. The window's
+floor must rise with bow speed (Schelleng: ∝ v_b; measured ×2.9 from 0.05 to
+0.1 m/s, ×7.2 to 0.2), and at the lightest forces the string slips several
+times per period rather than irregularly. The contact's heat sensitivity is
+what moves both: less cooling (or a smaller temperature drop, the same thing)
+keeps the contact warm through the sticking part of the cycle, so the stick
+level falls and the floor rises with speed. All cooling halved overheated the
+synth's ff bow (0.3–0.4 m/s, past the robot's 0.2): no window at ff on most
+violin notes. The moving hair carries more heat away the faster it moves, so
+it keeps its ×3 and more (×4), and only the slow paths are halved
+(`EVALUATION.md` "The string's window", 12.4):
+
+| | rise ×(0.1 / 0.05 m/s), ×(0.2 / 0.05) | same regime as the robot | measured M, model aperiodic |
+|---|---|---|---|
+| robot | ×2.88, ×7.23 | | |
+| before (×3, h 0.8) | ×1.46, ×2.94 | 57 / 65 / 67% | 262 / 299 / 332 |
+| heat ×1.5, h 0.6, hair ×4 | ×1.82, ×5.15 | 74 / 75 / 74% | 139 / 153 / 189 |
+
+(β ≤ 0.1.) Contact temperatures now swing 5–37 K. Attacks from rest
+(`string_lab guettler`, five grids) are unchanged (27 / 99 against 28 / 102);
+Demoucron's three points stay in Helmholtz motion; the window at mid β
+reaches lighter forces. Flattening is smaller (−2 cents at mf on the open D,
+was −5), so the open strings' allowance was refitted.
 
 **Classic** (the `Friction Model` switch): the hyperbolic curve μs 0.8,
 μd 0.3, v₀ 0.15 m/s, with the hysteresis rule, solved in closed form
@@ -1698,13 +1727,24 @@ What this shows:
   patterns. Poppy Crum's violinist added +6 to +9 dB of noise between the
   harmonics at 250 Hz–4 kHz at sul pont; the robot's steady bow doesn't (its
   glassy bridge force is quieter and only 4.4 dB noisier). The force on each
-  string wobbles by `InstrumentDef::glassyJitSd` rms (violin and viola 0.15;
-  cello and bass 0: the Good-sounds cellist's collapse was clean), low-passed
+  string wobbles by `InstrumentDef::glassyJitSd` rms (violin and viola 0.25,
+  0.15 before the friction's heat change in 12.4; cello and bass 0: the
+  Good-sounds cellist's collapse was clean), low-passed
   at 20 Hz, from a generator of its own, faded in with the glassy kind's
   weight (smoothstep over contact 0.58–0.85, × Ponticello Style). Contact
   ≤ 0.58 and Ordinario are untouched bit for bit. The violin's sul pont at pp
   now has the recordings' noise (harmonic-to-noise −11.2 dB re normal; −11.7)
   and a shallower fundamental (−13.5 dB; −9.9, was −18.0).
+- **The glassy bow's depth since 12.4** (`Performer::contactForceOct`): the
+  friction's heat change widened the window at mid β, and the old light bow
+  (the parabola, at most 1 octave under) stayed in Helmholtz motion at
+  contact 0.85 on the violin at pp (fundamental −6 dB re normal, Poppy's
+  −9.9). Past the knee the parabola is now ×1.75, at most 1.75 octaves under
+  (`kGlassyGain`, `kGlassyMax`), fitted with the wobble to Poppy Crum's pairs:
+  level −3.8 (−4.9), fundamental −14.3 (−9.9), centroid +1.43 (+1.44),
+  harmonic-to-noise −11.0 (−11.7). Ordinario's shares moved too: the violin's
+  E 0.3 (B5 at ff is rough near the bridge at any share), the viola's A 0.55,
+  the cello's A 0.7.
 - The force follows the players' line through the Schelleng diagram:
   F = F_ref (v_b / 0.13) (β / 0.07)^−1.39 (Z / 0.22)^1.39. F_ref = 0.35 N
   [T], trimmed from Demoucron's 0.47 N to sit mid-window in this model.
