@@ -175,7 +175,7 @@ remain (PLAN.md "Open questions").
 | 13.1 | #99 | The steady string against the robot (`mdw_steady.py`): flattening, brightness, noise; no change to the sound |
 | 13.1b | #100 | Flattening that follows the force: Pressure moves an open string's pitch as the real string's does (`flatExcess`) |
 | 13.2–13.3 | #101 | Attacks from rest against the robot (`mdw_guettler.py`, `mdw_attack.py`): the model's attacks are too easy. No change to the sound |
-| 13.2b (test) | — | 12.4 made the attacks too easy (the knobs against both measures); a listening test of today's, the old and a compromise friction, attack and sustain rated apart. No change to the sound |
+| 13.2b (test) | #103 | 12.4 made the attacks too easy (the knobs against both measures); a listening test of today's, the old and a compromise friction, attack and sustain rated apart. No change to the sound |
 
 ## Phase notes
 
