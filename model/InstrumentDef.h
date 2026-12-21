@@ -199,6 +199,14 @@ struct InstrumentDef {
   // raucous on it at ff and hold with less, and less still lets the lower ones
   // slip twice per period at mf [T: tools/ponticello.py --style 0, Phase 12.2].
   float pontOrdLine[4] = {1.f, 1.f, 1.f, 1.f};
+  // Ordinario's open strings (Performer, the open-string allowance): under the
+  // line the bow flattens an open string less than in the middle, and the
+  // allowance (openTuneCents, set for the middle) left it 3-10 cents sharp near
+  // the bridge. The cents taken off at contact 0.85 in Ordinario (× contact /
+  // 0.85, less toward ff), per string, fitted to the Good-sounds cellist: his
+  // open strings at the bridge +0.7 cents re the middle (median of 36 takes)
+  // [fitted: tools/ponticello.py --style 0, Phase 12.6].
+  float pontOrdTuneCents[4] = {0.f, 0.f, 0.f, 0.f};
   // Glassy unsteadiness (Performer::glassyTick): the rms of the force's wobble
   // in the glassy kind near the bridge. Poppy Crum's violinist (sul pont, pp)
   // added +6 to +9 dB of noise between the harmonics, fitted by 0.25 (0.15 before
@@ -207,6 +215,12 @@ struct InstrumentDef {
   // to-noise -0.7 dB re middle, the C +4.7), which a wobble makes 8-10 dB
   // noisier: 0 (one player each: the instrument or the player?) [T].
   float glassyJitSd = 0.f;
+  // The glassy kind's depth (Performer::contactForceOct): × the light bow's
+  // octaves under the ordinary force past the knee. 1: the law fitted to the
+  // violin (Poppy Crum's pairs); the viola's strings fell much further below
+  // the floor on it (level −10 to −12 dB re the middle, the violin's −2 to −4,
+  // the robot's −9) [T: Phase 12.6].
+  float glassyDepth = 1.f;
   // Each string's own colour (dB per octave band at 125, 250, 500, 1000,
   // 2000, 4000, 8000 Hz; strings from the lowest): the string's radiation
   // residual against recordings less the mean of the strings', where two

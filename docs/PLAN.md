@@ -101,7 +101,7 @@ details: [MODEL.md](MODEL.md).
 
 1. **Phase 12: sul ponticello** (below): 12.1 measures, 12.2 Ponticello
    Style, 12.3 glassy unsteadiness, 12.4 the friction against the robot, 12.5
-   Bow Tilt; next 12.6 (viola, bass, presets, docs).
+   Bow Tilt, 12.6 the viola and bass, presets and the KB write-back: done.
 2. **Phase 11: the double bass**, PR by PR (below). The violin, cello
    (Phase 8) and viola (Phase 10) are done.
 3. **Phase 9: several players** (`docs/PLAN-multi.md`): factory multis (M6)
@@ -794,8 +794,12 @@ base build.
   bridge; the waveguide's points are too coarse to give it), the partial-slip
   noise, and the bounce's compliance (docs/MODEL.md "Bow Tilt",
   EVALUATION.md "Bow tilt").
-- **12.6 Viola, bass, presets, docs**: the modes on the viola and bass; the
-  Sul Ponticello preset (or two); MODEL.md; a KB write-back (instrument-research).
+- **12.6 Viola, bass, presets, docs** (done): Ordinario's open strings retuned
+  near the bridge on all four (`pontOrdTuneCents`, to the cellist's +0.7 cents;
+  the bass E's share 0.8); the viola's glassy depth 0.7 (`glassyDepth`); presets
+  Sul Ponticello Ordinario and Cello Sul Ponticello; MODEL.md; the write-back in
+  instrument-research's sul_ponticello.md §3.1 and §4.1 (EVALUATION.md "The viola
+  and bass, presets").
 
 ### Decisions
 

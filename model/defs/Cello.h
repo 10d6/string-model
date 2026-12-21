@@ -326,6 +326,7 @@ inline const InstrumentDef& cello() {
     // the A a little under it (raucous at ff on the line since the friction's heat change,
     // 12.4; tools/ponticello.py --style 0) [T].
     c.pontOrdLine[3] = 0.7f;
+    c.pontOrdTuneCents[3] = 3.f;
     return c;
   }();
   return d;

@@ -1747,6 +1747,27 @@ What this shows:
   harmonic-to-noise −11.0 (−11.7). Ordinario's shares moved too: the violin's
   E 0.3 (B5 at ff is rough near the bridge at any share), the viola's A 0.55,
   the cello's A 0.7.
+- **Ordinario's open strings** (Phase 12.6, `InstrumentDef::pontOrdTuneCents`):
+  under the players' line the bow flattens an open string less than in the
+  middle, and the open-string allowance (set for the middle) left them 3–10
+  cents sharp near the bridge, more the lighter the string's share. The
+  Good-sounds cellist's open strings sit +0.7 cents above the middle there
+  (median of 36 takes, pont doc §3.1). Per string, cents off the allowance in
+  Ordinario × contact / 0.85 (at most ×1.2), × (1 − 0.6 smoothstep) toward ff:
+  violin 6 / 4 / 4 / 6.5, viola 6.5 / 4 / 3.5 / 1, the cello's A 3, the bass's D
+  and G 7 / 6.5 [fitted]; within ±4 cents of the middle at pp and mf (at ff
+  the cello's A +5, the bass's G +8). The
+  bass E's share is 0.8: on the full line it flattened 11–25 cents and was
+  rough at mf.
+- **The glassy depth per instrument** (Phase 12.6, `InstrumentDef::glassyDepth`,
+  × the light bow's octaves in `contactForceOct`, and so its brightness term):
+  1 (the law fitted to the violin) except the viola, 0.7. On the violin's law
+  the viola fell much further below its floor: level −10 to −12 dB re the
+  middle (median over 12 notes at pp, mf and ff; the violin −2 to −4, the
+  violin recordings −4.9, the robot −9); at 0.7, −5 to −9 dB with the
+  fundamental 6–23 dB down on most notes (the open A at pp and ff stays in
+  Helmholtz motion, as the violin's E does at pp); at 0.55 more notes went back
+  to Helmholtz.
 - **Bow Tilt** (`bow.tilt`, Phase 12.5; pont doc §1.3): 0 flat hair .. 1
   tilted toward the fingerboard (about 45°); 0.5, the default, is the bow
   before 12.5 bit for bit. Tilting narrows the ribbon and makes the hair more

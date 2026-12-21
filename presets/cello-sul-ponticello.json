@@ -1,0 +1,14 @@
+{
+  "synthkit": 1,
+  "synth": "string-model",
+  "patchVersion": 1,
+  "name": "Cello Sul Ponticello",
+  "category": "Cello",
+  "zone": { "key": [36, 88] },
+  "params": {
+    "instrument": 1,
+    "bow.contact": 0.85,
+    "vib.depth": 6,
+    "bow.noise": 0.2
+  }
+}
