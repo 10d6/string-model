@@ -1655,3 +1655,25 @@ About 20 minutes.
 `analyze.py` starts with the three: mean rating per instrument and aspect, and trial by trial which was
 rated highest; then, per aspect, the usual report (the perceptual terms against the ratings). The
 pipeline was checked end to end with stand-in recordings and simulated ratings (no real ones here).
+
+**First test** (seed 1, the owner, 21 December 2026; main at f9616da). The hidden recording was found in 10
+of 10 trials and the anchor rated 31 on average (the cello D4's sustain anchor at 92 looks like a slider
+left high). Mean ratings, today / old / candidate:
+
+| | today | old (before 12.4) | candidate |
+|---|---:|---:|---:|
+| attack, cello | 82.0 | 81.6 | 80.6 |
+| attack, violin | 87.4 | 88.4 | 87.4 |
+| sustain, cello | 86.2 | 81.6 | 82.2 |
+| sustain, violin | 87.8 | 88.0 | 86.8 |
+
+- **Mostly no difference by ear**: in 7 of 10 trials for the attack and 6 of 10 for the sustain, all three
+  were rated within a point of each other.
+- **The one clear difference is the cello's open C at f, and it favours today's**: attack 66 against 53
+  (old) and 52 (candidate), sustain 75 against 52 and 52. 12.4's window helps the C string (its narrow
+  window, PLAN.md), and the candidate gives that back.
+- The old build's attacks were rated higher on two loud stopped notes (cello D4 f 95 against 84, violin C4 f
+  88 against 83); the candidate's on the cello E3 f (92 against 84).
+- So the robot's finding (the model's attacks too easy from rest) doesn't show in played notes, where the
+  performer's attack and the recorded onsets shape the start. One listener and ten trials, most of the
+  violin's loud.
