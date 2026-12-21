@@ -122,9 +122,23 @@ Stats run(int s, float note, float vb, float fb, float beta, FrictionModel model
   return st;
 }
 
+// LAB_RAW=1: 32-bit float, the bridge force in N as computed (levels compare between files).
+// Default: 16-bit, normalised to the stroke's own peak (levels don't compare).
 void writeWav(const char* path, const std::vector<float>& x, float fs) {
   FILE* fp = std::fopen(path, "wb");
   if (!fp) return;
+  const char* raw = std::getenv("LAB_RAW");
+  if (raw && std::atoi(raw)) {
+    const unsigned n = static_cast<unsigned>(x.size()), sr = static_cast<unsigned>(fs), bytes = n * 4;
+    auto w32 = [&](unsigned v) { std::fwrite(&v, 4, 1, fp); };
+    auto w16 = [&](unsigned short v) { std::fwrite(&v, 2, 1, fp); };
+    std::fwrite("RIFF", 1, 4, fp); w32(36 + bytes); std::fwrite("WAVEfmt ", 1, 8, fp);
+    w32(16); w16(3); w16(1); w32(sr); w32(sr * 4); w16(4); w16(32);
+    std::fwrite("data", 1, 4, fp); w32(bytes);
+    std::fwrite(x.data(), 4, n, fp);
+    std::fclose(fp);
+    return;
+  }
   float peak = 1e-9f;
   for (float v : x) peak = std::max(peak, std::fabs(v));
   const unsigned n = static_cast<unsigned>(x.size()), sr = static_cast<unsigned>(fs), bytes = n * 2;

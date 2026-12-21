@@ -96,11 +96,13 @@ details: [MODEL.md](MODEL.md).
 | 11.1 | Plumbing and a first bass from the research: keyswitches to C0-B0 (every instrument); `Bass.h`; fourths (`stayReach`), `lowestHz`; the friction checked at bass forces first (sane; the E's window narrow); library-mic IR and first target from the Iowa 2012 bass, extended below 55 Hz (`extend_low.py`); room power, bus trims, loudness; tools and CI take the bass; the violin, cello and viola bit-identical | #59 |
 | — | Speed, no change to the sound (2026-12-13): the body's and bridge's modes run four at a time on every compiler (`model/Simd.h`; GCC had left the body scalar natively, ~30% of a voice), cheaper delay reads; every `--check` render and the browser's bit-identical to `main` before it; 1.3-1.6× faster natively, 1.2-1.6× in the browser. A plain `cmake` configure builds Release (it was -O0 locally). Undo: revert the PR; nothing else depends on it but #83 (docs/MODEL.md "Speed") | #82 |
 | — | Open strings (2026-12-13): an unbowed string with nothing on it runs as one merged filter (2 delay reads a sample instead of 6), back to the full model the moment the bow, a pluck or a finger arrives; and an open string's junctions hold still (the bow on one string no longer modulates the others, ~−30 dB). Not bit-identical: against `main`, level and brightness move ~2× what rounding alone does, with no direction; the strings that ring match within 0.3 dB. 6-22% faster than #82 alone. A/B: `-DSM_NO_MERGE=ON` (merging off, junctions still held); undo: revert the PR (docs/MODEL.md "Open strings") | #83 |
+| 13.1 | The steady string against the robot (`tools/mdw_steady.py`; no change to the sound): the model flattens 2–6× the string per newton where the synth plays (its flattening grows with β, the string's doesn't); it brightens with force half as much (partials 11–30 +0.9 vs +1.7 dB per doubling); colour, level and the playing range's noise agree; the glassy level corrected to −5.4 dB (was read off peak-normalised WAVs) | #99 |
 
 ## Next
 
 1. **Phase 13: what the robot still offers** (below; the owner, December 2026):
-   next. Phase 12 (sul ponticello: 12.1 measures, 12.2 Ponticello Style, 12.3
+   13.1 measured (#99); 13.1b (flattening that follows force) waits on the
+   owner's choice; 13.2–13.3 need the archive. Phase 12 (sul ponticello: 12.1 measures, 12.2 Ponticello Style, 12.3
    glassy unsteadiness, 12.4 the friction against the robot, 12.5 Bow Tilt, 12.6
    the viola and bass, presets and the KB write-back) is done.
 2. **Phase 11: the double bass**, PR by PR (below). The violin, cello
@@ -702,8 +704,10 @@ again (14 GB, ~1 h: `tools/fetch_mdw_cello.py 17749111 TypeA ~/data/mdw`, then
 stream it with `tools/analysis/mdw_stream.py`; the README there has each take's
 layout).
 
-- **13.1 Pitch, brightness and noise of the steady string** (one measurement PR,
-  from the saved summary; replay on `string_lab tone` as `mdw_window.py` does):
+- **13.1 Pitch, brightness and noise of the steady string** (done, #99:
+  `tools/mdw_steady.py`; EVALUATION.md "The steady string against the robot"). One
+  measurement PR, from the saved summary; replay on `string_lab tone` as
+  `mdw_window.py` does. The plan was:
   - **Flattening**: the string's own pitch drop with force and β at each speed
     (Helmholtz points; cents re each run's lightest Helmholtz point, since the
     string's tuning may drift between runs). A first look: at β 0.025 and 5 cm/s,
@@ -719,6 +723,23 @@ layout).
   - **Noise**: harmonic-to-noise of the steady string vs force and β (the
     string's share of the bow noise; the held tone's noise is fitted to
     recordings that include the player and the room).
+- **13.1 found** (the cello G as the synth runs it, 1,649 points both hold in
+  Helmholtz motion):
+  - **Flattening**: both flatten with force and less with a faster bow, but the
+    string's cents per newton hardly depend on β (−4 to −7 at 5 cm/s, −1 to −4 at
+    10) while the model's grow with β: 2–6× the string's at the synth's points
+    (β 0.065–0.11). Held notes are in tune (the fitted constants cancel it per
+    dynamic); the pitch moves about twice too far with force within a note.
+  - **Brightness**: the same colour at every point, but half the string's
+    brightening with force (partials 11–30: +0.9 vs +1.7 dB per doubling), as
+    MODEL.md assumed; the tilt stays.
+  - **Noise**: within a few dB at β 0.04–0.1; nothing to change (Bow Noise).
+  - **The glassy level**: −5.4 dB re Helmholtz (robot −9), not +0.2: 12.1–12.4 read
+    it off WAVs normalised per stroke (`string_lab` `LAB_RAW=1` now).
+- **13.1b (the owner's choice) Flattening that follows the force**: A, the pitch
+  correction follows force at the note's β and speed (outside the loop, like the
+  allowance; Pressure and swells move the pitch as the string does); B, refit the
+  friction for flattening as well as the window (redoes 12.4's refits); C, leave it.
 - **13.2 Attacks from rest**: each take starts with the bow resting at its force
   (~1 s), then accelerates to its speed in ~0.25 s; ~1.7 s of start before the
   steady window, with the bridge and nut forces. A measured Guettler diagram
@@ -772,7 +793,8 @@ bridge the string drops into multiple slipping (the glassy kind).
   hardly follows bow speed); at the lightest forces it is irregular where the
   string slips several times per period; its glassy motion has the measured
   fundamental and centroid but no added noise (+1.7 dB, measured −4.4) and no
-  drop in level (+0.7 dB, measured −9). EVALUATION.md "Sul ponticello".
+  drop in level (+0.7 dB, measured −9; 13.1: a measuring artefact, −5.4 after
+  12.4). EVALUATION.md "Sul ponticello".
 - **Bow width matters most near the bridge** (pont doc §1.3): the ribbon spans a
   large part of the bow–bridge distance there. The synth's two contact points
   merge into one close to the bridge (MODEL.md "Bow width"), the reverse.
@@ -831,7 +853,7 @@ base build.
   it: open-string allowances, the cello's stopped C and D, the cello's and violin's
   attack swell and radiation targets, the ponticello fits. EVALUATION.md "The
   string's window". Still open: the glassy bridge force's level (robot −9 dB, model
-  0), the violin's held mid band against the Philharmonia. Before: make the
+  −5.4; 13.1: was read as 0 off peak-normalised WAVs), the violin's held mid band against the Philharmonia. Before: make the
   model's floor follow bow speed as the string's does (as the synth runs it:
   2.1× the string's at 5 cm/s, 1.2× at 10, 0.8× at 20), and its lightest forces
   slip periodically rather than irregularly (`mdw_window.py`), keeping

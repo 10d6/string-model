@@ -657,7 +657,10 @@ the same spectral test):
 - Multiple slipping re Helmholtz at β ≤ 0.05, measured / model: fundamental
   −16.8 / −15.7 dB, centroid +2.36 / +2.08 harmonics, harmonic-to-noise −4.4 /
   **+1.7 dB**, bridge-force level −9.0 / **+0.7 dB**: the right spectrum, too
-  clean and too loud.
+  clean and too loud. (13.1: the model's level was measured on WAVs that
+  string_lab normalises to each stroke's peak, so it didn't compare between
+  points; in newtons, after 12.4, it is −5.4 dB. "The steady string against the
+  robot" below.)
 - The floor estimate depends on the test: with narrower partial bands (±3 Hz in
   a 0.4 s window) or "the first four Helmholtz points in a row", the model's
   floor moved by up to 4×; the measured one by under 20%. Compare only through
@@ -796,7 +799,8 @@ robot ×2.88, ×7.23):
 Over the full range (β ≤ 0.2), main → this: the same regime 61 / 69 / 69% →
 **75 / 76 / 75%**; the model's floor 2.1 / 1.2 / 0.8× the robot's → 1.5 / 1.04 /
 0.84×; robot multiple slipping turned aperiodic 276 / 314 / 347 → 149 / 160 / 190.
-Still off: the glassy bridge force doesn't drop in level (+0.2 dB, robot −9).
+Still off: the glassy bridge force doesn't drop in level (+0.2 dB, robot −9). (13.1:
+a measuring artefact, the lab's peak-normalised WAVs; in newtons it drops −5.4 dB.)
 
 **Why the hair is separate.** Heat ×1.5 on every path overheated the synth's ff bow
 (0.3–0.4 m/s, past the robot's 0.2): `calibrate_force.py` found no window at ff on 9
@@ -917,6 +921,93 @@ glassy kind over 12 notes (contact 0.85 re 0, vibrato off):
   0.75) beside the glassy Sul Ponticello, and Cello Sul Ponticello (glassy, as the
   violin's). `--check`: only the two Ordinario test scenarios differ from `main`
   (their open strings), plus the new presets.
+
+## The steady string against the robot (Phase 13.1, December 2026, `tools/mdw_steady.py`)
+
+Every point the robot (mdw Vienna part 1, cello G, type A; CC BY 4.0) held in
+Helmholtz motion is replayed on the model's open G as `mdw_window.py` does (as the
+synth runs the string: Enhanced Thermal, two contact points, rosin noise), and both
+bridge forces are measured over the same 0.4 s window: pitch from partials 1–8
+(instrument-research `mdw_pitch.py`'s maths), partial bands re the total, centroid,
+harmonic-to-noise, level. Of 2,208 measured Helmholtz points, 1,649 are compared:
+those the model also holds in Helmholtz motion with both pitches clean (partials
+1–8 within 1 cent). Slopes are taken within each sweep (one bow speed, one β; the
+robot steps the force down stroke by stroke), so drift between sweeps cancels.
+1 minute. `string_lab` takes `LAB_RAW=1` (a float WAV of the bridge force in N);
+`mdw_window.py` now reads that too, which changes none of its regimes, only its
+glassy level (below).
+
+**Where the synth plays** (cello G, `instrument_lab chord 43`, dynamic 0 / 0.3 /
+0.6 / 0.9): β 0.111 / 0.079 / 0.065 / 0.076, 1.6 / 2.7 / 4.3 / 4.1 N, 0.1 → ~0.33
+m/s. So the rows β ≥ 0.07 at 10 and 20 cm/s matter most.
+
+**Flattening** (cents per newton within a sweep, robot / model; median over n sweeps):
+
+| β | 5 cm/s | 10 cm/s | 20 cm/s |
+|---|---|---|---|
+| 0.02–0.04 | −4.3 / −2.0 (10) | −0.7 / −0.1 (5) | — |
+| 0.04–0.07 | −5.0 / −6.4 (10) | −1.2 / −1.9 (10) | +0.6 / +0.5 (3) |
+| 0.07–0.10 | −6.5 / **−10.5** (6) | −3.0 / **−6.6** (6) | −0.3 / −0.6 (6) |
+| 0.10–0.21 | −5.5 / **−17.0** (12) | −3.6 / **−12.3** (11) | −1.0 / **−6.5** (11) |
+
+- Both flatten with force, and less with a faster bow (at 20 cm/s the robot's
+  pitch sometimes rises, as Lampis et al. report: cello doc §4.4).
+- **The string's flattening per newton hardly depends on β; the model's grows
+  about in proportion to β.** At the synth's points it flattens 2–6× the string's
+  per newton: from pp to f on the G (1.6 → 4.3 N at β ~0.07–0.1, 10 cm/s), about
+  −18 cents where the string gives −8.
+- `--bare` (one contact point, plain Thermal, no rosin noise) flattens 2–6× more
+  again (β 0.07–0.10 at 10 cm/s: −14.6): Enhanced Thermal and the bow width already
+  take out half; the growth with β stays.
+- In the synth the fitted pitch constants (the open-string allowance per dynamic,
+  `stoppedTuneCents`) cancel the flattening at each dynamic, so held notes are in
+  tune. What's left is the pitch moving with force *within* a note (Pressure,
+  accents, swells): about twice the string's.
+- The robot's sweeps run from heavy to light over ~100 strokes, so a slow drift
+  within a sweep would read as a slope; the model has none. The robot's slopes at
+  20 cm/s (near zero, sometimes sharp) bound that drift to about a cent per newton.
+
+**Brightness** (per doubling of force within a sweep):
+- The top band (partials 11–30, 1–3 kHz on the G): the string +0.8 to +2.5 dB, the
+  model +0.4 to +2.1, lower in 8 of 11 cells (higher only at 20 cm/s near the
+  bridge). Over all points at β < 0.1 (a joint fit): **+1.7 dB re +0.9**; the
+  centroid +0.13 re +0.03 harmonics. Partials 1–10 move under 0.6 dB in either.
+- The absolute colour agrees: the median centroid within 0.15 harmonics and the top
+  band within ~1.2 dB in every cell (both darker away from the bridge: −15 to −20 dB).
+- So the model's string brightens with force about half as much as the real one,
+  as MODEL.md "Force-dependent brightness" found for the synth's p → f. The robot
+  covers only partials ≤ 30 (3 kHz on the G), so it can't size the output tilt's
+  7 kHz half; at 1–3 kHz the string's missing ~0.8 dB per doubling is about what
+  the tilt's 2.5 kHz shelf adds there. No change follows from this alone.
+
+**Noise** (harmonic-to-noise; the noise's own level = level − HNR):
+- At β 0.04–0.10 the median HNR is 1–6 dB apart (string 24–29 dB, model 26–30).
+  Nearer the bridge (β < 0.04) the model is 3–4 dB noisier; past β 0.1 it is 4–13
+  dB cleaner.
+- Per doubling of force the model's noise rises faster: +4.3 dB (string +2.5); per
+  doubling of β it falls −5.5 (string −1.3). The robot's noise looks partly like a
+  floor of the rig (it hardly follows β or speed while the tone does), so the
+  string's own noise past β 0.1 may be lower than measured. The held tone's noise
+  in the synth is the Bow Noise layer, fitted to recordings, so nothing to change.
+
+**Level** (joint fit, per doubling of force / speed / β): the string +0.8 / +5.9 /
+−4.8 dB, the model +0.5 / +5.5 / −5.0. Both follow Helmholtz motion's v_b/β.
+
+**The glassy level, corrected.** `mdw_window.py`'s multiple slipping re Helmholtz
+(β ≤ 0.05) had the model at +0.2 dB (12.4) against the robot's −9.0: the lab wrote
+each stroke normalised to its own peak. In newtons it is **−5.4 dB**; every regime
+count is unchanged.
+
+**What this suggests** (nothing changes in the sound in 13.1):
+1. The flattening's growth with β is the friction model's (the string's per-newton
+   flattening is nearly flat in β). Fixing it in the friction would redo 12.4's fit
+   and everything refitted with it. A cheaper route outside the loop: the pitch
+   correction follows the force (the finger takes back the model's excess, about
+   (model − string) cents per newton at the note's β and speed), so Pressure and
+   swells move the pitch as the string does.
+2. The force brightening: half the string's, as assumed; leave the tilt.
+3. The noise: nothing for the synth (the Bow Noise layer carries it).
+4. 13.2 (attacks) and 13.3 (the nut force) need the archive.
 
 ## Techniques
 
