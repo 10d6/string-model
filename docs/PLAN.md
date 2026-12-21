@@ -18,7 +18,7 @@ how the model works is [MODEL.md](MODEL.md); how to measure it is
 | Cello | done (Phase 8 and after) | the C string's narrow windows and small dynamic range; pizzicato's first stage too slow; one wolf test fails (test 3) |
 | Viola | done (Phase 10, 10.7–10.8) | the top register's sustain treble; the C string clean at pp; the two Iowa violas disagree at the low end |
 | Double bass | done (Phase 11 through 11.6b, then #70, #73); four strings | the C extension; the E at ff still starts raucous; dynamic range below the recordings' |
-| Playing | keys, slurs, shifts, articulations, habits, meter, Poly, Players, sul ponticello (two kinds), Bow Tilt | attacks from rest too easy (13.2) |
+| Playing | keys, slurs, shifts, articulations, habits, meter, Poly, Players, sul ponticello (two kinds), Bow Tilt | attacks from rest easier than the robot's string (13.2; kept: not heard in played notes, 13.2b) |
 | Output | modelled radiation with mic angle, elevation and distance; Library Mic; Pickup; shared room | close mics (Phase 7c, on hold) |
 | Multis | on (Phase 9); factory multis Duo, Octaves, String Trio | — |
 
@@ -73,6 +73,11 @@ decision came from is in HISTORY.md.
 - **Bridge Hill** keeps the violin's frequency range; other instruments scale
   it to their own hill.
 - **Four-string bass** until the C extension is done.
+- **The friction stays as 12.4 fitted it** (13.2b, 21 December 2026). Its
+  attacks from rest are easier than the robot's string, but by ear today's,
+  the friction before 12.4 and a compromise were alike except the cello's
+  open C at f, where today's was clearly preferred (EVALUATION.md "Attacks
+  and sustains by ear"). Revisit only if attacks are heard as too clean.
 - **Every instrument keeps the violin's rosin**: the measured cello rosin puts
   this friction model's window far too high.
 
@@ -99,23 +104,10 @@ for measuring only; nothing recorded is ever committed.
 
 ## Open questions for the owner
 
-Both left open by the owner (21 December 2026); nothing below is started
-until one is chosen.
+Left open by the owner (21 December 2026); nothing below is started until
+one is chosen.
 
-1. **13.2b, the attacks from rest** (HISTORY.md "Phase 13"; EVALUATION.md
-   "Attacks from rest against the robot"). The model's attacks are too easy
-   against the robot (46% of the Guettler grid against 25%, 2.5 periods
-   against 9.4). A: refit the friction (h(u), the heat paths) to the Guettler
-   set and 12.4's window together (redoes 12.4's refits); B: leave the string
-   and judge by ear first (the performer's attack and the recorded onsets may
-   already sound right); C: leave it.
-   **In progress: a listening test first** (EVALUATION.md "Attacks and
-   sustains by ear"): the knobs show a trade, not a fix (before 12.4 the
-   attacks matched the robot; 12.4's window made them easy), so the owner
-   rates today's, the old and a compromise friction for attack and sustain.
-   Its result decides between keeping 12.4, the compromise (then 12.4's
-   refits on all four instruments) or going back.
-2. **What comes after Phase 13.** The candidates, with what each involves:
+1. **What comes after Phase 13.** The candidates, with what each involves:
    - **The bass's wrap-up and a first release** (what 11.7 planned): the C
      extension (the E string with a longer delay line, checked against the
      Krutz and Philharmonia basses, both of which have one), a milestone
