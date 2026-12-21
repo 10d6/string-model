@@ -228,6 +228,9 @@ class BowedString {
   bool asleep() const { return asleep_; }
   float temperature() const { return thermal.temperature(); }
   bool slipping() const { return slipping_; }
+  // The wave arriving at the nut (or finger) this sample, m/s: the force there is
+  // ~2 Z0 times it (labs: slips counted at both ends, Phase 13.2; no effect on the sound).
+  float nutWave() const { return nutIn_; }
 
   // One sample on a rigid bridge (the labs): step() then finish(0).
   float process(float vb, float fb, FrictionModel model, float noiseAmt, float noise) {
@@ -376,6 +379,7 @@ class BowedString {
 
     arrive_ = bridgeLoss_.process(atBridge);
     lv_ = std::fabs(atBridge) + std::fabs(atNut);
+    nutIn_ = atNut;
     fb_ = fb;
     pluck_ = pluck;
 #ifndef SM_NO_MERGE
@@ -539,6 +543,7 @@ class BowedString {
     nutToTouch_.write(-nutLoss_.process(atNut));
     arrive_ = bridgeLoss_.process(atBridge);
     lv_ = std::fabs(atBridge) + std::fabs(atNut);
+    nutIn_ = atNut;
     fb_ = 0.f;
     pluck_ = 0.f;
     return arrive_;
@@ -698,6 +703,7 @@ class BowedString {
   int landPending_ = 0, landing_ = 0, landPos_ = 0, landLen_ = 1;
   float pendN_ = 100.f;
   float level_ = 0.f, arrive_ = 0.f, lv_ = 0.f, fb_ = 0.f, fingerNoise_ = 0.f;
+  float nutIn_ = 0.f;  // the wave arriving at the nut (nutWave)
   int quiet_ = 0;
   bool asleep_ = true, first_ = true, slipping_ = false;
   // Open strings (merge): the merged chain, its bow width, how long the

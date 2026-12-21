@@ -152,6 +152,8 @@ python3 tools/ponticello.py --goodsounds           # cello open strings: pontice
 python3 tools/mdw_window.py [--rows] [--bare]      # the cello G string's window at every robot-measured point, run as the synth runs it (mdw part 1; 3 min; --bare: string_lab's defaults)
 python3 tools/mdw_steady.py [--bare] [--json a.json]   # the steady Helmholtz string vs the robot: flattening, brightness, noise, level by force/speed/beta (13.1; 1 min)
 python3 tools/pressure_pitch.py [--instrument cello] [--holdout] [--off]   # how far Pressure moves a held note's pitch vs the robot's law (13.1b; 40 s; --off: without the correction; --fit: InstrumentDef::flatExcess, after changing friction, string, the allowance or the dynamics law)
+python3 tools/mdw_guettler.py [--truth] [--bare]   # attacks from rest vs mdw's Guettler set (6,000 robot attacks, beta 0.0786): share and periods to Helmholtz (13.2; 1 min; reads instrument-research data/mdw_guettler/)
+python3 tools/mdw_attack.py [--bare]               # the part-1 takes' own attacks, each replayed with its measured bow (13.2; 6 min; needs ~/data/mdw/attacks_TypeA_sample1, instrument-research mdw_attacks.py)
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake && cmake --build build-web   # Release by default, like every build here (CMakeLists.txt)
@@ -347,7 +349,13 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   `InstrumentDef::flatExcess`; 0 at Pressure 0, so renders without Pressure stay
   bit-identical); after changing the friction, the string, the open-string
   allowance or the dynamics law, refit with `tools/pressure_pitch.py --fit` (the
-  lab's `LAB_FLAT=0` turns it off) and check `--holdout`.
+  lab's `LAB_FLAT=0` turns it off) and check `--holdout`. 13.2–13.3: attacks from rest
+  against the robot (EVALUATION.md "Attacks from rest against the robot"):
+  `string_lab drive` replays a measured bow (and writes the nut force,
+  `BowedString::nutWave`); the Guettler set (Zenodo 13374477, CC BY 4.0) is
+  range-fetched by instrument-research `tools/fetch_mdw_guettler.py` (500 MB per string
+  sample) and summarised in `data/mdw_guettler/`. After changing the friction, rerun
+  `mdw_guettler.py`: the model's attacks were too easy (46% of the grid vs 25%).
 - **mdw Vienna (outside the repo, never commit the archives):** Lampis,
   Chatziioannou, Mayer, "A collection of bowed responses of cello strings",
   parts 1–8, Zenodo, **CC BY 4.0, cleared by the owner (December 2026)**: may
