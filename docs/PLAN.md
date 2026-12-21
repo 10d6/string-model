@@ -99,9 +99,10 @@ details: [MODEL.md](MODEL.md).
 
 ## Next
 
-1. **Phase 12: sul ponticello** (below): 12.1 measures, 12.2 Ponticello
-   Style, 12.3 glassy unsteadiness, 12.4 the friction against the robot, 12.5
-   Bow Tilt, 12.6 the viola and bass, presets and the KB write-back: done.
+1. **Phase 13: what the robot still offers** (below; the owner, December 2026):
+   next. Phase 12 (sul ponticello: 12.1 measures, 12.2 Ponticello Style, 12.3
+   glassy unsteadiness, 12.4 the friction against the robot, 12.5 Bow Tilt, 12.6
+   the viola and bass, presets and the KB write-back) is done.
 2. **Phase 11: the double bass**, PR by PR (below). The violin, cello
    (Phase 8) and viola (Phase 10) are done.
 3. **Phase 9: several players** (`docs/PLAN-multi.md`): factory multis (M6)
@@ -681,6 +682,55 @@ compare `--check` hashes with a base build.
 - A flat-back body (§3.5): brace modes near 240 Hz, 180-200 Hz cut.
 - Jazz pizzicato (low action, side of the finger) and snap pizzicato.
 - The BYU directivity set, once its licence is confirmed (§1).
+
+## Phase 13: what the robot still offers
+
+Phase 12 used the robot-bowed cello G string (mdw Vienna part 1, type A, CC BY 4.0;
+CLAUDE.md has the licence and the fetch) for one thing: the regime at each force,
+speed and β. It holds more. The owner chose this order (December 2026); 13.1 needs
+no download.
+
+**What's saved** (instrument-research `data/mdw_bowed_responses/part1_TypeA_sample1.csv`,
+6,000 points, read by `tools/mdw_window.py` from the clone next to this repo): per
+point β, measured bow speed, mean force, the regime (H / M / A), level,
+harmonic-to-noise, centroid, partials 1–30 re the total, and `f0_precise` (the
+bridge force's pitch from partials 1–8; the partials agree to 0.03 cents on the
+Helmholtz points; instrument-research #57). Each point is a steady 0.4 s window of
+the bridge force. **Not saved:** the takes themselves (the attack before the window,
+the nut force, the bow's own force and speed over time): those need the archive
+again (14 GB, ~1 h: `tools/fetch_mdw_cello.py 17749111 TypeA ~/data/mdw`, then
+stream it with `tools/analysis/mdw_stream.py`; the README there has each take's
+layout).
+
+- **13.1 Pitch, brightness and noise of the steady string** (one measurement PR,
+  from the saved summary; replay on `string_lab tone` as `mdw_window.py` does):
+  - **Flattening**: the string's own pitch drop with force and β at each speed
+    (Helmholtz points; cents re each run's lightest Helmholtz point, since the
+    string's tuning may drift between runs). A first look: at β 0.025 and 5 cm/s,
+    0 → −10 cents from 0.8 to 3.8 N. Then the model's string at the same points.
+    If they agree, the fitted pitch constants (`openTuneCents`,
+    `stoppedTuneCents`, `pontOrdTuneCents`, the allowance's dynamic and contact
+    factors) could follow from the force instead; if not, the friction's
+    flattening is the thing to fix.
+  - **Brightness**: partials and centroid vs force and speed in Helmholtz
+    motion (KB §2 corner rounding, §11.5). The synth's p → f brightening is about
+    half the string's and half an output tilt (`InstrumentDef::tiltDb`, MODEL.md
+    "Force-dependent brightness"): does the real string give more or less?
+  - **Noise**: harmonic-to-noise of the steady string vs force and β (the
+    string's share of the bow noise; the held tone's noise is fitted to
+    recordings that include the player and the room).
+- **13.2 Attacks from rest**: each take starts with the bow resting at its force
+  (~1 s), then accelerates to its speed in ~0.25 s; ~1.7 s of start before the
+  steady window, with the bridge and nut forces. A measured Guettler diagram
+  (time to Helmholtz vs force and acceleration) for `string_lab guettler` and the
+  attacks as played (`instrument_lab attacks`), which are checked only against
+  published numbers. Needs the archive again: extract per point the attack's
+  forces and speed into a compact file (outside the repos), then measure.
+- **13.3 The nut force**: with the bridge force it counts slips per period
+  directly (sharper regime labels for everything above). Same pass as 13.2.
+- **Later**: parts 7–8 (to 12 N near the bridge: the window's upper edge, the
+  raucous ceiling at ff, the top of Pressure; 14–29 GB each), then types B and C
+  and other samples of type A (how strings of one type vary).
 
 ## Phase 12: sul ponticello
 

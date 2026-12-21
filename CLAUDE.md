@@ -334,6 +334,10 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   `tools/bow_tilt.py [--instrument ...]`. 12.6: Ordinario's open strings carry
   `InstrumentDef::pontOrdTuneCents` (fitted to the cellist's +0.7 cents near the
   bridge) and the viola's glassy kind `glassyDepth` 0.7; Phase 12 is done.
+- **Phase 13 (the robot's other measurements)** follows docs/PLAN.md "Phase 13":
+  13.1 (flattening, brightness, noise of the steady string) works from the saved
+  summary in instrument-research (`f0_precise` there, #57); 13.2 (attacks) and
+  13.3 (the nut force) need the mdw archive fetched again (~1 h).
 - **mdw Vienna (outside the repo, never commit the archives):** Lampis,
   Chatziioannou, Mayer, "A collection of bowed responses of cello strings",
   parts 1–8, Zenodo, **CC BY 4.0, cleared by the owner (December 2026)**: may
