@@ -278,7 +278,7 @@ different players of the same instrument (player doc §4.1; Phase 9 M5).
 ### Sleep
 
 A silent instrument stops costing CPU, so an idle voice of a multi is
-nearly free (docs/PLAN-multi.md M2). Once the whole output (strings, body,
+nearly free (Phase 9 M2, docs/HISTORY.md). Once the whole output (strings, body,
 room, after the distance trim) has stayed under −110 dBFS for 0.5 s, with no
 key down, no bow on a string, no Instrument switch fading and no *Stop all
 sound* in progress (`sleepCheck`), the instrument sleeps:
@@ -304,7 +304,7 @@ What changes:
   outputs, bowed and plucked: per-note level within 0.3 dB, spectral
   centroid within 1.5%.
 
-Cost, rendering PLAN-multi.md's 22 s benchmark passage in the workspace,
+Cost, rendering Phase 9's 22 s benchmark passage (docs/HISTORY.md "Phase 9") in the workspace,
 with multis on:
 
 | | Without sleep | With sleep |
@@ -513,8 +513,7 @@ voices shown) and `keys.repress` (logged as it happens; value: keys down).
 The names are part of the report: don't rename them. The widget stays as
 the live alert, since the report is only made when asked for. The checks cost nothing measurable (30 s
 of playing, check on vs compiled out: within run-to-run noise, ±5%).
-Logging, and a capture on Stop all sound, are to come from synthkit (PLAN.md
-"Waiting on synthkit"). A build with `-DSM_KEYCHECK_STRICT=ON` aborts on
+A build with `-DSM_KEYCHECK_STRICT=ON` aborts on
 any break but a re-press, for the stress test (CI runs it). The tests never trip it, so a report means a path no test reaches. The
 re-press report is the exception: it's about the MIDI coming in, a release
 lost before the synth (the page's lit key stays on too), and says which key.
@@ -808,7 +807,7 @@ radiation; 8.6 attacks and the hand):
   the Iowa pizzicato (`pizz_decay.py --iowa`) it scores 0.71 (0.69 before
   8.5's radiation); a weaker,
   longer one fits the two stages better but breaks the per-partial loss fit
-  (PLAN.md 8.4).
+  (docs/HISTORY.md "Phase 8", 8.4).
 - Open strings: the allowance 13 / 16 / 12 / 11 cents (C..A), within ~6
   cents p..ff except the open A at pp and ff (+6.5, −6.5)
   (`open_strings.py --instrument cello`).
@@ -862,7 +861,7 @@ radiation; 8.6 attacks and the hand):
   real 7 (was 6, 5). Paid for with the note-to-note spread above (2 / 4 kHz
   6.0 / 5.6 dB, was 5.0 / 4.8) and a wider treble stereo.
 
-**The viola** (Phase 10; docs/PLAN.md "Phase 10: the viola"; research:
+**The viola** (Phase 10; docs/HISTORY.md "Phase 10"; research:
 instrument-research `viola_modelling_data.md`, "viola doc"). 10.1 is the
 research alone, with the violin's player:
 - Strings: Thomastik Dominant medium at 0.37 m (viola doc §2.1): Z₀ 0.496 /
@@ -1026,7 +1025,7 @@ research alone, with the violin's player:
   bit-identical at both rates. An 8-part multi takes 102 MB
   (83 with two instruments).
 
-**The double bass** (Phase 11; docs/PLAN.md "Phase 11: the double bass";
+**The double bass** (Phase 11; docs/HISTORY.md "Phase 11";
 research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`,
 "bass doc"). 11.1 is a first bass from the research, `model/defs/Bass.h`:
 - Strings: Spirocore Orchestra ¾ at 1.04 m, E1 / A1 / D2 / G2 (28 / 33 /
@@ -2296,7 +2295,7 @@ between keys.
     rebows with Metric Emphasis at 0 too.
   - limit: separate quarters through a 3/4 bar can land the next downbeat on
     an up-bow (the bow is just past the 40% rule). Players hook two up-bows
-    or re-take there (`bowing_lab`; docs/PLAN.md "Ideas").
+    or re-take there (`bowing_lab`; docs/PLAN.md "Backlog").
 - **Leading tones** rise up to +3 cents more on weak notes (player doc §3.2),
   scaled by `Intonation Style`.
 - **Vibrato rate** goes ×(1 + 0.12 · Shaping · (0.5 − strength)): faster on
@@ -2503,7 +2502,7 @@ the total bridge force (KB §12.3a):
   hall of that size gives (critical distance ~3.6 m, KB §12.3e: −7.6 dB).
   No time of flight (8 m would add 23 ms of latency) and no air absorption
   (under 1 dB at 8 kHz below 10 m). The floor reflection is left for later
-  (PLAN.md 8.5: optional, not done): for a standing violinist it is minor,
+  (8.5: optional, not done; docs/PLAN.md "Backlog"): for a standing violinist it is minor,
   and the VSCO calibration already contains the recordings' own floor; the
   cello's Iowa recordings are anechoic.
 - **The room's feed (Phase 7b, KB §12.3e):** the reverb hears the violin's
@@ -2810,7 +2809,7 @@ What each check should show, and the latest numbers: [EVALUATION.md](EVALUATION.
 - The bridge has one direction (bowing). Pizzicato's vertical polarisation
   is a separate string on a rigid bridge, straight to the output.
 - Body controls change the radiated sound only, not how the body loads the
-  strings (KB §5.8 "character vs ease": docs/PLAN.md "Ideas").
+  strings (KB §5.8 "character vs ease": docs/PLAN.md "Backlog").
 - Bowing to the meter can land a downbeat on an up-bow after separate notes
   in odd meters (above). Rules that need the next note (crossing lead,
   phrase timing) aren't possible from a live keyboard without latency.
@@ -2836,5 +2835,6 @@ What each check should show, and the latest numbers: [EVALUATION.md](EVALUATION.
   may be missed (mostly the kit's reverb set-up). Calibration was 24 ms
   until it precomputed its matrices, and the kit's browser test then missed
   its first chord.
-- Radiation has one fixed mic position. No placement presets (close,
+- The mics are a spaced omni pair placed by Mic Angle, Elevation and
+  Distance (7a, 7b). No placement presets (close,
   overhead, room) or near-field sources yet (KB §12.3b–c).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Attacks from rest against a measured Guettler diagram (docs/PLAN.md 13.2): the mdw Vienna robot's
+"""Attacks from rest against a measured Guettler diagram (docs/HISTORY.md 13.2): the mdw Vienna robot's
 cello G string (Lampis, Mayer, Chatziioannou, Zenodo 13374477, CC BY 4.0; JASA Express Lett. 4,
 113201, 2024) bowed at beta 0.0786 from rest at a constant acceleration (0.15-3.35 m/s^2) and force
 (0.28-4 N), six sessions of ~987 attacks of string model A (D'Addario Prelude, Z 1.09; the synth's

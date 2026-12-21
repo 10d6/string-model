@@ -4,7 +4,7 @@
 For each note, the 1st partial re partials 2-4 (dB) between 0.3 and 0.8 s
 after the onset: the median over the Philharmonia arco-normal mf and f takes
 (never commit them), and the synth rendered at velocity 80. A weak or
-too-strong fundamental is the "thin" or "buzzy" low end (docs/PLAN.md Ideas:
+too-strong fundamental is the "thin" or "buzzy" low end (docs/PLAN.md "Backlog":
 G4-A4 on the D string are weak). Useful after changing the body, the bridge,
 the low cut or the string choice.
 

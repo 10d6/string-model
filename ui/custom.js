@@ -7,9 +7,9 @@
 //
 // This widget sits in the collapsed Model panel: a status line, the
 // details in the browser's console (F12) for Claude, and a toast only if
-// "Alert me" is ticked (remembered in this browser). Logging and a report
-// on Stop all sound are to come from synthkit (docs/PLAN.md "Waiting on
-// synthkit").
+// "Alert me" is ticked (remembered in this browser). Each break also goes
+// into the kit's diagnostics report (ctx.diag, API.md §10a); this widget
+// stays as the live alert, since the report is only made when asked for.
 
 const RULES = [
   [1, "the bow on more than two strings"],

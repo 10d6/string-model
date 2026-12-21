@@ -5,7 +5,7 @@
 // (tools/calibrate_force.py, stick test, 8.2). Friction is the violin's
 // rosin: the measured cello rosin (mu_s 0.65) put this model's window far
 // above Galluzzo's (MODEL.md). The radiation and the player's habits are
-// still the first version (docs/PLAN.md "Phase 8"). [T] marks tuning guesses.
+// still the first version (docs/HISTORY.md "Phase 8"). [T] marks tuning guesses.
 #pragma once
 
 #include "../InstrumentDef.h"
@@ -264,7 +264,7 @@ inline const InstrumentDef& cello() {
     // the level at 1 s within 1.5 dB. A weaker, longer second polarisation
     // (0.3 at 4x) matches the two stages better (0.64) but pulls every
     // partial's decay off the recordings (partial_q.py, 1-2 kHz Q 181 vs 293):
-    // the loss fit leans on it. 8.6 tried a joint refit (PLAN.md): the first
+    // the loss fit leans on it. 8.6 tried a joint refit (docs/HISTORY.md): the first
     // stage stays too slow whatever the string's losses; kept as it was.
     c.wolfMode = 2;  // the Wolf Eliminator acts on the 185 Hz mode
     // Attacks from the air (cello doc §4.2-4.3): Galluzzo's switch-on

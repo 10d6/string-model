@@ -1,17 +1,122 @@
-# Evaluation: how to check the model, reference numbers, lessons
+# Evaluation: how to check the model, and the numbers
 
-How each part of String Model is measured, the numbers it measured at last
-(so a change can be compared), and what we learned doing it. Run everything
+How each part of String Model is measured, the recordings it is measured
+against, the numbers it measured at last (so a change can be compared), and
+the findings of each measuring PR. The lessons drawn from them are in
+[HISTORY.md](HISTORY.md) "Lessons". Run everything
 from the repo root after `cmake --build build` (Release). Python tools take
 `RENDER=path/to/stringmodel_render` to measure another build.
 
-## Reference numbers (as of the wrap-up PR, #26: the violin before Phase 8)
+## The recordings
+
+Nothing recorded is ever committed: decode outside the repo (`~/data/...`).
+A fresh workspace has none of it. CLAUDE.md has the fetch and decode
+commands for each set.
+
+| Set | Instrument | What | Licence | Use |
+|---|---|---|---|---|
+| VSCO-2-CE (Versilian; fetch with instrument-research `tools/fetch_vsco.sh`; `<VSCO>` below) | violin (solo: Arco Vib, Pizz, Trem); cello and viola sections; solo contrabass | close and room mics; names an octave low on the sections and bass | CC0 | the violin's library-mic IRs and radiation target (VSCO body), its pizzicato; tremolo rates; a section cross-check |
+| Iowa MIS (instrument-research `audio/iowa_mis/`) | cello; violas 2012 (stereo singles, ff) and pre-2012 (runs, pp/mf/ff); basses 2012 Krutz singles (ff) and runs (pp/mf/ff), pre-2012 Wurlitzer | anechoic; runs of notes per file (`tools/iowa.py`); the 2012 bass file names are often wrong: take pitch from measurement | "without restrictions" | fitting: losses, pizzicato, radiation targets, library-mic IRs, bow noise, swells, viola onsets |
+| Karoryfer × bigcat cello (`~/data/bigcat`) | cello | close-miked, no vibrato, names an octave low | CC0 | the cello's recorded onsets; attacks, bow noise |
+| Good-sounds (MTG/UPF; Zenodo 4588740, range-fetched into `~/data/goodsounds`) | violin, cello | studio, close Neumann + side AKG, A = 442 Hz | the Zenodo record is ambiguous (CC BY / CC BY-NC): **only the notes MTG released on Freesound** (CC BY 3.0: "Cello single notes" 133, "Violin single notes" 141) | the cello's middle register and attacks; the violin's second body (Body Fit), its bow noise; Tone Wander; credit in README |
+| Poppy Crum's violin pairs | violin | sul ponticello / normal at pp | CC0 | sul ponticello (`ponticello.py --poppy`) |
+| mdw Vienna, "bowed responses of cello strings" part 1 type A; the Guettler set (Zenodo 13374477) | cello G string on a robot | bow force, speed, bridge and nut force at 50 kHz | CC BY 4.0 (cleared by the owner, December 2026) | the friction's fit (12.4), the steady string (13.1), attacks from rest (13.2); credit in README; summaries in instrument-research `data/` |
+| Maestre et al. 2013 bridge admittances (digitized in instrument-research) | violin, viola, cello | measured \|Y_hh\| | published data | the viola's bridge (10.7, `admittance_lab`) |
+| Philharmonia (the owner's zips: violin, cello 890, viola 974, bass 852 MP3s) | all four | studio, many articulations and lengths; most samples faded within ~0.5 s of the release | free to use, not to share as samples | **measuring only, never fitted or shipped**: the perceptual distance, the listening test, attacks, fundamentals; never commit or publish |
+
+`<VSCO>`: the VSCO-2-CE repository (CC0), fetched with instrument-research's
+`tools/fetch_vsco.sh`; for pizzicato, a sparse checkout of
+`Strings/Solo Violin/Pizz/`. Never commit the recordings.
+
+## Techniques
+
+- **Measure through the synth, not only the labs.** The harmonics were in
+  tune in a lab with fixed bow settings but 40 cents flat in the synth,
+  because the performer's force and β were wrong for a touched string. Labs
+  isolate; the render is the truth.
+- **A/B against the base build.** Build `origin/main` in a worktree and render
+  the same scenario with both:
+  ```
+  git worktree add -f /tmp/base origin/main && cd /tmp/base && rm -rf synthkit \
+    && ln -s ~/string-model/synthkit synthkit && cmake -S . -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release && cmake --build build --target stringmodel_render
+  ```
+  `cmp` of the two WAVs proves a "default unchanged" claim (body controls).
+  Move the base to the current `main` before each comparison (`git -C
+  /tmp/base checkout -f <sha> && git -C /tmp/base submodule update`, then
+  rebuild): a stale base once mixed an older PR's change into an A/B.
+  `perceptual.py --compare base.json new.json` then shows where a change
+  lands, per dynamic (`--by-note` per note name).
+- **Long runs:** `calibrate_force.py` takes ~25 min and an environment
+  restart kills foreground and background jobs alike. Run it with `nohup …
+  > file &` on a frozen copy of the lab (`cp build/instrument_lab /tmp/…`,
+  so rebuilding doesn't change it mid-run) and poll the file.
+- **Separate the mechanism from the amount.** When a change has a side
+  effect, apply the new mechanism with the old numbers. Example: in-tune open
+  strings came out 1–2 dB quieter. With the new mechanism and the old amounts
+  the level matched `main`; with body coupling off both matched. So the cause
+  was coincident partials of in-tune open strings interacting through the
+  bridge, a consistent physical result (scenario floor adjusted, with a note).
+- **Bisect through scenario parameters.** A scenario's `params` apply to both
+  the browser and the native render, so switching features off one at a time
+  in the scenario finds which one moves a browser/native difference.
+- **Pitch measurement.** Median of zero-padded FFT peaks near harmonics 1–3
+  (`tools/evalkit.py`). Avoid windows with an automatic bow change: it shows
+  as a 20 ms, +35 cent blip (the labs make them; the synth's bow never runs out). Open
+  strings get no vibrato: test vibrato on stopped notes. Since the left-hand
+  PR, slow D4/A4/E5 are stopped on the string below by default: tests of
+  open strings set `finger.avoidOpen` 0 (`open_strings.py` does; the labs
+  turn it off unless `LAB_AVOIDOPEN=1`).
+- **Level per region:** long-term spectra (Welch) per band, against a
+  reference render.
+- **Recordings as ground truth, with care.** The VSCO pizzicato tails decay
+  at a near-uniform 25–35 dB/s: that's partly their room, so the synth is
+  measured with its own room on. Fit with a single score over several
+  measures and notes, not one number.
+- **Before/after clips for the owner.** Render the same passage both ways,
+  convert with `ffmpeg -b:a 192k`, and send both; say what to listen for.
+  The owner judges by ear on the PR's Pages preview.
+
+## Reference numbers
+
+The last measured value of each check, grouped by instrument. Each row says
+when it was last measured (a phase or PR number; rows without one date from
+the violin wrap-up, #26). Perceptual scores before #67 are on the old scale
+("The attack's scale"). Rerun a row after a change it covers and update it.
+
+### Checks and key handling
 
 | What | Command | Last result |
 |---|---|---|
 | Render checks | `./build/stringmodel_render --check . --out build/renders` | all pass (includes block-size independence, 25 random patches) |
 | Stress | `python3 synthkit/tools/stress.py build/stringmodel_render 300 --tail 5` (and `--mode overlap`) | 0 of 300 ring on. With the default 3 s tail, passages that hit the pizzicato keyswitch can fail on open strings still decaying at −78 dBFS: natural, not stuck. Keys PR: 0 of 150 balanced, 0 of 100 overlap |
 | Stress, cello | `python3 synthkit/tools/stress.py build/stringmodel_render 60 --tail 5 instrument=1` | 4 of 60 above −80 dBFS 5 s after the last key (main the same): open strings ringing in sympathy after the open C was played, their 2nd partials strongest (C 130.5, G 196, D 147, A 220 Hz), −42 to −56 dB 1 s after the last key, falling 7–9 dB/s. Not stuck (the key logic is clean: key_tests, performer_fuzz on the cello); slower than the real cello's late pizzicato decay (−15 dB/s, Cello pizzicato decay row), a question for the strings' losses |
+| Doubled input | the same fast sautillé passage with every event repeated 2 ms later | renders bit-identical to the single passage (main before the fix: difference 3.3 dB above the signal) |
+| Key handling | `./build/key_tests` (~45 s) | 571,338 checks pass (the performer's rules audited every millisecond): every way a note starts and stops (MODEL.md "Keys"), chords (window 0 / 20 / 80 ms, the roll's timing on both instruments, letting go mid-roll, too-wide chords, the pizzicato strum, harmonics chords), a router fuzz (random MIDI through Keys and the performer, lost releases cleared by pressing the key again, 15 passages per instrument), and one voice per key in the Keys fuzz; ASan/UBSan clean |
+| Key check, while playing | `checkKeys` in a build that fails on any trip, through `synthkit/tools/stress.py` | After the re-press change: 0 trips in 520 balanced passages (violin, cello, tremolo, sautillé, legato off), and none but the expected re-press reports in 230 overlap passages; the tripwire fires on a lost release. Before: 0 trips in 1,310 passages: 300 balanced, 200 overlap, 150 + 100 on the cello, 100 each legato off / martelé / tremolo / sautillé, 80 each Stop release / 80 ms chord window; none in `--check` (presets at 3 rates, 4 block sizes, 25 random patches) or nine live phrases in Chromium (plain, doubled, with main-thread stalls). Before the hand-over fix: stress seed 46 tripped "a note bowed with its key up" |
+| Key handling, random | `./build/performer_fuzz [n] [doubled]` (and `SM_INSTRUMENT=cello`) | 0 of 350 passages bad, single and doubled input, violin; the same on the cello. Since the Keys PR it also checks that all keys up lifts the bow (before pressing the next key, which used to hide a stuck bow), with quick and gentle key-ups and the release mode and articulation changing mid-phrase, and the performer's rules every millisecond (`Performer::audit`: before the hand-over fix, tremolo seed 19 and sautillé seed 24 bowed a note with its key up) |
+| Key routing, rendered | `tests/keys-repeats.json`, `keys-pedals.json`, `keys-panic.json` (in `--check`) | pass. `keys-repeats`: a release lost, then the key pressed again and let go (silent); a sequencer's overlapping presses (the first release ends the note); the same key on two channels; a note-on with velocity 0. The Keys PR's first version (counting presses) failed it: the lost release left C4 at −13.8 dB to the end. `keys-panic`: on main, Stop all sound left plucked strings at −39 dB |
+| Browser, played live | a 40-note legato arco phrase over Web MIDI in headless Chromium (main-thread stalls of 40–200 ms; every message doubled) | no voice or sound left after the last key, either way; doubled input showed 2× voices on main, 1 per key now; bunched presses become double stops only with ≥ 100 ms stalls (8 in 2,217 notes at 200 ms) |
+| Browser speed | `node synthkit/web/test/bench-web.cjs build-web/web/stringmodel.html tests/chord.json` (Release build!) | ~7× realtime with the room, ~12× without |
+| Browser vs native | CI (`tests/crescendo.json` since 12.4, `chord.json` before; limit −40 dB) | ~−70 dB on `chord.json` |
+
+### Shared by several instruments
+
+| What | Command | Last result |
+|---|---|---|
+| Playability (stick test) | `python3 tools/calibrate_force.py [--instrument cello]` | Helmholtz at Pressure 0 with margin: violin mean 0.62, worst 0.20; cello mean 0.62, worst 0.0 (every cell straddles 0; the C string the narrowest) |
+| Tone wander | `python3 -I tools/sustain_wander.py build/stringmodel_render cello` (and violin; Good-sounds notes, vibrato off) | std over the held part, synth (players): cello level 0.45 dB (0.43), brightness 0.23 (0.33), partials 0.45 (0.48), pitch 0.78 cents (0.34); violin 0.60 (0.54), 0.54 (0.44), 1.00 (0.70), 0.52 (0.85). Main: 0.03-0.08 / 0.03-0.04 / 0.04-0.05 / 0.10-0.14 |
+| Double stops | `python3 -I tools/double_stop_beats.py build/stringmodel_render vib.depth=0` | every pair within 0.4 cents of pure; beat depth 3-17 dB at the slowest bin (0.3 Hz: slow phase drift). Main: 6-15 dB at 0.3-6.3 Hz, one rate (fifths 1.4-5 cents wide, thirds 4 cents) |
+| String colour | `python3 tools/radiation_target.py <recordings> build/stringmodel_render - 3 --by-string --json x.json` (each instrument's two recordings), then `tools/string_colour.py a.json b.json` (MODEL.md "String colour") | mean \|rel\| (a string's residual less the strings' mean, octave bands) before → after, dB: violin VSCO 0.75 → 0.55 (Good-sounds, check only, 2.32 → 2.08); cello Iowa 1.28 → 0.83, Good-sounds 1.38 → 1.04; viola Iowa 2012 2.23 → 1.25, pre-2012 1.54 → 0.76; bass singles 1.51 → 0.59, runs 1.28 → 0.65 |
+| Release Ring | `tests/release-ring.json` (cello, 40%); MODEL.md "Release" | dB re the held note 0.3 s after a key-up at velocity 64, 100% / 50% / 0%: violin −28 / −42 / −89, viola −23 / −40 / −81, cello −7.8 / −23 / −60, bass −14 / −22 / −25. Default 100% bit-identical to before |
+| Attacks as played | `./build/instrument_lab attacks 5` (and `SM_INSTRUMENT=cello`) | periods from the first slip to Helmholtz, 240 attacks: violin median 27, 16 within 10 periods; cello median 13, 83 within 10 (8.5: 21, 3), first slip 5 ms after the key |
+| Distance trim | render a phrase at 1.5–10 m, Room 20/60% | total level within 0.3 dB (0.5 m: +2.4) |
+| Room feed | wet (Room 100% − 0%) band levels re 200–1000 Hz | 3.6/7.3/7.0/8 dB darker at 1–2/2–4/4–8/8–16 kHz than the 7a feed |
+
+### The violin
+
+| What | Command | Last result |
+|---|---|---|
 | Schelleng map | `./build/string_lab sweep 1 62 0.13 enhanced` (add `LAB_WIDTH=3` for the bow width) | wedge holds Demoucron's pp/mf/ff points, all inside (ff was at the flattened edge); low-force edge higher, less flattening (map in MODEL.md) |
 | Attacks (Guettler plane) | `./build/string_lab guettler 1 62 0.1 enhanced` and the grids `1 62 0.06`, `0 55 0.1`, `2 69 0.08`, `3 76 0.1` | over the five grids (210 attacks): 31 perfect, 103 within 50 ms (before the loss shelves 29 / 112; thermal 2003: 0 / 50; classic: 23 / 71) |
 | Force window | `python3 tools/calibrate_force.py` (~25 min) | every row straddles 0 (margin ≥ 0.2; B3 ff −0.4..+1.0; the open G at d0 measured with the G pp trim) |
@@ -25,7 +130,44 @@ from the repo root after `cmake --build build` (Release). Python tools take
 | Intonation Style | `python3 tools/intonation_check.py` | style 1 vs 0: C# +8, F# +6, B +4, G −4; double stops pure (third −14, sixths +14) |
 | Vibrato Shaping | `python3 tools/vibrato_extent.py` | shape 0 / 0.7: B4 26 / 20 cents, B6 27 / 32; B4 after a fast run 15 / 14, then 31 / 28 (vibrato default 26 cents) |
 | Pizzicato decay | `python3 tools/pizz_decay.py "<VSCO>/Strings/Solo Violin/Pizz"` | score 0.98 (before the loss shelves 0.92–0.93; 1 polarisation: 1.71) |
+| Articulation pitch | `python3 tools/note_pitch.py tests/spiccato.json` (any scenario) | spiccato/sautillé within ~10–15 cents; the first note from rest can read flat in an 80 ms window |
+| Bow-change gap | `LAB_HF=1 tools/bow_change_gap.sh 69` | A4 mf: ~15 ms more than 6 dB down |
+| Directivity | `./build/radiation_lab directivity` | 250/500 Hz omni ±1.5 dB; 4 kHz front +2.2, front-up +4.4, back −2.1, below −2.1; 8 kHz front-up +5.9, back −1.3 dB; semitone-to-semitone directivity index varies 7.1 dB (KB 2.2–8.1). (Since 8.1 the lab uses the synth's own random seed; before, it measured another draw: front-up +6.7, back −7.2, 4.9 dB.) |
+| Directivity, played notes | `./build/radiation_lab directivity` (last two lines) | violin: each note's maximum directivity (its partials per octave band) spreads 4.9 / 7.0 / 6.3 dB across notes at 1 / 2 / 4 kHz over 200 directions, 5.2 / 7.2 / 5.6 over 23 (KB, the violin's class: 2.2–8.1) |
+| Perceptual distance | `python3 tools/perceptual.py --data <phil wav>` (2.5 min) | score 37.8 (attack 40.1, early 34.3, sustain 31.1; #22: 40.2 / 45.0 / 34.4 / 31.1; before the attack swell 53.4 / 72.4 / 40.0 / 32.1); rise 96 ms (recordings 84; per dynamic pp–ff 166/166/174/78/52/34 vs 153/176/201/75/50/34); shimmer 1.7 dB (recordings 2.9); ring 8.8 dB (recordings ~7); yardsticks: another take 20.5, another violin 35.4 |
+| Shimmer split | held p/mf/f notes, 1–1.5 s, after 0.35 s, 0.5–8 kHz | band against band ~1.6 dB (recordings 2.55; before the shimmer PR 0.85); level wobble 1.54 (2.29), overtone balance 1.36 (2.39) |
+| Default mic vs VSCO | `tools/radiation_target.py <Arco Vib> build/stringmodel_render - 3`, half-octave means | within ±4.1 dB, RMS 2.5 dB (pre-7a 2.3; the largest is now 2.2–3.2 kHz, +4.1) |
+| Low end vs VSCO | fundamental (h1) re harmonics 3–8, synth − real, mean of p and f | G3 +2.7, A3 +1.7, C4 −10.7, E4 −1.9 dB (was +17.1, +7.9) |
+| Brightness vs dynamics | f − p band levels re 0.5–2 kHz, median G3–E5, vel 45/110 (VSCO Arco Vib) | 2–4 / 4–8 / 8–16 kHz: synth +3.4 / +5.9 / +8.4 (#22: +3.3 / +5.9 / +9.0, before D4/A4/E5 were stopped notes), VSCO +2.5 / +6.4 / +8.0 (`tools/brightness_spread.py`). With the tilt off +1.3 / +2.9 / +3.4: about half from the string itself (before the bow-brightness PR +0.5 / +0.6 / −0.2) |
+| Partial decay (Q) | `python3 tools/partial_q.py --data <phil wav>` (plucks, initial 25 dB per partial) | median Q real / synth, stopped: 177/182, 260/266, 304/322, 355/412, 651/699 at 0.15–0.5, 0.5–1, 1–2, 2–4, 4–8 kHz; open 444/450, 444/468, 398/407, 273/478, 1420/1038 (before the loss shelves stopped 148, 128, 120, then too fast to measure) |
+| Brightness spread | `python3 tools/brightness_spread.py --vsco <Arco Vib> [render …]` | f − p at 2–4 / 4–8 / 8–16 kHz re 0.5–2 kHz, G3–E5: synth +3.4 / +5.9 / +8.4, VSCO +2.5 / +6.4 / +8.0 (same as the Brightness vs dynamics row; this is its tool) |
+| String brightness vs force | `python3 tools/force_brightness.py [enhanced classic thermal]` | ×4 force at fixed v_b, β (Helmholtz throughout): G3 +3.0 / +8.8 / +7.7 dB, A4 +0.9 / +2.9 / +9.2 (enhanced, no bow width) |
+| Fundamental strength | `python3 tools/fundamental_strength.py --data <phil wav>` | 1st partial re 2–4, synth − real: G3 −2.7, D4 −3.2, A4 −29 (mf/f takes; −15 with mp), E5 −1.3 dB (PLAN Ideas) |
+| Slurs | `./build/stringmodel_render tests/slurs.json` + a 1 ms-hop pitch track (12 ms windows) | finger changes 2–4 ms (was 10–14), shifts 5–11 ms in a fast scale; onsets 1–2 dB above `main`'s, no clicks |
+| Bowing to the meter | `./build/bowing_lab 0.5 92 3 4 < events` (see the file's header) | pickups up-bow from mid-bow, downbeats down-bow, alternation, no mid-note rebows in phrases |
+
+### The cello
+
+| What | Command | Last result |
+|---|---|---|
 | Cello pizzicato decay | `python3 tools/pizz_decay.py --iowa ~/data/iowa/cello/wav/pizz` | score 0.71 over 122 notes (mf/ff); median early −44/−68 dB/s, late −21/−15 dB/s, level at 1 s −25.5/−29.7 dB (synth/real; 8.4: 0.69, −42, −22, −28.3) |
+| Directivity, cello (8.5) | `SM_INSTRUMENT=cello ./build/radiation_lab directivity` | 250 Hz omni (back −1.9); 500 Hz octave front −2.0, back −11.9, bottom +4.6 (KB: forward; front/back > 10 dB: yes; forward: no, one mode's lobe); 1 kHz front +1.2, back −17; 4 kHz front +3.8, back −19. Played notes spread 3.7 / 5.0 / 4.8 dB (KB, the cello's class 1.2–3.2; before 8.5: 4.4 / 5.0 / 5.2, front/back 1 dB at 500 Hz) |
+| Cello radiation residual | `python3 tools/radiation_target.py --iowa ~/data/iowa/cello/wav/arco build/stringmodel_render - 3` | half-octave bands (Modelled − Iowa arco, aligned at 0.5–3 kHz): 125 −2.7, 177 −1.1, 250 −2.0, 354 −0.2, 500 −1.3, 707 −0.6, 1k +0.8, 1.4k 0.0, 2k −0.1, 2.8k −0.3, 4k −1.9, 5.7k −2.7, 8k −1.6 dB |
+| Cello D window vs Galluzzo | `python3 tools/schelleng_check.py` | the model's F_min 1.7×, F_max 0.7× his (centre within 6%, 2.4× too narrow); with the measured cello rosin (μs 0.65) 5× and 1.6× |
+| Cello dynamic range | held notes, `bow.dynamics` 0.05 vs 0.95 | ff − pp: C 4, G 10, D 11, A 11 dB (Iowa arco: 13 / 13 / 10 / 9; violin ~20 on every string) |
+| Flattening, ALFs (cello G) | `SM_INSTRUMENT=cello ./build/string_lab tone 1 43 <vb> <F> <beta> enhanced` | Helmholtz −1 to −30 cents, more at high force and slow speed (measured −6 typical, −60 worst); at 5 cm/s sub-harmonic above 2–4 N, none at 20 cm/s (as measured) |
+| Cello losses | `python3 tools/partial_q.py --instrument cello --iowa <Iowa pizz> --dyn pp,mf,ff` | median Q real / synth, open: 60–150 Hz 208/140 (few partials), 150–500 298/297, 0.5–1 kHz 337/265, 1–2 kHz 369/352; stopped: 60–150 94/72, 150–500 160/144, 0.5–1 kHz 226/207, 1–2 kHz 296/312 (2–4 kHz noisy). Remeasured in 10.2: the tool had counted an open string's pitch played on the string below as open (the cello's numbers before: open 150–500 196/208, 0.5–1 kHz 296/212) |
+| Cello open strings | `python3 tools/open_strings.py --instrument cello` | p −2.6 / −1.7 / +3.1 / +7.0, mf +3.8 / +5.8 / +3.1 / +2.9, ff −1.0 / −1.7 / −1.9 / −6.0 cents (C G D A) |
+| The wolf, as played | `python3 tools/wolf_check.py --simple --string 1` (and `--string 0`) | F#3 only: G string mf raucous with a 1.6 dB beat, pp/ff Helmholtz; C string pp sub-harmonic, mf/ff multiple slipping beating 2.1–2.2 dB at 6–8 Hz; neighbours and the D string Helmholtz. Wolf Eliminator 0.5: G clean, C clean at mf/ff (its pp stays weak even at 1) |
+| The wolf's acceptance tests (cello doc §5) | `python3 tools/wolf_check.py` | 1 only within ±25 c of the mode: pass. 2 rate up with speed, down with force: pass (rates 5–6 Hz). 3 worst note rises as beta falls: no (−20 / −10 / −50 c at beta 0.13 / 0.09 / 0.06). 4 the eliminator removes it: pass. 5 odd harmonics beat more: pass (4.7 vs 1.7 dB). 6 Z0 x0.7 shrinks the range: pass (3 pitches → 1) |
+| Cello attacks from rest | `SM_INSTRUMENT=cello ./build/string_lab guettler <s> <open> 0.1 enhanced` | the string alone, fixed force and acceleration: within 50 ms of 42: C 6, G 7, D 11, A 15 (violin D 19); within 10 periods C 10, G 13, D 12, A 15 (50 ms is 3 periods on the open C) |
+| Cello attack swell | rise per dynamic vs the Iowa arco (MODEL.md "The cello") | within 3 dB after 148 / 210 / 50 ms (Iowa 138 / 218 / 55) at velocities 45 / 80 / 110; first 60 ms 16 / 19 / 10 dB under (Iowa 17 / 22 / 11) |
+| Cello hand | `SM_INSTRUMENT=cello ./build/instrument_lab hand 3 24` | two octaves up and down the A string: 10 shifts (12 without thumb position; the violin's E string 9) |
+
+### The viola
+
+| What | Command | Last result |
+|---|---|---|
 | Viola pizzicato decay | `python3 tools/pizz_decay.py --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz` | score 0.89 over 90 notes (10.5: 0.92; the violin's second polarisation 1.50); median early −111/−107 dB/s, late −44/−29 dB/s, level at 1 s −55.8/−51.3 dB (synth/Iowa). Stopped partials' Q 126/103, 197/164, 278/224, 590/341 at 0.15–0.5, 0.5–1, 1–2, 2–4 kHz (synth/Iowa) |
 | Viola bridge admittance | `./build/admittance_lab viola <instrument-research>/data/bridge_admittance/maestre2013_viola.csv` | |Y_hh| third-octave bands 160 Hz–4 kHz, synth − measured: +0.9 +0.1 −1.9 −1.0 −1.5 −3.3 +4.8 +1.7 +0.6 −4.4 +1.0 −3.1 −2.3 +2.1 +4.1 dB, 2.6 dB rms (10.6's guessed body 5.8, up to +10 dB too mobile below 1 kHz). The violin, same rig: 2.8 dB rms (unfitted); the cello 6.8 (another instrument) |
 | Viola perceptual distance | `python3 tools/perceptual.py --instrument viola` (~/data/phil-viola/wav, 2 min) | score 58.8 (attack 74.8, early 42.1, sustain 30.9), 396 notes; by register, score: C3–F#3 41.9, G3–B3 40.3, C4–B4 48.4, C5–B5 65.4, C6+ 88.1 (the guessed body: 59.3; 41.8 / 39.7 / 48.8 / 68.5 / 87.9); sustain high −9.6 and −12.8 dB from C5 up (the top register is dull). Yardsticks: another take 48.0 (C string 44.1, C6+ 58.4), a dynamic step 71.3. New scale (#67): 36.4; 10.8: **33.8** (attack 32.1), by register 28.2 / 30.4 / 32.3 / 31.8 / 40.1 |
@@ -33,29 +175,19 @@ from the repo root after `cmake --build build` (Release). Python tools take
 | Viola onsets' level (10.8) | `python3 -I tools/onset_level.py --instrument viola ~/data/iowa/viola-pre2012/wav/arco` | the onset 40–120 ms in re its note, synth − Iowa, median by string (pp / mf / ff): C +5.2 / −5.5 / −7.9, G +7.2 / −2.9 / −1.4, D +1.9 / −5.9 / +2.1, A −0.0 / +4.5 / −2.0 dB; each string 0.0 overall (before the roll-off above C5) |
 | Viola bow noise (10.6) | `python3 -I tools/bow_noise.py --instrument viola --iowa ~/data/iowa/viola/wav/arco,~/data/iowa/viola-pre2012/wav/arco` | held tone's noise re its harmonics, synth − Iowa per octave band 250 Hz–8 kHz: +3.5, +2.9, +0.6, −3.2, −3.2, −2.5 dB (before: 1–4 kHz 5–15 dB too clean) |
 | Viola fundamentals (10.6) | `python3 tools/fundamental_strength.py --instrument viola --data ~/data/phil-viola/wav` | 1st partial re 2–4 (dB, Philharmonia/synth): C3 −30.4/−31.9, D3 −20.3/−18.6, F3 −12.9/−26.3, G3 −5.6/+0.9, A3 −1.2/+1.6, C4 −9.2/+6.6, D4 −3.7/+3.9, G4 +1.9/+5.9, A4 −1.0/+2.9, C5 +3.9/+5.9, D5 −3.7/−1.5 (1–5 takes per note) |
-| Articulation pitch | `python3 tools/note_pitch.py tests/spiccato.json` (any scenario) | spiccato/sautillé within ~10–15 cents; the first note from rest can read flat in an 80 ms window |
-| Bow-change gap | `LAB_HF=1 tools/bow_change_gap.sh 69` | A4 mf: ~15 ms more than 6 dB down |
-| Directivity | `./build/radiation_lab directivity` | 250/500 Hz omni ±1.5 dB; 4 kHz front +2.2, front-up +4.4, back −2.1, below −2.1; 8 kHz front-up +5.9, back −1.3 dB; semitone-to-semitone directivity index varies 7.1 dB (KB 2.2–8.1). (Since 8.1 the lab uses the synth's own random seed; before, it measured another draw: front-up +6.7, back −7.2, 4.9 dB.) |
-| Directivity, played notes | `./build/radiation_lab directivity` (last two lines) | violin: each note's maximum directivity (its partials per octave band) spreads 4.9 / 7.0 / 6.3 dB across notes at 1 / 2 / 4 kHz over 200 directions, 5.2 / 7.2 / 5.6 over 23 (KB, the violin's class: 2.2–8.1) |
-| Directivity, cello (8.5) | `SM_INSTRUMENT=cello ./build/radiation_lab directivity` | 250 Hz omni (back −1.9); 500 Hz octave front −2.0, back −11.9, bottom +4.6 (KB: forward; front/back > 10 dB: yes; forward: no, one mode's lobe); 1 kHz front +1.2, back −17; 4 kHz front +3.8, back −19. Played notes spread 3.7 / 5.0 / 4.8 dB (KB, the cello's class 1.2–3.2; before 8.5: 4.4 / 5.0 / 5.2, front/back 1 dB at 500 Hz) |
-| Cello radiation residual | `python3 tools/radiation_target.py --iowa ~/data/iowa/cello/wav/arco build/stringmodel_render - 3` | half-octave bands (Modelled − Iowa arco, aligned at 0.5–3 kHz): 125 −2.7, 177 −1.1, 250 −2.0, 354 −0.2, 500 −1.3, 707 −0.6, 1k +0.8, 1.4k 0.0, 2k −0.1, 2.8k −0.3, 4k −1.9, 5.7k −2.7, 8k −1.6 dB |
 | Viola radiation residual (10.4) | `python3 tools/radiation_target.py --iowa ~/data/iowa/viola/wav/arco build/stringmodel_render - 3` | half-octave bands (Modelled − Iowa 2012 ff arco, aligned at 0.5–3 kHz): 250 +0.4, 354 −1.2, 500 −0.7, 707 −0.1, 1000 −2.3, 1414 +0.3, 2000 +1.3, 2828 +1.0, 4000 +1.1, 5657 +1.1, 8000 +0.0 dB. Against the pre-2012 viola (cardioid): 250 −10.5, 500 −7.7, 1000 −2.5, 2000 +4.0, 4000 −3.6 (the two violas differ) |
 | Directivity, viola (10.4) | `SM_INSTRUMENT=viola ./build/radiation_lab directivity` | 250 and 500 Hz octaves omni (±0.1 dB); 1 kHz DI 2.3, 2 kHz 7.2, 4 kHz 7.5 dB (viola doc §8: omni below the 630 Hz band) |
-| Playability (stick test) | `python3 tools/calibrate_force.py [--instrument cello]` | Helmholtz at Pressure 0 with margin: violin mean 0.62, worst 0.20; cello mean 0.62, worst 0.0 (every cell straddles 0; the C string the narrowest) |
-| Cello D window vs Galluzzo | `python3 tools/schelleng_check.py` | the model's F_min 1.7×, F_max 0.7× his (centre within 6%, 2.4× too narrow); with the measured cello rosin (μs 0.65) 5× and 1.6× |
-| Cello dynamic range | held notes, `bow.dynamics` 0.05 vs 0.95 | ff − pp: C 4, G 10, D 11, A 11 dB (Iowa arco: 13 / 13 / 10 / 9; violin ~20 on every string) |
-| Flattening, ALFs (cello G) | `SM_INSTRUMENT=cello ./build/string_lab tone 1 43 <vb> <F> <beta> enhanced` | Helmholtz −1 to −30 cents, more at high force and slow speed (measured −6 typical, −60 worst); at 5 cm/s sub-harmonic above 2–4 N, none at 20 cm/s (as measured) |
-| Cello losses | `python3 tools/partial_q.py --instrument cello --iowa <Iowa pizz> --dyn pp,mf,ff` | median Q real / synth, open: 60–150 Hz 208/140 (few partials), 150–500 298/297, 0.5–1 kHz 337/265, 1–2 kHz 369/352; stopped: 60–150 94/72, 150–500 160/144, 0.5–1 kHz 226/207, 1–2 kHz 296/312 (2–4 kHz noisy). Remeasured in 10.2: the tool had counted an open string's pitch played on the string below as open (the cello's numbers before: open 150–500 196/208, 0.5–1 kHz 296/212) |
-| Tone wander | `python3 -I tools/sustain_wander.py build/stringmodel_render cello` (and violin; Good-sounds notes, vibrato off) | std over the held part, synth (players): cello level 0.45 dB (0.43), brightness 0.23 (0.33), partials 0.45 (0.48), pitch 0.78 cents (0.34); violin 0.60 (0.54), 0.54 (0.44), 1.00 (0.70), 0.52 (0.85). Main: 0.03-0.08 / 0.03-0.04 / 0.04-0.05 / 0.10-0.14 |
-| Double stops | `python3 -I tools/double_stop_beats.py build/stringmodel_render vib.depth=0` | every pair within 0.4 cents of pure; beat depth 3-17 dB at the slowest bin (0.3 Hz: slow phase drift). Main: 6-15 dB at 0.3-6.3 Hz, one rate (fifths 1.4-5 cents wide, thirds 4 cents) |
-| String colour | `python3 tools/radiation_target.py <recordings> build/stringmodel_render - 3 --by-string --json x.json` (each instrument's two recordings), then `tools/string_colour.py a.json b.json` (MODEL.md "String colour") | mean \|rel\| (a string's residual less the strings' mean, octave bands) before → after, dB: violin VSCO 0.75 → 0.55 (Good-sounds, check only, 2.32 → 2.08); cello Iowa 1.28 → 0.83, Good-sounds 1.38 → 1.04; viola Iowa 2012 2.23 → 1.25, pre-2012 1.54 → 0.76; bass singles 1.51 → 0.59, runs 1.28 → 0.65 |
-| Release Ring | `tests/release-ring.json` (cello, 40%); MODEL.md "Release" | dB re the held note 0.3 s after a key-up at velocity 64, 100% / 50% / 0%: violin −28 / −42 / −89, viola −23 / −40 / −81, cello −7.8 / −23 / −60, bass −14 / −22 / −25. Default 100% bit-identical to before |
-| Cello open strings | `python3 tools/open_strings.py --instrument cello` | p −2.6 / −1.7 / +3.1 / +7.0, mf +3.8 / +5.8 / +3.1 / +2.9, ff −1.0 / −1.7 / −1.9 / −6.0 cents (C G D A) |
 | Viola losses (10.2) | `python3 tools/partial_q.py --instrument viola --iowa ~/data/iowa/viola/wav/pizz,~/data/iowa/viola-pre2012/wav/pizz --dyn mf,ff` | median Q real / synth (both Iowa violas), stopped: 150–500 Hz 109/119, 0.5–1 kHz 164/159, 1–2 kHz 216/208, 2–4 kHz 331/349 (1,064 real partials); open (few partials: 2, 7, 17, 13): 0.5–1 kHz 652/409, 1–2 kHz 267/418, 2–4 kHz 700/713 |
 | Viola playability | `python3 tools/calibrate_force.py --instrument viola` | every cell straddles Pressure 0: mean margin 0.56, worst 0.0 (the open C at pp, G4 and D4 at ff at the window's edge). 10.2's body: 0.53 |
 | Viola open strings | `python3 tools/open_strings.py --instrument viola` | p +3.8 / +2.0 / −0.1 / +2.2, mf −1.0 / −0.1 / +0.2 / +1.0, ff −3.4 / −0.7 / +0.6 / −0.7 cents (C G D A), with the measured body's allowance 17.5 / 13.5 / 7.8 / 6.5 (10.2's body: ff C −14.0; the stiffer bridge flattens the open strings less) |
 | Viola stopped notes (10.2) | +2, 4, 5, 7, 9 semitones per string, Intonation Style 0, no vibrato, velocities 45/80/110 | G, D, A within ±2.2 cents; C +4..+9: within ±2 at 45/80, up to +6 at 110; D3 (C +2) −6 to −13 (its fundamental is 147 Hz, the lowest stopped notes flatten most) |
 | Viola dynamic range (10.2) | held notes per string, velocities 45/80/110, vs the Iowa pre-2012 viola's pp/mf/ff | pp re ff: C −8.5 / −9.6, G −7.8 / −8.9, D −7.7 / −11.3, A −8.0 / −10.4 dB (synth / Iowa); mf re ff −3.4/−4.3, −2.7/−3.3, −2.8/−5.1, −2.9/−3.1. Before the C's bow-speed cap its pp→ff was 2.9 dB, mf louder than ff. String balance at ff (re the A): C +6.9 / −0.5, G +3.6 / −2.1, D +3.0 / −0.5: the low strings too strong, for the radiation (10.4) |
+| Viola wolf | `python3 tools/wolf_check.py --instrument viola --simple --string 0 --notes 68-71` (and `--string 1`, `2`) | with the measured body: no beating on the C, G or D around B1+ (A4–B4), every dynamic Helmholtz except one ff A4 high on the C (raucous). 10.3's guessed body: the C's F4 at ff multiple slipping. Pizzicato partials within 4% of 361 Hz vs the rest below 1 kHz: median Q 79 / 137 (Iowa), 123 / 156 (synth) |
+
+### The double bass
+
+| What | Command | Last result |
+|---|---|---|
 | Bass losses (11.2) | `python3 tools/partial_q.py --instrument bass --iowa ~/data/iowa/bass/wav/pizz,~/data/iowa/bass-runs/wav/pizz --dyn mf,ff --cache c.json` (`--cache` reuses the recordings' side: a refit renders only the synth, ~1 min) | median Q real / synth, Iowa Krutz (singles + runs, 375 notes), stopped: 40–150 Hz 75 / 108, 150–500 212 / 188, 0.5–1 kHz 163 / 190, 1–2 kHz 222 / 195; open 138 / 122, 291 / 257, 197 / 288, 247 / 298. By finer band (damping σ), stopped within ~20% from 40 Hz to 1.4 kHz except near the body modes at 80–150 Hz (synth 0.6–0.7×: 11.3) and 1.4–2 kHz (1.4×). The Wurlitzer, stopped: 87 / 204 / 168 / 228 |
 | Bass playability (11.2) | `python3 tools/calibrate_force.py --instrument bass`; `python3 tools/window_map.py --instrument bass --vb 0.05,0.1,0.2` | mean margin 0.17, worst −0.4 (seven cells at pp–mf one or two Pressure steps off 0; 11.1: no window on the E at any dynamic) |
 | Bass dynamic range (11.2) | `python3 tools/dynamic_range.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco` (8 min) | pp re ff, synth / Iowa Krutz runs: E −4.8 / −8.6, A −1.1 / −7.8, D −4.5 / −9.5, G −5.7 / −9.8 dB; mf re ff −0.6 / −3.5, 0 / −3.9, −0.6 / −3.2, −0.8 / −2.2. ff balance re the G: E +4.6 / +3.1, A +2.0 / +1.9, D +1.7 / +1.0 (11.1: pp −1.7 to −2.0, mf louder than ff, E/A/D +5.8 / +7.1 / +3.5) |
@@ -74,38 +206,7 @@ from the repo root after `cmake --build build` (Release). Python tools take
 | Bass attacks (11.6) | `python3 tools/attack_sustain.py --instrument bass --phil ~/data/phil-bass/wav --iowa ~/data/iowa/bass-runs/wav/arco` (10 min; `--compare a.json b.json`) | synth − recording by register (E1–G#1, A1–B1, C2–B2, C3–B3, C4+), 11.5 → 11.6. First 60 ms re the sustain, dB: Krutz loud +5.2 / +2.6 / +7.4 / +8.5 / +15.0 → −1.9 / −5.0 / −0.1 / +1.1 / +4.0, soft +7.6 / +9.8 / +11.5 / +10.8 / +13.2 → −3.8 / +0.1 / +1.2 / −0.2 / +1.2; Philharmonia loud +6.9 / +6.3 / +5.9 / +11.2 / +11.4 → +0.7 / +1.3 / −3.3 / +4.1 / −0.2, soft +9.3 / +5.2 / +8.4 / +5.3 / +11.3 → +0.6 / −5.2 / −3.7 / −4.0 / +0.6. Rise (ms): Krutz −54…−277 → −133…+58, Philharmonia −30…−183 → −34…+107. The treble's rise now 50–150 ms slow (it follows the swell). Held-tone aperiodicity: −5.5…−20 → −2…−11 dB (the Philharmonia's thumb position +4 / +5), but the E: loud +9 (Krutz) / +16 (Philharmonia), raucous starts |
 | Bass bow noise (11.6) | `python3 -I tools/bow_noise.py --instrument bass --iowa ~/data/iowa/bass/wav/arco,~/data/iowa/bass-runs/wav/arco` (20 min on 2 cores) | noise re the held harmonics per octave band 125 Hz–8 kHz, recordings / synth: A, D, G 10–20 dB too clean before; at trim 22 dB 2–6 under (A loud −52 / −54 to −61 / −66), the trim 25. The E at mf/ff −27 to −46 against the recordings' −50 to −68 (its starts stay raucous into the window) |
 | Bass fundamentals (11.6) | `python3 tools/fundamental_strength.py --instrument bass --data ~/data/phil-bass/wav` (0.3–0.8 s after onset) | synth − Philharmonia: E1 −29 → −10, F1 −21 → −7, F#1 +2, G1 +7.5, A1 +7, B1–C2 −13 / −11, D2 +10, B2–C3 +16 / +14, E3 +12 dB |
-| Viola wolf | `python3 tools/wolf_check.py --instrument viola --simple --string 0 --notes 68-71` (and `--string 1`, `2`) | with the measured body: no beating on the C, G or D around B1+ (A4–B4), every dynamic Helmholtz except one ff A4 high on the C (raucous). 10.3's guessed body: the C's F4 at ff multiple slipping. Pizzicato partials within 4% of 361 Hz vs the rest below 1 kHz: median Q 79 / 137 (Iowa), 123 / 156 (synth) |
-| The wolf, as played | `python3 tools/wolf_check.py --simple --string 1` (and `--string 0`) | F#3 only: G string mf raucous with a 1.6 dB beat, pp/ff Helmholtz; C string pp sub-harmonic, mf/ff multiple slipping beating 2.1–2.2 dB at 6–8 Hz; neighbours and the D string Helmholtz. Wolf Eliminator 0.5: G clean, C clean at mf/ff (its pp stays weak even at 1) |
-| The wolf's acceptance tests (cello doc §5) | `python3 tools/wolf_check.py` | 1 only within ±25 c of the mode: pass. 2 rate up with speed, down with force: pass (rates 5–6 Hz). 3 worst note rises as beta falls: no (−20 / −10 / −50 c at beta 0.13 / 0.09 / 0.06). 4 the eliminator removes it: pass. 5 odd harmonics beat more: pass (4.7 vs 1.7 dB). 6 Z0 x0.7 shrinks the range: pass (3 pitches → 1) |
-| Cello attacks from rest | `SM_INSTRUMENT=cello ./build/string_lab guettler <s> <open> 0.1 enhanced` | the string alone, fixed force and acceleration: within 50 ms of 42: C 6, G 7, D 11, A 15 (violin D 19); within 10 periods C 10, G 13, D 12, A 15 (50 ms is 3 periods on the open C) |
-| Attacks as played | `./build/instrument_lab attacks 5` (and `SM_INSTRUMENT=cello`) | periods from the first slip to Helmholtz, 240 attacks: violin median 27, 16 within 10 periods; cello median 13, 83 within 10 (8.5: 21, 3), first slip 5 ms after the key |
-| Cello attack swell | rise per dynamic vs the Iowa arco (MODEL.md "The cello") | within 3 dB after 148 / 210 / 50 ms (Iowa 138 / 218 / 55) at velocities 45 / 80 / 110; first 60 ms 16 / 19 / 10 dB under (Iowa 17 / 22 / 11) |
-| Cello hand | `SM_INSTRUMENT=cello ./build/instrument_lab hand 3 24` | two octaves up and down the A string: 10 shifts (12 without thumb position; the violin's E string 9) |
-| Distance trim | render a phrase at 1.5–10 m, Room 20/60% | total level within 0.3 dB (0.5 m: +2.4) |
-| Room feed | wet (Room 100% − 0%) band levels re 200–1000 Hz | 3.6/7.3/7.0/8 dB darker at 1–2/2–4/4–8/8–16 kHz than the 7a feed |
-| Perceptual distance | `python3 tools/perceptual.py --data <phil wav>` (2.5 min) | score 37.8 (attack 40.1, early 34.3, sustain 31.1; #22: 40.2 / 45.0 / 34.4 / 31.1; before the attack swell 53.4 / 72.4 / 40.0 / 32.1); rise 96 ms (recordings 84; per dynamic pp–ff 166/166/174/78/52/34 vs 153/176/201/75/50/34); shimmer 1.7 dB (recordings 2.9); ring 8.8 dB (recordings ~7); yardsticks: another take 20.5, another violin 35.4 |
-| Shimmer split | held p/mf/f notes, 1–1.5 s, after 0.35 s, 0.5–8 kHz | band against band ~1.6 dB (recordings 2.55; before the shimmer PR 0.85); level wobble 1.54 (2.29), overtone balance 1.36 (2.39) |
-| Default mic vs VSCO | `tools/radiation_target.py <Arco Vib> build/stringmodel_render - 3`, half-octave means | within ±4.1 dB, RMS 2.5 dB (pre-7a 2.3; the largest is now 2.2–3.2 kHz, +4.1) |
-| Low end vs VSCO | fundamental (h1) re harmonics 3–8, synth − real, mean of p and f | G3 +2.7, A3 +1.7, C4 −10.7, E4 −1.9 dB (was +17.1, +7.9) |
-| Brightness vs dynamics | f − p band levels re 0.5–2 kHz, median G3–E5, vel 45/110 (VSCO Arco Vib) | 2–4 / 4–8 / 8–16 kHz: synth +3.4 / +5.9 / +8.4 (#22: +3.3 / +5.9 / +9.0, before D4/A4/E5 were stopped notes), VSCO +2.5 / +6.4 / +8.0 (`tools/brightness_spread.py`). With the tilt off +1.3 / +2.9 / +3.4: about half from the string itself (before the bow-brightness PR +0.5 / +0.6 / −0.2) |
-| Partial decay (Q) | `python3 tools/partial_q.py --data <phil wav>` (plucks, initial 25 dB per partial) | median Q real / synth, stopped: 177/182, 260/266, 304/322, 355/412, 651/699 at 0.15–0.5, 0.5–1, 1–2, 2–4, 4–8 kHz; open 444/450, 444/468, 398/407, 273/478, 1420/1038 (before the loss shelves stopped 148, 128, 120, then too fast to measure) |
-| Doubled input | the same fast sautillé passage with every event repeated 2 ms later | renders bit-identical to the single passage (main before the fix: difference 3.3 dB above the signal) |
-| Brightness spread | `python3 tools/brightness_spread.py --vsco <Arco Vib> [render …]` | f − p at 2–4 / 4–8 / 8–16 kHz re 0.5–2 kHz, G3–E5: synth +3.4 / +5.9 / +8.4, VSCO +2.5 / +6.4 / +8.0 (same as the Brightness vs dynamics row; this is its tool) |
-| String brightness vs force | `python3 tools/force_brightness.py [enhanced classic thermal]` | ×4 force at fixed v_b, β (Helmholtz throughout): G3 +3.0 / +8.8 / +7.7 dB, A4 +0.9 / +2.9 / +9.2 (enhanced, no bow width) |
-| Fundamental strength | `python3 tools/fundamental_strength.py --data <phil wav>` | 1st partial re 2–4, synth − real: G3 −2.7, D4 −3.2, A4 −29 (mf/f takes; −15 with mp), E5 −1.3 dB (PLAN Ideas) |
-| Key handling | `./build/key_tests` (~45 s) | 571,338 checks pass (the performer's rules audited every millisecond): every way a note starts and stops (MODEL.md "Keys"), chords (window 0 / 20 / 80 ms, the roll's timing on both instruments, letting go mid-roll, too-wide chords, the pizzicato strum, harmonics chords), a router fuzz (random MIDI through Keys and the performer, lost releases cleared by pressing the key again, 15 passages per instrument), and one voice per key in the Keys fuzz; ASan/UBSan clean |
-| Key check, while playing | `checkKeys` in a build that fails on any trip, through `synthkit/tools/stress.py` | After the re-press change: 0 trips in 520 balanced passages (violin, cello, tremolo, sautillé, legato off), and none but the expected re-press reports in 230 overlap passages; the tripwire fires on a lost release. Before: 0 trips in 1,310 passages: 300 balanced, 200 overlap, 150 + 100 on the cello, 100 each legato off / martelé / tremolo / sautillé, 80 each Stop release / 80 ms chord window; none in `--check` (presets at 3 rates, 4 block sizes, 25 random patches) or nine live phrases in Chromium (plain, doubled, with main-thread stalls). Before the hand-over fix: stress seed 46 tripped "a note bowed with its key up" |
-| Key handling, random | `./build/performer_fuzz [n] [doubled]` (and `SM_INSTRUMENT=cello`) | 0 of 350 passages bad, single and doubled input, violin; the same on the cello. Since the Keys PR it also checks that all keys up lifts the bow (before pressing the next key, which used to hide a stuck bow), with quick and gentle key-ups and the release mode and articulation changing mid-phrase, and the performer's rules every millisecond (`Performer::audit`: before the hand-over fix, tremolo seed 19 and sautillé seed 24 bowed a note with its key up) |
-| Key routing, rendered | `tests/keys-repeats.json`, `keys-pedals.json`, `keys-panic.json` (in `--check`) | pass. `keys-repeats`: a release lost, then the key pressed again and let go (silent); a sequencer's overlapping presses (the first release ends the note); the same key on two channels; a note-on with velocity 0. The Keys PR's first version (counting presses) failed it: the lost release left C4 at −13.8 dB to the end. `keys-panic`: on main, Stop all sound left plucked strings at −39 dB |
-| Browser, played live | a 40-note legato arco phrase over Web MIDI in headless Chromium (main-thread stalls of 40–200 ms; every message doubled) | no voice or sound left after the last key, either way; doubled input showed 2× voices on main, 1 per key now; bunched presses become double stops only with ≥ 100 ms stalls (8 in 2,217 notes at 200 ms) |
-| Slurs | `./build/stringmodel_render tests/slurs.json` + a 1 ms-hop pitch track (12 ms windows) | finger changes 2–4 ms (was 10–14), shifts 5–11 ms in a fast scale; onsets 1–2 dB above `main`'s, no clicks |
-| Bowing to the meter | `./build/bowing_lab 0.5 92 3 4 < events` (see the file's header) | pickups up-bow from mid-bow, downbeats down-bow, alternation, no mid-note rebows in phrases |
-| Browser speed | `node synthkit/web/test/bench-web.cjs build-web/web/stringmodel.html tests/chord.json` (Release build!) | ~7× realtime with the room, ~12× without |
-| Browser vs native | CI (`tests/chord.json`, limit −40 dB) | ~−70 dB |
 
-`<VSCO>`: the VSCO-2-CE repository (CC0), fetched with instrument-research's
-`tools/fetch_vsco.sh`; for pizzicato, a sparse checkout of
-`Strings/Solo Violin/Pizz/`. Never commit the recordings.
 
 ## The perceptual distance (Philharmonia recordings)
 
@@ -166,6 +267,160 @@ vibrato from the onset 1.6; the Pickup 1.9). Vibrato: this player ~31 cents
 p-p (5–95 %), from the onset; the synth 17 (VSCO's calmer player), after
 0.25 s, none on open strings. Signed: the attack is too loud in the mids
 (+41) and highs (+15) for its sustain.
+
+## Attacks and sustains by register (the cello, `tools/attack_sustain.py`)
+
+The owner, after 8.6: the cello's attacks sound soft, and its sustains at the top and bottom
+of the range aren't quite there. `tools/attack_sustain.py` matches every recording with a
+synth note (pitch, length, dynamic) and measures both the same way: the level's rise and the
+treble's rise (above 2 kHz), the first 60 ms re the sustain, how aperiodic the first 80 ms
+are (each period against the next: noise re periodic power), the attack's treble re the
+sustain's, the sustain's aperiodicity, its spectrum by harmonic number, its pitch. The
+references (measured only, never committed):
+- the Philharmonia cello, 1 and 1.5 s arco-normal, pp–ff (373 notes), at
+  `~/data/phil-cello/wav` (vibrato from the onset, a studio)
+- the Iowa arco (`--iowa ~/data/iowa/cello/wav/arco`, from 10d6/instrument-research
+  `audio/iowa_mis/cello`), added after the onsets: anechoic, the best reference below
+  ~150 Hz
+- the Karoryfer × bigcat cello (CC0, `github.com/sfzinstruments/karoryfer-bigcat.cello`, at
+  `~/data/bigcat`), down-bow sustains p–f every minor third (68 notes), played by the synth
+  without vibrato (the samples have none). Close-miked and cut mid-bow.
+
+The two cellists differ in style (bigcat's attacks start ~6 dB under the held level, the
+Philharmonia's ~14), and the mics differ in spectrum (bigcat close and bright). So read what
+both agree on, and relative measures (the rises, the attack against its own sustain) over
+absolute spectra. The aperiodicity reads known noise within ~1 dB down to a floor of −26 to
+−30 dB (a 65 Hz note with vibrato −26).
+
+**Baseline** (main after #34, 48 kHz, defaults, Room 20%). Each cell is synth / recording,
+the median over the register; soft = pp–mp, loud = f–ff for the Philharmonia, p–mp and mf–f
+for bigcat:
+
+| Register | Treble rise, ms (Phil soft) | (Phil loud) | (bigcat soft) | Attack aperiodicity, dB (Phil soft) | Attack treble re sustain, dB (Phil soft) | Sustain aperiodicity, dB (Phil soft) | (bigcat soft) | h1 re all harmonics, dB (Phil loud) | (bigcat loud) | Pitch, cents (Phil, all) | (bigcat, all) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| C2–F#2 C string | 182 / 18 | 43 / 6 | 173 / 61 | -11.7 / -5.0 | 3.0 / 13.2 | -36.7 / -25.9 | -41.0 / -21.8 | -15.0 / -27.9 | -15.3 / -20.7 | -8.4 / -1.6 | -7.1 / -0.4 |
+| G2–B2 | 180 / 40 | 50 / 22 | 173 / 91 | -14.8 / -5.3 | 2.4 / 9.4 | -40.1 / -26.3 | -45.0 / -27.8 | -1.8 / -6.9 | -1.2 / -4.1 | -4.2 / -1.3 | -3.2 / -4.1 |
+| C3–B3 | 154 / 96 | 60 / 74 | 131 / 119 | -19.5 / -8.6 | 3.0 / 7.5 | -40.5 / -30.3 | -43.5 / -29.2 | -1.1 / -5.0 | -1.2 / -8.5 | -2.6 / -7.5 | -2.9 / 0.3 |
+| C4–B4 | 168 / 168 | 60 / 120 | 158 / 118 | -22.3 / -14.5 | 0.2 / 1.5 | -36.3 / -33.5 | -40.0 / -25.7 | -1.1 / -0.9 | -1.2 / -8.2 | -0.7 / -8.4 | -2.4 / 2.1 |
+| C5–C6 thumb | 182 / 96 | 78 / 54 | 164 / 72 | -17.8 / -16.2 | 0.2 / -0.9 | -25.9 / -28.5 | -28.1 / -23.1 | -1.4 / -2.0 | -1.1 / -5.5 | -4.7 / 1.6 | -3.7 / 0.9 |
+
+What both references agree on:
+1. **The attack opens like a filter.** On the C and G strings the recordings' treble (above
+   2 kHz) is in place 6–40 ms after the onset (bigcat 60–90 at soft dynamics), even when
+   their level takes 180–270 ms to swell; the synth's treble arrives with its swell, 170–180
+   ms at soft dynamics. Spectrograms show it: the synth's bandwidth fans out over ~150 ms,
+   the recordings are full-band from the first ~20 ms. This, more than the level, is the soft
+   attack: the synth's level rises *faster* than the Philharmonia cellist's on every string
+   but the top (soft: 137–158 ms against 179–270).
+2. **The attack is too clean.** At soft dynamics the first 80 ms are 6–11 dB less aperiodic
+   than the Philharmonia's from C2 to B3 (8 dB at C4–B4), and the recordings' attack carries
+   7–13 dB more treble than their own sustain on the C and G strings, the synth's 2–3.
+3. **The held tone is too clean**: from C2 to B3, 10–14 dB less aperiodic than the
+   Philharmonia at soft dynamics (its vibrato and room add some) and 14–19 dB less than
+   bigcat (no vibrato on either side); C4–B4 3 and 14 dB; in thumb position about even with
+   the Philharmonia, 5 dB under bigcat.
+4. **The C string's fundamental is too strong**: re all harmonics, 13 dB over the
+   Philharmonia and 5 over bigcat (the radiation's fit is checked from 125 Hz, above these
+   fundamentals); G2–B3 4–5 dB (Philharmonia) and 3–7 (bigcat). Air Resonance −9 dB takes
+   3 dB off.
+5. **The C string's stopped notes are flat**: C#2–F#2 6–16 cents under equal temperament
+   (median −8; the open C −2), the recordings within a few cents. Not Intonation Style (0:
+   unchanged) and not the force (Pressure −0.6: 1–3 cents flatter still).
+6. **The top is slow and a little flat.** In thumb position the soft notes' treble arrives
+   80–90 ms later than in either recording and the level 50–80 ms later; the pitch sits 5–6
+   cents under the recordings' (which are 1–2 cents sharp). Intonation Style accounts for
+   2–3 cents (style 0: −1 to −3 under).
+
+Ruled out or measured:
+- **The junction's sampling** (KB §6.4: f_s ≥ 20 f₀/β is ~720 Hz at 96 kHz, β 0.15): the
+  top register rendered at 192 kHz (strings at 192 kHz) changes pitch by under 0.5 cent and
+  the spectrum by under 1 dB. Not the top's problem.
+- **Rosin Noise 0.4** (default 0.12) closes the low strings' sustain noise (Phil C string
+  soft −11 → −6 dB; bigcat −20 → −12) and the attack's treble deficit (−9 → −1 dB), but
+  leaves the attack's aperiodicity, and overshoots the treble noise in the sustain (6–8 dB
+  more than the default) and the top's noise (+10). Its noise is the wrong shape (too high),
+  and it can't be the same amount on every string.
+- **Attack Bite 1**: within ~1–2 dB / 10 ms of the default everywhere.
+- **Attack Swell 0**: the first 60 ms come 10–14 dB over the Philharmonia's (13–21 at the
+  top) and 2–6 over bigcat's, and the attack's aperiodicity overshoots both by up to 20–30
+  dB: the swell (or most of it) is needed; what's missing is the treble and grit under it.
+- **Pressure −0.6** on the top: the pitch moves the wrong way (−1 to −2 cents).
+
+What this points at: a full-band onset (the catch and scratch) independent of the bow's
+swelling force (a recorded onset residual from bigcat, CC0, or a modelled bow-noise source),
+noise in the held tone that grows toward the low strings and soft dynamics, a low cut on
+the C string's fundamentals, and the C string's stopped pitch. Re-run after a change and compare:
+
+    python3 tools/attack_sustain.py --phil ~/data/phil-cello/wav --bigcat ~/data/bigcat --json after.json
+    python3 tools/attack_sustain.py --compare before.json after.json
+
+(~1.5 min on two cores. `--clips DIR` writes one recording-then-synth pair per register and
+dynamic for listening; `--sr 192000` renders with the strings at 192 kHz.)
+
+### After the recorded onsets (Bow Catch 1)
+
+`model/Onsets.h` (MODEL.md "The cello": Recorded onsets). Median synth − recording, before →
+after, soft / loud:
+
+| Register | treble rise (ms), Phil | treble rise, bigcat | attack aperiodicity (dB), Phil | attack treble re sustain (dB), Phil |
+|---|---|---|---|---|
+| C2–F#2 | +141 → +56 / +26 → +8 | +105 → +57 / +23 → +23 | −7 → −3 / +1 → +6 | −9 → −4 / −6 → −3 |
+| G2–B2 | +150 → +136 / +20 → +20 | +82 → +82 / −13 → −12 | −10 → −9 / −3 → −2 | −7 → −3 / −4 → −4 |
+| C3–B3 | +58 → +10 / −36 → −36 | +51 → +20 / +71 → +70 | −9 → −6 / −6 → −4 | −5 → −2 / −4 → −3 |
+| C4–B4 | −8 → −4 / −64 → −64 | +38 → +39 / −47 → −47 | −8 → −1 / −7 → −7 | −1 → 0 / −2 → −2 |
+| C5–C6 | +85 → +91 / −12 → −12 | +75 → +77 / +27 → +27 | −2 → +6 / +3 → +6 | +2 → +1 / +1 → +1 |
+
+The level's rise and the first 60 ms move little (within ~8 ms and 3 dB) except in thumb
+position (soft rise +48 → +3 ms against the Philharmonia), so the onset rides the note
+rather than preceding it. `python3 -I tools/onset_level.py ~/data/bigcat`: the onset against
+the note 40-120 ms after it starts, synth − recording, median −0.1 dB (per string and
+dynamic within ±5 dB but the D string's f, −10). The violin: bit-identical.
+
+**Then a shallower swell** (the owner, on the onsets alone: "very subtle"). The onset at Bow
+Catch 2 was as loud as the tone over the first 80 ms, but those 80 ms sat 15-20 dB under the
+note (the Iowa-fitted swell), so the following note masked it. The cello's swell depths are
+now scaled by 0.35 / 0.75 (the owner preferred Attack Swell 0.35 of the old table by ear).
+Median synth − recording, main → onsets and this swell, soft / loud:
+
+| Register | treble rise (ms), Phil | first 60 ms (dB), Phil | first 60 ms, bigcat | attack aperiodicity (dB), Phil | aperiodicity, bigcat |
+|---|---|---|---|---|---|
+| C2–F#2 | +141 → −17 / +26 → −2 | 0 → +4 / −1 → +2 | −6 → −6 / −5 → −4 | −7 → +4 / +1 → +13 | −6 → +11 / −7 → +6 |
+| G2–B2 | +150 → +16 / +20 → 0 | 0 → +7 / +4 → +7 | −6 → −2 / −9 → −5 | −10 → −2 / −3 → −1 | +11 → +19 / +9 → +20 |
+| C3–B3 | +58 → −50 / −36 → −42 | +1 → +6 / +5 → +9 | −7 → −1 / −7 → −5 | −9 → −2 / −6 → −1 | 0 → +4 / −8 → +2 |
+| C4–B4 | −8 → −54 / −64 → −72 | +3 → +8 / +5 → +8 | −7 → −3 / −6 → −2 | −8 → −1 / −7 → +2 | −4 → +5 / −1 → +4 |
+| C5–C6 | +85 → +26 / −12 → −27 | 0 → +7 / +4 → +9 | −8 → −1 / −9 → −2 | −2 → +4 / +3 → +13 | −3 → +5 / +2 → +9 |
+
+The treble no longer lags on any string (G2–B2 too, which the onsets alone didn't reach);
+the first 60 ms sit between the two cellists. The cost: the attacks' aperiodicity now runs
+over the recordings, most on loud notes on the C string and at the top (+13 dB over the
+Philharmonia) and on G2–B2 against bigcat: the model's own attack is rougher when it starts
+nearer its level (Attack Swell 0 overshot by 20-30 dB). `onset_level.py`: median −1.0 dB.
+
+**Stopped notes in tune, the C string's fundamentals** (MODEL.md). `attack_sustain.py` now
+takes the Iowa arco too (`--iowa`; anechoic, no vibrato, each note on its run's string,
+Room 0). Main → this change, synth − recording by register:
+- held pitch (cents): Philharmonia C2–F#2 −7.9 → −1.0 (G2 up within ±1 of before);
+  bigcat C2–F#2 −5.7 → −4.3 (its F#2 wolf-pulled). Iowa's pitch sits 10-20 cents off on
+  every register (its tuning), so not read. Against equal temperament (no vibrato,
+  Intonation Style 0) the C string's stopped notes are within ±2.5 cents but F#2 from mf.
+- the fundamental re all harmonics (dB): Iowa C2–F#2 +5.6 → +2.9, G2 up +0.2 to +1.7
+  (unchanged); bigcat +4.7 → +4.1 (its three C-string notes, two in the 78-92 Hz band
+  that doesn't follow); Philharmonia +15.4 → +13.4.
+- the wolf: `wolf_check.py` (all six) and `--simple` on both strings unchanged.
+
+**The held tone's noise** (MODEL.md; `python3 -I tools/bow_noise.py --iowa <Iowa arco>
+--bigcat <bigcat>`, ~7 min): the noise left once a held note's harmonics are taken out, re
+the harmonics, per string, dynamic and octave band, synth − recordings (mean of the Iowa and
+bigcat medians): median −10.3 → −0.1 dB (C and D at 1-2 kHz −4 to −6, the A string up to
++2). `attack_sustain.py`'s held-tone aperiodicity (it also counts cycle-to-cycle jitter,
+which isn't modelled), synth − recording soft notes, main → this: Iowa C string −24 → −14,
+G2–B2 −27 → −18, C3–B3 −21 → −12; bigcat −18 → −10, −15 → −6, −14 → −6; Philharmonia
+−11 → −3, −14 → −5, −10 → −2. The harmonic spectra and the attacks unchanged.
+
+Lesson: scaling a recorded onset by the held level (the first version) put the scratch
+20-40 ms before the synth's note, which starts ~20 dB under its level where bigcat's starts
+near it, and the aperiodicity read 7-18 dB over both recordings. Transplant the ratio of
+noise to tone moment by moment, not the level.
 
 ## Listening test (the perceptual terms against the owner's ears)
 
@@ -405,159 +660,358 @@ onset over the note) → −21 to −16 dB, within 1.6 dB; G#4–C#5 swings of 7
 ≤ 2.5 dB. No 1 ms burst over 5.7 dB above its surroundings at 105/115/127, F4–G4
 or F5–G5, the same as main. Perceptual score unchanged (33.8).
 
-## Attacks and sustains by register (the cello, `tools/attack_sustain.py`)
+## The bass against the new scale (December 2026)
 
-The owner, after 8.6: the cello's attacks sound soft, and its sustains at the top and bottom
-of the range aren't quite there. `tools/attack_sustain.py` matches every recording with a
-synth note (pitch, length, dynamic) and measures both the same way: the level's rise and the
-treble's rise (above 2 kHz), the first 60 ms re the sustain, how aperiodic the first 80 ms
-are (each period against the next: noise re periodic power), the attack's treble re the
-sustain's, the sustain's aperiodicity, its spectrum by harmonic number, its pitch. The
-references (measured only, never committed):
-- the Philharmonia cello, 1 and 1.5 s arco-normal, pp–ff (373 notes), at
-  `~/data/phil-cello/wav` (vibrato from the onset, a studio)
-- the Iowa arco (`--iowa ~/data/iowa/cello/wav/arco`, from 10d6/instrument-research
-  `audio/iowa_mis/cello`), added after the onsets: anechoic, the best reference below
-  ~150 Hz
-- the Karoryfer × bigcat cello (CC0, `github.com/sfzinstruments/karoryfer-bigcat.cello`, at
-  `~/data/bigcat`), down-bow sustains p–f every minor third (68 notes), played by the synth
-  without vibrato (the samples have none). Close-miked and cut mid-bow.
+`tools/perceptual.py --instrument bass` at main 7055a1a (384 Philharmonia notes):
+score 29.1, attack 27.7, early 32.6, sustain 24.1. Two things stood out.
 
-The two cellists differ in style (bigcat's attacks start ~6 dB under the held level, the
-Philharmonia's ~14), and the mics differ in spectrum (bigcat close and bright). So read what
-both agree on, and relative measures (the rises, the attack against its own sustain) over
-absolute spectra. The aperiodicity reads known noise within ~1 dB down to a floor of −26 to
-−30 dB (a 65 Hz note with vibrato −26).
+**The release** (not in the score) read +19 to +38 dB in the low band on the E
+and A strings and C2–B2, as if the low notes boomed on after the bow left.
+They don't. Most Philharmonia samples are faded to digital silence within ~0.5 s
+of the release, so the window reads the fade. Against the Iowa singles, whose
+tails are untrimmed, the synth dies as fast as the real bass
+(`tools/release_decay.py`, 31 notes; dB re the held level, 0.1/0.2/0.3/0.5 s
+after the release):
 
-**Baseline** (main after #34, 48 kHz, defaults, Room 20%). Each cell is synth / recording,
-the median over the register; soft = pp–mp, loud = f–ff for the Philharmonia, p–mp and mf–f
-for bigcat:
+| | below 250 Hz | above 250 Hz |
+|---|---|---|
+| Iowa singles | −11 / −16 / −21 / −25 | −15 / −21 / −25 / −34 |
+| synth | −12 / −17 / −22 / −32 | −19 / −26 / −32 / −44 |
 
-| Register | Treble rise, ms (Phil soft) | (Phil loud) | (bigcat soft) | Attack aperiodicity, dB (Phil soft) | Attack treble re sustain, dB (Phil soft) | Sustain aperiodicity, dB (Phil soft) | (bigcat soft) | h1 re all harmonics, dB (Phil loud) | (bigcat loud) | Pitch, cents (Phil, all) | (bigcat, all) |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| C2–F#2 C string | 182 / 18 | 43 / 6 | 173 / 61 | -11.7 / -5.0 | 3.0 / 13.2 | -36.7 / -25.9 | -41.0 / -21.8 | -15.0 / -27.9 | -15.3 / -20.7 | -8.4 / -1.6 | -7.1 / -0.4 |
-| G2–B2 | 180 / 40 | 50 / 22 | 173 / 91 | -14.8 / -5.3 | 2.4 / 9.4 | -40.1 / -26.3 | -45.0 / -27.8 | -1.8 / -6.9 | -1.2 / -4.1 | -4.2 / -1.3 | -3.2 / -4.1 |
-| C3–B3 | 154 / 96 | 60 / 74 | 131 / 119 | -19.5 / -8.6 | 3.0 / 7.5 | -40.5 / -30.3 | -43.5 / -29.2 | -1.1 / -5.0 | -1.2 / -8.5 | -2.6 / -7.5 | -2.9 / 0.3 |
-| C4–B4 | 168 / 168 | 60 / 120 | 158 / 118 | -22.3 / -14.5 | 0.2 / 1.5 | -36.3 / -33.5 | -40.0 / -25.7 | -1.1 / -0.9 | -1.2 / -8.2 | -0.7 / -8.4 | -2.4 / 2.1 |
-| C5–C6 thumb | 182 / 96 | 78 / 54 | 164 / 72 | -17.8 / -16.2 | 0.2 / -0.9 | -25.9 / -28.5 | -28.1 / -23.1 | -1.4 / -2.0 | -1.1 / -5.5 | -4.7 / 1.6 | -3.7 / 0.9 |
+The synth's treble dies a little faster. Not changed.
 
-What both references agree on:
-1. **The attack opens like a filter.** On the C and G strings the recordings' treble (above
-   2 kHz) is in place 6–40 ms after the onset (bigcat 60–90 at soft dynamics), even when
-   their level takes 180–270 ms to swell; the synth's treble arrives with its swell, 170–180
-   ms at soft dynamics. Spectrograms show it: the synth's bandwidth fans out over ~150 ms,
-   the recordings are full-band from the first ~20 ms. This, more than the level, is the soft
-   attack: the synth's level rises *faster* than the Philharmonia cellist's on every string
-   but the top (soft: 137–158 ms against 179–270).
-2. **The attack is too clean.** At soft dynamics the first 80 ms are 6–11 dB less aperiodic
-   than the Philharmonia's from C2 to B3 (8 dB at C4–B4), and the recordings' attack carries
-   7–13 dB more treble than their own sustain on the C and G strings, the synth's 2–3.
-3. **The held tone is too clean**: from C2 to B3, 10–14 dB less aperiodic than the
-   Philharmonia at soft dynamics (its vibrato and room add some) and 14–19 dB less than
-   bigcat (no vibrato on either side); C4–B4 3 and 14 dB; in thumb position about even with
-   the Philharmonia, 5 dB under bigcat.
-4. **The C string's fundamental is too strong**: re all harmonics, 13 dB over the
-   Philharmonia and 5 over bigcat (the radiation's fit is checked from 125 Hz, above these
-   fundamentals); G2–B3 4–5 dB (Philharmonia) and 3–7 (bigcat). Air Resonance −9 dB takes
-   3 dB off.
-5. **The C string's stopped notes are flat**: C#2–F#2 6–16 cents under equal temperament
-   (median −8; the open C −2), the recordings within a few cents. Not Intonation Style (0:
-   unchanged) and not the force (Pressure −0.6: 1–3 cents flatter still).
-6. **The top is slow and a little flat.** In thumb position the soft notes' treble arrives
-   80–90 ms later than in either recording and the level 50–80 ms later; the pitch sits 5–6
-   cents under the recordings' (which are 1–2 cents sharp). Intonation Style accounts for
-   2–3 cents (style 0: −1 to −3 under).
+**The attack**, scored against the held note, is soft and slow from pp to f
+against the Philharmonia: the first 80 ms 5–11 dB under in the mid band, the
+rise 130–245 ms against the recordings' 90–150 (ff: 39 ms against 78, the E's
+raucous start). The Philharmonia is measuring-only, so the swell was checked
+against the three fittable recordings (`attack_sustain.py`, early window re the
+sustain, synth / recording):
 
-Ruled out or measured:
-- **The junction's sampling** (KB §6.4: f_s ≥ 20 f₀/β is ~720 Hz at 96 kHz, β 0.15): the
-  top register rendered at 192 kHz (strings at 192 kHz) changes pitch by under 0.5 cent and
-  the spectrum by under 1 dB. Not the top's problem.
-- **Rosin Noise 0.4** (default 0.12) closes the low strings' sustain noise (Phil C string
-  soft −11 → −6 dB; bigcat −20 → −12) and the attack's treble deficit (−9 → −1 dB), but
-  leaves the attack's aperiodicity, and overshoots the treble noise in the sustain (6–8 dB
-  more than the default) and the top's noise (+10). Its noise is the wrong shape (too high),
-  and it can't be the same amount on every string.
-- **Attack Bite 1**: within ~1–2 dB / 10 ms of the default everywhere.
-- **Attack Swell 0**: the first 60 ms come 10–14 dB over the Philharmonia's (13–21 at the
-  top) and 2–6 over bigcat's, and the attack's aperiodicity overshoots both by up to 20–30
-  dB: the swell (or most of it) is needed; what's missing is the treble and grit under it.
-- **Pressure −0.6** on the top: the pitch moves the wrong way (−1 to −2 cents).
+| | pp | mf | ff |
+|---|---|---|---|
+| Krutz singles (ff only) | | | A −9.2 / −11.0, D −9.6 / −12.5, G+ −9.7 / −10.3 |
+| Krutz runs (11.6's fit) | A −16.7 / −16.8, D −19.0 / −17.4, G+ −15.8 / −17.7 | A −17.7 / −10.4, D −17.1 / −17.1, G+ −14.9 / −16.3 | within ~3 dB |
+| Wurlitzer runs (pre-2012) | A −16.7 / −13.7, D −19.4 / −12.3, G+ −15.7 / −13.6 | A −18.4 / −10.5, D −17.2 / −18.0, G+ −14.8 / −18.2 | within ~1 dB |
 
-What this points at: a full-band onset (the catch and scratch) independent of the bow's
-swelling force (a recorded onset residual from bigcat, CC0, or a modelled bow-noise source),
-noise in the held tone that grows toward the low strings and soft dynamics, a low cut on
-the C string's fundamentals, and the C string's stopped pitch. Re-run after a change and compare:
+All three agree with the swell within a few dB, and at ff the Krutz singles
+start slightly *softer* than the synth. The Philharmonia player, starting loud
+and fast at every dynamic, is the outlier among the four basses. A pp swell
+3 dB shallower brought the Wurlitzer within 0–3 dB but put the Krutz runs 1–5 dB
+over and made pp starts 3–8 dB scratchier against both (mean error 2.6 → 2.2
+dB): not kept. The swell stays as 11.6 fitted it. Whether the Philharmonia's
+quicker start is the better one to play is an ear question (the attack term
+predicts the owner's ratings best), not one the fittable data can settle.
 
-    python3 tools/attack_sustain.py --phil ~/data/phil-cello/wav --bigcat ~/data/bigcat --json after.json
-    python3 tools/attack_sustain.py --compare before.json after.json
+## Period doubling and slip regularity (December 2026)
 
-(~1.5 min on two cores. `--clips DIR` writes one recording-then-synth pair per register and
-dynamic for listening; `--sr 192000` renders with the strings at 192 kHz.)
+The owner heard the violin, viola and bass as rough in their low ranges, the
+bass "as if volume-modulated at 15–25 Hz", and turning Pressure down helped
+without sounding right. None of the perceptual tools had flagged it.
 
-### After the recorded onsets (Bow Catch 1)
+**What it was, on the bass.** The E-string notes' attacks spent 0.3–0.5 s
+period-doubled: half-harmonic energy ((n + ½) f0) as strong as the harmonics,
+a flutter at f0/2 (20.6 Hz on the E, 23 on the F♯). The Iowa basses keep it
+20–40 dB under the harmonics from the first 0.1 s. Two causes, both needed:
 
-`model/Onsets.h` (MODEL.md "The cello": Recorded onsets). Median synth − recording, before →
-after, soft / loud:
+- Rosin Noise at 0.12 broke the open E's Helmholtz motion where bassists bow
+  (β ≈ 1/7, bass doc §4): raucous at every force from 1.4 to 16 N at
+  0.1 m/s. At 0.06 the window there is 1.4–5.6 N, as the bass doc's scaled
+  figure (2.8–10.6 N at 0.1 m/s). The same noise gave 9–30 % slip jitter on
+  the held bass E, A and D (`instrument_lab hold`), the viola C at ff and the
+  cello C and F.
+- The bass's contact-point limits (11.2) were fitted to windows measured with
+  that noise, so the E was played at β 0.03 and the 40 N clamp, and its
+  attacks swept through settings with no window.
 
-| Register | treble rise (ms), Phil | treble rise, bigcat | attack aperiodicity (dB), Phil | attack treble re sustain (dB), Phil |
+The fix (Rosin Noise ×0.5 on the E and A, their contact point 0.07 / 0.06 to
+0.15, and a level law on the output because the model's E has no window at a
+fast bow to get louder with: docs/MODEL.md "The double bass") was judged in
+blind listening rounds 4 (velocity 110 and 75; rough / buzzy / real, 0–10):
+
+| | now | Rosin Noise 0.06 only | both | Iowa recording |
 |---|---|---|---|---|
-| C2–F#2 | +141 → +56 / +26 → +8 | +105 → +57 / +23 → +23 | −7 → −3 / +1 → +6 | −9 → −4 / −6 → −3 |
-| G2–B2 | +150 → +136 / +20 → +20 | +82 → +82 / −13 → −12 | −10 → −9 / −3 → −2 | −7 → −3 / −4 → −4 |
-| C3–B3 | +58 → +10 / −36 → −36 | +51 → +20 / +71 → +70 | −9 → −6 / −6 → −4 | −5 → −2 / −4 → −3 |
-| C4–B4 | −8 → −4 / −64 → −64 | +38 → +39 / −47 → −47 | −8 → −1 / −7 → −7 | −1 → 0 / −2 → −2 |
-| C5–C6 | +85 → +91 / −12 → −12 | +75 → +77 / +27 → +27 | −2 → +6 / +3 → +6 | +2 → +1 / +1 → +1 |
+| loud | 8 / 5 / 4 | 8 / 6 / 4 | 4 / 3 / 7 | 3 / 3 / 8 |
+| medium | 8 / 4 / 4 | 9 / 2 / 3 | 5 / 3 / 6 | 3 / 2 / 8 |
 
-The level's rise and the first 60 ms move little (within ~8 ms and 3 dB) except in thumb
-position (soft rise +48 → +3 ms against the Philharmonia), so the onset rides the note
-rather than preceding it. `python3 -I tools/onset_level.py ~/data/bigcat`: the onset against
-the note 40-120 ms after it starts, synth − recording, median −0.1 dB (per string and
-dynamic within ±5 dB but the D string's f, −10). The violin: bit-identical.
+`tools/attack_doubling.py` against the Krutz runs (median per string and
+dynamic, dB; half-harmonics in the worse of 0.1–0.35 / 0.3–0.55 s after the
+onset, recording / main / this change):
 
-**Then a shallower swell** (the owner, on the onsets alone: "very subtle"). The onset at Bow
-Catch 2 was as loud as the tone over the first 80 ms, but those 80 ms sat 15-20 dB under the
-note (the Iowa-fitted swell), so the following note masked it. The cello's swell depths are
-now scaled by 0.35 / 0.75 (the owner preferred Attack Swell 0.35 of the old table by ear).
-Median synth − recording, main → onsets and this swell, soft / loud:
+| | pp | mf | ff |
+|---|---|---|---|
+| E | −28.3 / −35.5 / −35.6 | −27.1 / **−3.0** / −42.5 | −30.2 / **−1.1** / −35.8 |
+| A | −26.4 / −39.2 / −40.4 | −26.4 / −35.3 / −38.6 | −35.0 / −47.1 / −48.2 |
 
-| Register | treble rise (ms), Phil | first 60 ms (dB), Phil | first 60 ms, bigcat | attack aperiodicity (dB), Phil | aperiodicity, bigcat |
+Period-doubled notes (above −15 dB): 9 of 42 on main, none after. The D and G
+were clean at the full noise (0 of 46) and are unchanged. The cello has none
+(0 of 49 on its C and G) and its numbers don't move with Rosin Noise 0.06 or
+0.03, so it is unchanged too.
+
+`tools/dynamic_range.py` (Krutz runs; synth / recordings, dB): E pp −9.1 / −8.6,
+mf −4.2 / −3.5; A pp −7.7 / −7.8, mf −3.6 / −3.9; ff balance re the G: E +3.0 /
++3.1, A +1.5 / +1.9 (main: E pp −4.7, mf −0.8, balance +3.9; A pp −1.1, mf
++0.0, +1.2; the D, unchanged, still has half the recordings' range: pp −4.4 /
+−9.5).
+
+Away from the bridge the string's low end is fuller: the radiation residual
+below 800 Hz was moved by −4.2 dB (data/README.md), after which it is within
+~±3 dB per half octave on both Iowa sets (main: ±2.8). Plucks share the
+radiation, so the bass's pizzicato is 4.2 dB lighter below 800 Hz too.
+`calibrate_force.py --instrument bass`: mean margin 0.35 (main 0.15), every E
+and A cell straddling 0. `open_strings.py --instrument bass`: within 8 cents
+(the E at d 0.85 −7.9, was −0.2).
+
+Still open: every held bass note is ~10 dB more periodic than the Iowa basses'
+(aperiodicity −34 to −43 dB against −25 to −30): their noise between the
+harmonics is more than the friction and Bow Noise make.
+
+**Why the tools missed it.**
+
+- `calibrate_force.py` checks the force law against the model's own window,
+  and that window had been measured with the noise that shrank it: every row
+  passed because the limits had been fitted to it. Nothing compared the window
+  with the research's (the bass doc's 1.4–5.3 N at β 1/7, 5 cm/s).
+- Its stick test counts a note as Helmholtz up to 25 % period-to-period jitter
+  and doesn't look at flattening.
+- `instrument_lab attacks` showed the E never reaching Helmholtz within 0.5 s
+  at d 0.9, but with no recording to judge it against.
+- `perceptual.py` compares averaged ERB spectra: on a 41 Hz note the
+  half-harmonics sit 20 Hz from the harmonics, below its resolution there, and
+  the doubling lasts only the attack. Its time terms smooth at 20 ms.
+- Standard roughness models (ECMA-418-2, Daniel & Weber, via `mosqito`) on
+  held notes put the synth's low notes level with the recordings: they are
+  fitted to steady amplitude-modulated tones.
+
+**The listening rounds that found it** (private pages, not in the repo): one
+knockout per clip (each candidate mechanism removed in turn) and a Pressure
+ladder; then separate rough / buzzy / real scales with a real recording hidden
+on each page. A single "rough" scale without a reference didn't work: the
+owner read it as "toward most real" at first, and the smoothest clips were
+often the least real ("buzzy instead of rough"). With the hidden recording the
+violin's G string and the viola's C string rated at or above the Iowa and VSCO
+recordings (violin 5/1/7 vs 4/1/7; viola 4/2/8 vs 7/5/6) and the bass clearly
+below (7/3/5 vs 3/2/9), which pointed at the bass. On shared pitches the synth's
+cello (C3–F3) rated buzzier than the real cello (6 vs 2): its harmonics 16–40
+are 7.6 dB stronger there. Not yet looked at.
+
+## The cello's buzz (December 2026)
+
+On shared pitches the owner rated the synth's cello on C3–F3 buzzier than the
+Iowa cello (round 4: buzzy 6 against 2). Round 5 tested two suspects, a held
+tone that repeats too exactly (a 5 % bow-force wobble, KB §3.5) and a treble
+3–8 dB brighter than the Iowa cello (Brilliance −4 dB): the owner heard no
+difference between any of them (buzzy 6 throughout). The bigcat cello is
+brighter than the synth, so brightness was the two recordings' disagreement,
+not the synth's error.
+
+The two cellos agree on the treble's shape: a sharp click per period in the
+synth, a burst in both recordings. Crest above 1 kHz (dB, median; recording /
+smoothShare 0.4 / 0.2 / 0.1):
+
+| | C2–B2 | C3–B3 | C4–B4 |
+|---|---|---|---|
+| Iowa | 10.0 / 14.9 / 12.9 / 10.9 | 9.2 / 12.2 / 10.7 / 10.0 | 7.7 / 10.7 / 9.5 / 8.9 |
+| bigcat | 10.9 / 15.6 / 13.9 / 12.3 | 8.5 / 13.5 / 12.1 / 10.5 | 8.0 / 10.0 / 9.0 / 8.2 |
+
+Round 6 (rough / buzzy / real; both cellos hidden among the clips):
+
+| | now (0.4) | 0.2 | 0.1 | Iowa | bigcat |
 |---|---|---|---|---|---|
-| C2–F#2 | +141 → −17 / +26 → −2 | 0 → +4 / −1 → +2 | −6 → −6 / −5 → −4 | −7 → +4 / +1 → +13 | −6 → +11 / −7 → +6 |
-| G2–B2 | +150 → +16 / +20 → 0 | 0 → +7 / +4 → +7 | −6 → −2 / −9 → −5 | −10 → −2 / −3 → −1 | +11 → +19 / +9 → +20 |
-| C3–B3 | +58 → −50 / −36 → −42 | +1 → +6 / +5 → +9 | −7 → −1 / −7 → −5 | −9 → −2 / −6 → −1 | 0 → +4 / −8 → +2 |
-| C4–B4 | −8 → −54 / −64 → −72 | +3 → +8 / +5 → +8 | −7 → −3 / −6 → −2 | −8 → −1 / −7 → +2 | −4 → +5 / −1 → +4 |
-| C5–C6 | +85 → +26 / −12 → −27 | 0 → +7 / +4 → +9 | −8 → −1 / −9 → −2 | −2 → +4 / +3 → +13 | −3 → +5 / +2 → +9 |
+| C3 E♭3 F♯3 A3 | 4 / 6 / 5 | 4 / 6 / 5 | **4 / 3 / 7** | 6 / 4 / 6 | 7 / 7 / 5 |
+| C2 E♭2 F♯2 A2 | 5 / 6 / 5 | 5 / 6 / 5 | 5 / 6 / 4 | 7 / 4 / 6 | 6 / 4 / 6 |
 
-The treble no longer lags on any string (G2–B2 too, which the onsets alone didn't reach);
-the first 60 ms sit between the two cellists. The cost: the attacks' aperiodicity now runs
-over the recordings, most on loud notes on the C string and at the top (+13 dB over the
-Philharmonia) and on G2–B2 against bigcat: the model's own attack is rougher when it starts
-nearer its level (Attack Swell 0 overshot by 20-30 dB). `onset_level.py`: median −1.0 dB.
+So smoothShare 0.1 (as the bass's in 11.6). The C string's notes didn't move
+and both recordings beat every version there: still open. The owner finds
+neither recorded cello convincing as "real"; they serve as references for
+buzz and roughness, not for realism.
 
-**Stopped notes in tune, the C string's fundamentals** (MODEL.md). `attack_sustain.py` now
-takes the Iowa arco too (`--iowa`; anechoic, no vibrato, each note on its run's string,
-Room 0). Main → this change, synth − recording by register:
-- held pitch (cents): Philharmonia C2–F#2 −7.9 → −1.0 (G2 up within ±1 of before);
-  bigcat C2–F#2 −5.7 → −4.3 (its F#2 wolf-pulled). Iowa's pitch sits 10-20 cents off on
-  every register (its tuning), so not read. Against equal temperament (no vibrato,
-  Intonation Style 0) the C string's stopped notes are within ±2.5 cents but F#2 from mf.
-- the fundamental re all harmonics (dB): Iowa C2–F#2 +5.6 → +2.9, G2 up +0.2 to +1.7
-  (unchanged); bigcat +4.7 → +4.1 (its three C-string notes, two in the 78-92 Hz band
-  that doesn't follow); Philharmonia +15.4 → +13.4.
-- the wolf: `wolf_check.py` (all six) and `--simple` on both strings unchanged.
+Costs: `radiation_target.py --iowa` worst half octave −5.5 dB (main −4.4; the
+bands at 70–400 Hz ~1 dB lower); `radiation_lab directivity` spread across
+played notes at 2 / 4 kHz 6.0 / 5.6 dB (5.0 / 4.8), the KB's cello 1.2–3.2;
+a wider treble stereo (`radiation_lab`: L/R difference above 4 kHz 6–7.5 dB,
+was 2–4).
 
-**The held tone's noise** (MODEL.md; `python3 -I tools/bow_noise.py --iowa <Iowa arco>
---bigcat <bigcat>`, ~7 min): the noise left once a held note's harmonics are taken out, re
-the harmonics, per string, dynamic and octave band, synth − recordings (mean of the Iowa and
-bigcat medians): median −10.3 → −0.1 dB (C and D at 1-2 kHz −4 to −6, the A string up to
-+2). `attack_sustain.py`'s held-tone aperiodicity (it also counts cycle-to-cycle jitter,
-which isn't modelled), synth − recording soft notes, main → this: Iowa C string −24 → −14,
-G2–B2 −27 → −18, C3–B3 −21 → −12; bigcat −18 → −10, −15 → −6, −14 → −6; Philharmonia
-−11 → −3, −14 → −5, −10 → −2. The harmonic spectra and the attacks unchanged.
+## Unsteady takes (December 2026, `tools/take_quality.py`)
 
-Lesson: scaling a recorded onset by the held level (the first version) put the scratch
-20-40 ms before the synth's note, which starts ~20 dB under its level where bigcat's starts
-near it, and the aperiodicity read 7-18 dB over both recordings. Transplant the ratio of
-noise to tone moment by moment, not the level.
+The owner heard Iowa takes drift in pitch, slip, and wander between ponticello and tasto.
+`take_quality.py` measures each take's held part (pitch tracked, 20 ms frames): its pitch re
+the label, drift (the pitch smoothed over 250 ms, max − min), wobble, glitches (sudden level
+drops or 2–8 kHz bursts) and wander (sd of the treble tilt, 2–6 kHz re 0.2–1 kHz). A take is
+flagged at |pitch| > 60 cents, drift > 25 cents, glitch > 1/s or wander > 3 dB.
+
+| source | takes | drift median / p90 (cents) | wander median / p90 (dB) | flagged |
+|---|---|---|---|---|
+| bigcat cello (curated) | 136 | 5.3 / 13.0 | 1.4 / 2.3 | 6 % |
+| Iowa cello | 201 | 10.4 / 22.6 | 1.5 / 2.6 | 11 % |
+| Iowa viola 2012 / pre-2012 | 83 / 135 | 8.4 / 16.6, 5.1 / 17.6 | 1.1 / 2.4, 0.9 / 2.1 | 13 % / 9 % |
+| Iowa bass 2012 / runs | 100 / 273 | 7.8 / 22.1, 10.3 / 24.4 | 1.8 / 2.9 | 16 % / 21 % |
+
+The synth's own wander is ~0.3 dB: far steadier than any recording (a performer's habit
+still to model). The Iowa players drift about twice as much as bigcat's; their tone colour
+wanders no more once a note is cut where its bow comes off (the treble falls first: the
+first version, cutting on level alone, read 3.3 dB and flagged 69 % of the Iowa cello).
+
+What it changed:
+- `tools/iowa.py`: a 2012 bass single is labelled by its held pitch, not its first frames
+  (an attack settling a semitone above where it starts was named low: sulA.A2 read as G2,
+  sulA.Ab3 as F#3; 12 of 100 notes moved).
+- `bow_noise.py --screen` (with `--rows` to reuse a run's measurements) and
+  `make_onsets_iowa.py --screen` skip flagged takes. Refitted from screened takes: the noise
+  tables' audible cells (above −60 dB) moved by a median of −0.3 to −0.4 dB (cello, viola,
+  bass; at most 2.2, 4.0 and 10.6 dB, the last the bass G's soft 125 Hz band, −68 → −57); the
+  viola onsets changed five clips (C#6–Bb6 on the A string), the per-string onset levels
+  unchanged (`onset_level.py`). Renders change 41–58 dB under the signal: the fits were
+  already robust (medians over many takes, harmonics tracked along the drifting pitch).
+  The violin bit-identical.
+
+Lesson: unsteady references mostly cost in listening, not in fits made of medians. Prefer
+curated takes (bigcat, VSCO, Philharmonia for measuring) as the sound to aim at; keep Iowa
+for what only an anechoic recording gives (the body, plucks' decays), screened.
+
+## The bass E at a fast bow (December 2026)
+
+The E had no Helmholtz window at a fast bow (string_lab, beta 0.09: multiple
+slipping at 0.25-0.3 m/s up to 80 N), so its bow was capped at 0.12 m/s and the
+bass played the violin's dynamics law near the bridge, its range made up by an
+output level law. Measured, base (`main`) → this:
+
+- string_lab, the E alone at beta 0.09, 0.3 m/s: enhanced friction (the synth's)
+  multiple slipping up to 80 N, Helmholtz at 115 N; the classic curve Helmholtz
+  at 29-40 N with a slip fraction of 0.087-0.090 (= beta); the thermal model
+  runs away (T 40-52 K, continuous slip). Contact 35-55 K, past the enhanced
+  model's 30 K drop: the slip drop h(u) alone separates sticking from sliding.
+- What else was tried (all string_lab and calibrate_force.py): a contact radius
+  growing with the string's diameter (x1.93 on the E: fast window 20-40 N, but
+  pp gone on most strings); a rosin softening at 50 K (fast window 8-28 N, pp
+  slip jitter 0.15 → 0.25-0.34, raucous); a thicker rosin layer (no change);
+  speed-dependent cooling x4-8 (works, but no physical basis). hFloor 0.6: the
+  fast window at 27-60 N in string_lab (beta 0.09), 2-14 N up at beta 0.11-0.2
+  in the coupled instrument; slow windows a little wider.
+- The bass's own law (bass doc §6.5): velocities 45 / 80 / 110 → v_b 0.11 /
+  0.16 / 0.22 m/s, beta ~0.15 / 0.13 / 0.11.
+- `calibrate_force.py --instrument bass`: mean margin 0.35 → 0.57 over all
+  cells; d 0.3-0.9 every cell straddles 0 (base: five misses, the D at mf and
+  ff); d 0 five one-step misses (base three).
+- `dynamic_range.py` (Krutz runs, synth / recordings): pp re ff E −9.1 → −9.0
+  (−8.6), A −7.7 → −8.9 (−7.8), D −4.4 → −7.8 (−9.5), G −5.7 → −9.0 (−9.8);
+  mf re ff −0.4 to −4.2 → −4.1 to −4.2 (−2.2 to −3.9); ff balance re the G E
+  +3.0 → +2.9 (+3.1), A +1.5 → +1.9 (+1.9), D +0.7 → +1.1 (+1.0). ff as loud as
+  before (levelTrimDb +4.2 dB on all strings; pizzicato untouched).
+- `brightness_spread.py --instrument bass`: f − p at 2-4 / 4-8 kHz −0.1 / 0.0 →
+  +1.1 / +1.7 dB (recordings +1.3 / +1.4; tiltDb 1 → 0.5); below 0.5 kHz +0.1 /
+  −0.1 → −2.1 / −1.3 (−0.5 / −0.3).
+- `attack_doubling.py`: no period-doubled attack (0 of 42, as before); every
+  cell still more periodic than the recordings, by a little less.
+- Pitch under the bow (Intonation Style 0, no vibrato): the E flattens ~10
+  cents less; allowances refitted (open 26/22/17/14 → 15/12/14/11, stopped E
+  14 → 4, A 4.5 → 3, D 3 → 2): every note within −6 to +7.5 cents (base −4 to
+  +8).
+- `radiation_target.py --iowa` (2012 singles), half-octave residual: within ±3
+  dB but 450-640 Hz (+3.1, was +1.0); 40-57 Hz −6.6 → −5.0.
+- `bow_noise.py --instrument bass`: synth − recordings median −0.1 → +1.3 dB
+  (1-2 kHz +5): bowNoiseTrimDb 25 → 23.7.
+- The violin, cello and viola renders bit-identical; key_tests, performer_fuzz
+  (bass, single and doubled), the stress test pass.
+
+Lesson: a friction law's guessed constant can masquerade as a physical limit.
+The research's own Schelleng table (scaled from a cello D with the cello's
+bridge resistance) predicted a narrow E window, and the model agreed, so the
+missing window looked like physics; the classic curve showed the string could
+hold Helmholtz there, which pointed at the friction.
+
+## Good-sounds: the cello (December 2026)
+
+The owner found the Iowa players' tone wandering without purpose and their attacks not useful
+on their own, and the cello less pleasing than the violin: a dull middle register, buzz on
+C3–F3 (as rated before), attacks slow to speak. Good-sounds (MTG, Universitat Pompeu Fabra;
+Zenodo 4588740; `tools/goodsounds.py`) is a third cello reference: single notes by
+professional teachers in the UPF/Phonos studio, close Neumann (some also an AKG to the side),
+48 kHz, A = 442 Hz, rated good or deliberately bad. Cello takes used: Margarita's reference
+notes (mf, C2–A4) and Nico's good notes (`cello_margarita_reference`,
+`cello_nico_improvement_recordings`, the Neumann; 133 notes).
+
+**Fetching:** the workspace reaches Zenodo; the zip is 14 GB, so read members by HTTP range
+requests (Python's `zipfile` over a seekable reader that sends `Range` headers). Metadata
+(`sounds.json`, `takes.json`, `packs.json`) and `good-sounds/sound_files/<pack>/<mic>/*.wav`
+go into `~/data/goodsounds/`.
+
+**Licence:** the Zenodo record is ambiguous (its rights field and UPF's 2025 CORA re-release,
+10.34810/DATA2314, say CC BY 4.0; its description says CC BY-NC 4.0). But MTG itself
+published the cello notes used here on Freesound under CC BY 3.0, each sound separately:
+the pack "Cello single notes" (freesound.org/people/MTG/packs/20236, 133 sounds, both
+players' good notes; e.g. good-sounds-id 1961 = freesound 247488, 4595 = 358232), with
+"other cello recordings" (pack 20430, the open strings) and "played badly". The same
+recordings (48 kHz, 24-bit, close Neumann U87) as the Zenodo copies used here. CC BY asks
+only for credit (README). Use the Freesound packs' notes, not other Zenodo-only packs, for
+anything that ships.
+
+**Against Iowa** (reference notes, the held part's middle): level wobble 0.43 dB (Iowa pp /
+mf / ff 2.64 / 2.29 / 0.99), almost no vibrato; noise floor ~40 dB under the note (a studio);
+the same performance on two mics differs by more than the ±3 dB radiation tolerance above
+1.3 kHz (AKG to the side re the close Neumann: −2.6 dB at 4 kHz, −7.8 at 8 kHz, interquartile
+range across notes 4.6–6.9 dB).
+
+**The dull middle.** `radiation_target.py` (now `--goodsounds DIR cello`), the Modelled
+output's residual per half octave (recording − synth, re 0.5–3 kHz):
+
+| | 100 | 141 | 200 | 283 | 400 | 566 | 800 | 1131 | 1600 | 2263 | 3200 | 4525 | 6400 Hz |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Iowa, main | −2.7 | −3.3 | −3.1 | −2.9 | −1.6 | −1.4 | −1.2 | +3.1 | −0.8 | +1.9 | +0.6 | +0.4 | −3.2 |
+| Good-sounds, main | −5.8 | −6.7 | −7.4 | −5.6 | −4.4 | −2.7 | −2.8 | −0.4 | −1.7 | +2.1 | +0.9 | −2.0 | −2.2 |
+| Iowa, now | +1.4 | +2.2 | +1.2 | +1.1 | +1.9 | +1.5 | −0.6 | +2.6 | −1.1 | +1.5 | +0.1 | +0.1 | −3.5 |
+| Good-sounds, now | −1.1 | −2.0 | −3.4 | −1.8 | −0.2 | −0.1 | −2.2 | −0.9 | −1.6 | +1.8 | +0.6 | −2.3 | −2.6 |
+
+Both cellos had less 100–450 Hz than the synth re the mid band (Iowa 3 dB, Good-sounds
+5–7). `tools/shift_target.py` moved the target by their mean, octave-smoothed, below 1 kHz
+(−5.1 / −4.8 / −3.3 / −2.3 / −0.7 dB at 100 / 200 / 400 / 566 / 800 Hz). Held notes'
+partials 4–15 re the note (`attack_sustain.py --goodsounds`): C3–B3 −5.6 / −7.9 dB → −1.8 /
+−3.8, C4–B4 −7.3 / −5.0 → −4.5 / −2.2. The calibration matches power, which the low-mids
+dominate, so the cello came out 2.4 LU quieter; `radiationGain` 1.21 → 1.60 puts it back
+(EBU R128 within 0.2 LU on four phrases). `room_power.py --instrument cello` refitted
+(Room / Chamber / Hall 0.191 / 0.200 / 0.226 → 0.231 / 0.247 / 0.288); the shared room
+within 0.11 dB.
+
+**The buzz (C3–F#3)**, against Good-sounds: the treble's crest above 1 kHz 9.8 dB on main,
+8.8 now, the cellists' 9.4 (smoothShare 0.1 had already closed it); partials 16–40 re 1–8
+−30.0 / −25.5 dB (main / now), theirs −26.4; how uneven the partials are (the sd of h1–40
+round a 7-harmonic running median) 5.5 / 5.4 dB, Good-sounds 5.0, Iowa 4.1. None of these is
+off any more; the low-mid excess was the one measure that was. For the owner's ears.
+
+**Attacks slow to speak.** `attack_sustain.py --goodsounds` (synth − recording, median by
+register; rise = within 3 dB of the held level, rise_hf the same above 2 kHz; the cellists'
+own in brackets):
+
+| | rise | rise_hf | early | scratch / >2 kHz |
+|---|---|---|---|---|
+| main C2–F#2 | +94 (72) | 0 (6) | −3.5 | +1.2 / +2.3 |
+| main G2–B2 | +58 (124) | +184 (23) | −0.9 | +0.6 / +4.7 |
+| main C3–B3 | +31 (123) | +84 (41) | −1.5 | −11.0 / −5.2 |
+| main C4–B4 | +8 (148) | +8 (116) | −0.6 | −12.0 / −9.6 |
+| Attack Swell 0.4 C3–B3 | −47 | −13 | +1.3 | −4.8 / −0.7 |
+| Bite 0.7 C3–B3 | +44 | +90 | −1.3 | −5.9 / −4.0 |
+| now C2–F#2 | +42 | −3 | −1.1 | +5.7 / +2.4 |
+| now G2–B2 | −9 | +75 | +2.0 | +3.4 / +5.1 |
+| now C3–B3 | −23 | +36 | +1.1 | −7.5 / −0.6 |
+| now C4–B4 | −22 | +44 | +1.5 | −11.3 / −9.0 |
+
+The swell held the treble back: a note starting quieter starts duller. The cello's swell
+depths are now 2/3 of what they were (as Attack Swell 0.5 would give; the control stays
+shared by the four instruments). Bite hardly moves it. The C3–C4 starts stay cleaner than
+these cellists' (bigcat's and Iowa's are cleaner than the synth's: the three disagree, so
+the onsets were left).
+
+Every violin, viola and bass render is bit-identical; the cello's change.
+
+**Only open licences** (the owner: no non-commercial strings, even with no commercial plans).
+The two other cellos: Iowa (free of restrictions) and Karoryfer × bigcat (CC0). Main's
+Modelled output against bigcat (`radiation_target.py --bigcat ~/data/bigcat`): 100 / 141 /
+200 / 283 / 400 / 566 / 800 Hz −14.4 / −18.7 / −19.6 / −18.0 / −5.1 / −11.8 / −2.6 dB, but on
+4-12 harmonics a band, swinging −7 to −29 dB band to band: bigcat's close mic takes little
+low end, too unsteady to fit a low-mid balance. It and Iowa bracket the shift (Iowa alone
+−3, bigcat far more). On attacks the three disagree: against Iowa's and bigcat's players
+main's treble already arrived as early or earlier (the swell change rests on Good-sounds
+and the owner's ear). So the fit stays on Iowa and the Good-sounds cellists, whose notes
+are MTG's CC BY 3.0 Freesound release (above).
 
 ## Sul ponticello (`tools/ponticello.py`)
 
@@ -594,7 +1048,7 @@ instrument-research's sul ponticello companion (`sul_ponticello.md`, "pont doc")
 measured two recordings and a robot-bowed string; `tools/ponticello.py
 --poppy / --goodsounds` measures the synth with the same maths, and
 `tools/mdw_window.py` replays the robot's points on the model's string. This is
-Phase 12's baseline (docs/PLAN.md); no sound changed.
+Phase 12's baseline (docs/HISTORY.md "Phase 12"); no sound changed.
 
 **Violin at pp** (`--poppy`; dynamics 0.24, velocity sensitivity off; the 12
 sounding pitches of Poppy Crum's pairs, notes 72-83), sul pont − normal, mean
@@ -1146,565 +1600,3 @@ keeps the nut force for another try (e.g. matched pairs of bridge and nut events
    force landing over 8 ms) and dressed by recorded onsets, so how clean they sound may already be
    right; listen first.
 3. Parts 7–8 (to 12 N) for the window's ceiling, where the model gives up too early.
-
-## Techniques
-
-- **Measure through the synth, not only the labs.** The harmonics were in
-  tune in a lab with fixed bow settings but 40 cents flat in the synth,
-  because the performer's force and β were wrong for a touched string. Labs
-  isolate; the render is the truth.
-- **A/B against the base build.** Build `origin/main` in a worktree and render
-  the same scenario with both:
-  ```
-  git worktree add -f /tmp/base origin/main && cd /tmp/base && rm -rf synthkit \
-    && ln -s ~/string-model/synthkit synthkit && cmake -S . -B build -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release && cmake --build build --target stringmodel_render
-  ```
-  `cmp` of the two WAVs proves a "default unchanged" claim (body controls).
-  Move the base to the current `main` before each comparison (`git -C
-  /tmp/base checkout -f <sha> && git -C /tmp/base submodule update`, then
-  rebuild): a stale base once mixed an older PR's change into an A/B.
-  `perceptual.py --compare base.json new.json` then shows where a change
-  lands, per dynamic (`--by-note` per note name).
-- **Long runs:** `calibrate_force.py` takes ~25 min and an environment
-  restart kills foreground and background jobs alike. Run it with `nohup …
-  > file &` on a frozen copy of the lab (`cp build/instrument_lab /tmp/…`,
-  so rebuilding doesn't change it mid-run) and poll the file.
-- **Separate the mechanism from the amount.** When a change has a side
-  effect, apply the new mechanism with the old numbers. Example: in-tune open
-  strings came out 1–2 dB quieter. With the new mechanism and the old amounts
-  the level matched `main`; with body coupling off both matched. So the cause
-  was coincident partials of in-tune open strings interacting through the
-  bridge, a consistent physical result (scenario floor adjusted, with a note).
-- **Bisect through scenario parameters.** A scenario's `params` apply to both
-  the browser and the native render, so switching features off one at a time
-  in the scenario finds which one moves a browser/native difference.
-- **Pitch measurement.** Median of zero-padded FFT peaks near harmonics 1–3
-  (`tools/evalkit.py`). Avoid windows with an automatic bow change: it shows
-  as a 20 ms, +35 cent blip (the labs make them; the synth's bow never runs out). Open
-  strings get no vibrato: test vibrato on stopped notes. Since the left-hand
-  PR, slow D4/A4/E5 are stopped on the string below by default: tests of
-  open strings set `finger.avoidOpen` 0 (`open_strings.py` does; the labs
-  turn it off unless `LAB_AVOIDOPEN=1`).
-- **Level per region:** long-term spectra (Welch) per band, against a
-  reference render.
-- **Recordings as ground truth, with care.** The VSCO pizzicato tails decay
-  at a near-uniform 25–35 dB/s: that's partly their room, so the synth is
-  measured with its own room on. Fit with a single score over several
-  measures and notes, not one number.
-- **Before/after clips for the owner.** Render the same passage both ways,
-  convert with `ffmpeg -b:a 192k`, and send both; say what to listen for.
-  The owner judges by ear on the PR's Pages preview.
-
-## Lessons
-
-- **Bowing is chaotic.** Last-digit differences grow on long or unstable
-  passages:
-  - browser vs native, whose maths libraries differ (`pow`, `exp`, `sin`):
-    an 8 s held note ends −9 dB apart; the legato scale drifted from −71 to
-    −34 dB as unrelated habits moved its slurred notes. CI compares
-    `tests/chord.json`, noted in `ci.yml`;
-  - host block size, before parameters were smoothed on the performer's own
-    clock (`smoothing(0)`);
-  - any A/B: judge over several notes, strings and dynamics (medians, grids),
-    not one note; keep margins on test expectations.
-- **Model what players do, not what they say** (player doc §4). The
-  "crescendo shouldn't speed up the bow" rule is pedagogy; Demoucron measured
-  bow speed rising 10 → 50 cm/s, so it wasn't adopted. Likewise brightness
-  near the bridge comes from the extra force, not the position.
-- **When a paper's constants aren't available, tune by a measurable
-  criterion and tag it [T].** The enhanced friction's h(u) was chosen by
-  attack quality on Guettler grids, then checked against the Schelleng map
-  and the force calibration.
-- **Watch what a rule does to the next note.** The first "bowing to the
-  meter" re-took pickups to the tip and forced the downbeat down-bow with 20%
-  of the bow left: it ran out mid-note and rebowed (an extra note). A
-  harness that logs mid-note reversals (`bowing_lab`) catches this.
-- **Check a model's limits against the research, not only against itself.**
-  The bass's contact-point limits were fitted to windows the full Rosin Noise
-  had shrunk; the stick test then passed every row. A window at the players'
-  contact point against the research's scaled figure would have caught it
-  ("Period doubling and slip regularity").
-- **A listening scale needs a reference and one meaning.** Rough, buzzy and
-  real pull apart; rate them separately, hide a real recording among the
-  clips, and repeat one clip to see how steady the ratings are.
-- **Allowances should apply only where they're true.** The open-string
-  flattening allowance applied to every open string, so it had to stay at 60%
-  to keep unbowed strings ringing in sympathy. Applied only while bowed, it
-  can be full.
-- **Benchmark Release builds.** The CLAUDE.md browser command once had no
-  build type: the local page was -O0, and its "1.8× realtime" was wrong
-  (CI was optimised all along).
-- **Recalibrate after spectral changes.** The enhanced friction darkened the
-  string 2–4 dB above 4.5 kHz; re-running the radiation pipeline
-  (`radiation_target.py` → `radiation_measured.csv` → `combine_target.py` →
-  `gen_radiation.py`, MODEL.md "Output") restored the residual.
-- **Plugins:** Linux pluginval once segfaulted in "Fuzz parameters"; it
-  didn't reproduce locally (CI's seed, six others, and an ASan/UBSan build
-  were all clean) and passed on re-run. Build sanitizer plugins with `-j 2`
-  (the compiler runs out of memory otherwise).
-- **"Buzzy" can mean the wrong thing is loud, not that there's noise.** The
-  low notes sounded like too much bow noise, but their noise between
-  harmonics was *below* the recordings'. Two spectral faults did it: a G3
-  fundamental 17 dB too strong under a sawtooth (synth-like), and a top
-  octave that didn't darken at p. Compare per harmonic and per band against
-  the VSCO notes, p and f separately, before reaching for the noise knobs.
-  And check a filter in place: the radiation's own fit hid how much its
-  band-pass skirts leaked below A0 until `radiation_lab` was read relative
-  to the 250 Hz band.
-- **Trust what the owner hears, then find it in the data.** "A ring like
-  beating" in the vibrato turned out to be a steady line at each partial's
-  centre pitch, visible at once in a zoomed long-term spectrum and twice as
-  prominent as in the recordings; measuring the recordings' vibrato showed
-  the cause (their centre wanders). The perceptual score couldn't see it
-  (the sustain is averaged): the tool now reports it as ring.
-- **Matching a number isn't matching the sound.** The first Bow Wander
-  matched the recordings' level wobble (2.28 against 2.26 dB) and improved
-  the perceptual score by 2 points, and the owner heard an unsteady player:
-  the recordings' wobble is mostly their player shaping notes and vibrato
-  through the body, not the bow sagging. Ask what a number is made of before
-  fitting to it, and let the owner's ear overrule the score.
-- **Split a measure before trusting it.** The synth's sustain shimmered half
-  as much as the recordings'. Splitting it showed the bigger gap was bands
-  moving against each other (vibrato through the body's peaks), not the whole
-  note's level (the bow), and that it wasn't noise between harmonics either:
-  the harmonic bands shimmer more. A sharper body did most of it; the bow
-  wander the rest. The common wobble only matched once the wander's spread
-  was doubled: a 0.6–1 s window hides some of a 0.2 s-correlated drift.
-- **Test the whole range.** The stability check stopped at E6; the vibrato
-  tool's B6 caught the wander breaking high notes. (Notes above ~C7 already
-  fail the slip count without it.)
-- **The swell had to pass the physics check as well as the distance.** It
-  lowered the score at once, but counting slips per period through the attack
-  (a C++ harness on `Instrument`) showed pp notes on the G string turning to
-  multiple slipping 100–200 ms in (far from the bridge, light force). Lifting
-  the soft-playing force by the momentary dynamic cured it. Check new gestures
-  on the string, not only on the recordings.
-- **A new rule can open an old path.** Slur Range made "back to the key still
-  held" take a new bow when it was a wide leap; in pizzicato that started a
-  bowed stroke that never lifted (the stress test caught it at −40 dBFS 5 s
-  after release). `main` had the same bug with Legato Slurs off. Run the
-  stress test after any change to the key logic, and find the cause with a
-  replay of its passage into the model (`#define private public`, print the
-  performer's state).
-- **CodeQL** flags `float * float` converted to `double` in the labs: cast
-  one operand first (`static_cast<double>(a) * b`).
-- **Losses per pass are losses per note.** A filter at a termination takes
-  the same fraction on every pass, and a high note makes more passes a
-  second: the stopped notes' treble died in milliseconds instead of ringing
-  ~0.5 s. Specify damping as decay rates per second by frequency and design
-  each note's filters from them (`LossShelf`); `partial_q.py` shows the
-  difference at once. A "small" top low-pass brought the problem straight
-  back.
-- **Less damping raises the minimum bow force** (Schelleng): after the loss
-  shelves, ff on the G string double-slipped at the old 3 N cap. Re-run
-  `calibrate_force.py` after any loss change and expect to move the caps and
-  lifts.
-- **Before adding an effect, check whether the physics already does it and
-  something cancels it.** The string brightened with force after the loss
-  shelves, but the assistant's long-note rule (slow the bow, creep to the
-  bridge) evened p and f out; `force_brightness.py` (string alone) against
-  `brightness_spread.py` (whole synth) found it. Fixing the rule, from
-  Demoucron's data, let the output tilt shrink from 8 to 5 dB.
-- **When the physics is too fragile, fake it outside the loop and say so.**
-  Harmonics need a very light bow; the finger pad's real damping, modelled
-  in the string, stopped them speaking. A low-pass on the output while a
-  string is touched matches the recordings (harmonic_timbre.py 7.0 → 1.8 dB)
-  without touching the bowing. Same reasoning as the brightness tilt.
-- **Compare differences when the references differ.** Philharmonia's mics
-  are much darker than VSCO's, which the radiation follows, so "synth vs
-  Philharmonia" made every note look too bright. "Harmonic minus ordinary
-  note", real against synth, cancels mics and body.
-- **Check that a control does something.** Portamento measured 0–12 ms
-  glides at every setting (string choice never allowed a shift); harmonics
-  were at the right pitch with an ordinary note's timbre. A sweep of the
-  control through its range, measuring what it should change
-  (`portamento_glide.py`), is cheap and should exist for every habit.
-- **The perceptual score has a floor that isn't zero.** At ~38 the synth is
-  as far from the Philharmonia notes as another violin and studio (35.4).
-  Below that, lowering it fits that player, instrument and room; pick work
-  the owner can hear instead (docs/PLAN.md).
-- **Robust to MIDI quirks.** A keyboard the browser saw as two inputs sent
-  every key twice; the synth restarted sautillé strokes on the repeat. A
-  real key can't go down twice, so the performer ignores a held key's
-  repeat within 30 ms; `performer_fuzz doubled` keeps it so. The synth's
-  own routing (model/Keys.h) now does the same before the kit's voices see
-  it, so the page shows one voice per key.
-- **A stuck-note test must check before the next key.** performer_fuzz
-  pressed a key after letting everything go and checked one string was
-  bowed: a new key resets most stuck state, so a stuck bow would have
-  passed. Check the silence first (`key_tests`, `performer_fuzz`).
-- **The instrument and the voices must hear the same keys.** Two listeners
-  that disagree make stuck notes (one hears a press but not its release) or
-  early stops (one hears a release another press still holds). Route every
-  key event once, in one place (Keys), and test the routing on its own.
-- **Check rules, not counts.** "Notes sounding = keys down" is false all
-  the time (slurs, rolled chords, ringing strings), so a check built on it
-  would cry wolf. Rules that hold however the keys are played (Performer::
-  audit, Keys::strayHeld) can be checked constantly: in the tests every
-  millisecond, in the synth while the owner plays. Checked constantly, the
-  existing fuzz found a stuck note it had been passing.
-- **Two listeners have two clocks.** Keys hears an event at the start of a
-  host block, the performer at the event's sample: comparing them mid-block
-  tripped on every release. Compare once the queue has caught up; and test
-  a safety net for false alarms (a build that fails on any trip, through
-  --check and the stress test) before it repairs anything.
-- **A rule can't catch what the synth can't know.** A lost note-off leaves a
-  key that, to the synth, is simply held: no rule breaks. What breaks is
-  physics, later: the same key pressed again while "down". Make that case
-  recover (the re-press ends the old press) and report it, rather than
-  modelling it as something valid (a second, overlapping press), which
-  made the stuck note survive the player's natural fix.
-
-## The bass against the new scale (December 2026)
-
-`tools/perceptual.py --instrument bass` at main 7055a1a (384 Philharmonia notes):
-score 29.1, attack 27.7, early 32.6, sustain 24.1. Two things stood out.
-
-**The release** (not in the score) read +19 to +38 dB in the low band on the E
-and A strings and C2–B2, as if the low notes boomed on after the bow left.
-They don't. Most Philharmonia samples are faded to digital silence within ~0.5 s
-of the release, so the window reads the fade. Against the Iowa singles, whose
-tails are untrimmed, the synth dies as fast as the real bass
-(`tools/release_decay.py`, 31 notes; dB re the held level, 0.1/0.2/0.3/0.5 s
-after the release):
-
-| | below 250 Hz | above 250 Hz |
-|---|---|---|
-| Iowa singles | −11 / −16 / −21 / −25 | −15 / −21 / −25 / −34 |
-| synth | −12 / −17 / −22 / −32 | −19 / −26 / −32 / −44 |
-
-The synth's treble dies a little faster. Not changed.
-
-**The attack**, scored against the held note, is soft and slow from pp to f
-against the Philharmonia: the first 80 ms 5–11 dB under in the mid band, the
-rise 130–245 ms against the recordings' 90–150 (ff: 39 ms against 78, the E's
-raucous start). The Philharmonia is measuring-only, so the swell was checked
-against the three fittable recordings (`attack_sustain.py`, early window re the
-sustain, synth / recording):
-
-| | pp | mf | ff |
-|---|---|---|---|
-| Krutz singles (ff only) | | | A −9.2 / −11.0, D −9.6 / −12.5, G+ −9.7 / −10.3 |
-| Krutz runs (11.6's fit) | A −16.7 / −16.8, D −19.0 / −17.4, G+ −15.8 / −17.7 | A −17.7 / −10.4, D −17.1 / −17.1, G+ −14.9 / −16.3 | within ~3 dB |
-| Wurlitzer runs (pre-2012) | A −16.7 / −13.7, D −19.4 / −12.3, G+ −15.7 / −13.6 | A −18.4 / −10.5, D −17.2 / −18.0, G+ −14.8 / −18.2 | within ~1 dB |
-
-All three agree with the swell within a few dB, and at ff the Krutz singles
-start slightly *softer* than the synth. The Philharmonia player, starting loud
-and fast at every dynamic, is the outlier among the four basses. A pp swell
-3 dB shallower brought the Wurlitzer within 0–3 dB but put the Krutz runs 1–5 dB
-over and made pp starts 3–8 dB scratchier against both (mean error 2.6 → 2.2
-dB): not kept. The swell stays as 11.6 fitted it. Whether the Philharmonia's
-quicker start is the better one to play is an ear question (the attack term
-predicts the owner's ratings best), not one the fittable data can settle.
-
-## Period doubling and slip regularity (December 2026)
-
-The owner heard the violin, viola and bass as rough in their low ranges, the
-bass "as if volume-modulated at 15–25 Hz", and turning Pressure down helped
-without sounding right. None of the perceptual tools had flagged it.
-
-**What it was, on the bass.** The E-string notes' attacks spent 0.3–0.5 s
-period-doubled: half-harmonic energy ((n + ½) f0) as strong as the harmonics,
-a flutter at f0/2 (20.6 Hz on the E, 23 on the F♯). The Iowa basses keep it
-20–40 dB under the harmonics from the first 0.1 s. Two causes, both needed:
-
-- Rosin Noise at 0.12 broke the open E's Helmholtz motion where bassists bow
-  (β ≈ 1/7, bass doc §4): raucous at every force from 1.4 to 16 N at
-  0.1 m/s. At 0.06 the window there is 1.4–5.6 N, as the bass doc's scaled
-  figure (2.8–10.6 N at 0.1 m/s). The same noise gave 9–30 % slip jitter on
-  the held bass E, A and D (`instrument_lab hold`), the viola C at ff and the
-  cello C and F.
-- The bass's contact-point limits (11.2) were fitted to windows measured with
-  that noise, so the E was played at β 0.03 and the 40 N clamp, and its
-  attacks swept through settings with no window.
-
-The fix (Rosin Noise ×0.5 on the E and A, their contact point 0.07 / 0.06 to
-0.15, and a level law on the output because the model's E has no window at a
-fast bow to get louder with: docs/MODEL.md "The double bass") was judged in
-blind listening rounds 4 (velocity 110 and 75; rough / buzzy / real, 0–10):
-
-| | now | Rosin Noise 0.06 only | both | Iowa recording |
-|---|---|---|---|---|
-| loud | 8 / 5 / 4 | 8 / 6 / 4 | 4 / 3 / 7 | 3 / 3 / 8 |
-| medium | 8 / 4 / 4 | 9 / 2 / 3 | 5 / 3 / 6 | 3 / 2 / 8 |
-
-`tools/attack_doubling.py` against the Krutz runs (median per string and
-dynamic, dB; half-harmonics in the worse of 0.1–0.35 / 0.3–0.55 s after the
-onset, recording / main / this change):
-
-| | pp | mf | ff |
-|---|---|---|---|
-| E | −28.3 / −35.5 / −35.6 | −27.1 / **−3.0** / −42.5 | −30.2 / **−1.1** / −35.8 |
-| A | −26.4 / −39.2 / −40.4 | −26.4 / −35.3 / −38.6 | −35.0 / −47.1 / −48.2 |
-
-Period-doubled notes (above −15 dB): 9 of 42 on main, none after. The D and G
-were clean at the full noise (0 of 46) and are unchanged. The cello has none
-(0 of 49 on its C and G) and its numbers don't move with Rosin Noise 0.06 or
-0.03, so it is unchanged too.
-
-`tools/dynamic_range.py` (Krutz runs; synth / recordings, dB): E pp −9.1 / −8.6,
-mf −4.2 / −3.5; A pp −7.7 / −7.8, mf −3.6 / −3.9; ff balance re the G: E +3.0 /
-+3.1, A +1.5 / +1.9 (main: E pp −4.7, mf −0.8, balance +3.9; A pp −1.1, mf
-+0.0, +1.2; the D, unchanged, still has half the recordings' range: pp −4.4 /
-−9.5).
-
-Away from the bridge the string's low end is fuller: the radiation residual
-below 800 Hz was moved by −4.2 dB (data/README.md), after which it is within
-~±3 dB per half octave on both Iowa sets (main: ±2.8). Plucks share the
-radiation, so the bass's pizzicato is 4.2 dB lighter below 800 Hz too.
-`calibrate_force.py --instrument bass`: mean margin 0.35 (main 0.15), every E
-and A cell straddling 0. `open_strings.py --instrument bass`: within 8 cents
-(the E at d 0.85 −7.9, was −0.2).
-
-Still open: every held bass note is ~10 dB more periodic than the Iowa basses'
-(aperiodicity −34 to −43 dB against −25 to −30): their noise between the
-harmonics is more than the friction and Bow Noise make.
-
-**Why the tools missed it.**
-
-- `calibrate_force.py` checks the force law against the model's own window,
-  and that window had been measured with the noise that shrank it: every row
-  passed because the limits had been fitted to it. Nothing compared the window
-  with the research's (the bass doc's 1.4–5.3 N at β 1/7, 5 cm/s).
-- Its stick test counts a note as Helmholtz up to 25 % period-to-period jitter
-  and doesn't look at flattening.
-- `instrument_lab attacks` showed the E never reaching Helmholtz within 0.5 s
-  at d 0.9, but with no recording to judge it against.
-- `perceptual.py` compares averaged ERB spectra: on a 41 Hz note the
-  half-harmonics sit 20 Hz from the harmonics, below its resolution there, and
-  the doubling lasts only the attack. Its time terms smooth at 20 ms.
-- Standard roughness models (ECMA-418-2, Daniel & Weber, via `mosqito`) on
-  held notes put the synth's low notes level with the recordings: they are
-  fitted to steady amplitude-modulated tones.
-
-**The listening rounds that found it** (private pages, not in the repo): one
-knockout per clip (each candidate mechanism removed in turn) and a Pressure
-ladder; then separate rough / buzzy / real scales with a real recording hidden
-on each page. A single "rough" scale without a reference didn't work: the
-owner read it as "toward most real" at first, and the smoothest clips were
-often the least real ("buzzy instead of rough"). With the hidden recording the
-violin's G string and the viola's C string rated at or above the Iowa and VSCO
-recordings (violin 5/1/7 vs 4/1/7; viola 4/2/8 vs 7/5/6) and the bass clearly
-below (7/3/5 vs 3/2/9), which pointed at the bass. On shared pitches the synth's
-cello (C3–F3) rated buzzier than the real cello (6 vs 2): its harmonics 16–40
-are 7.6 dB stronger there. Not yet looked at.
-
-## The cello's buzz (December 2026)
-
-On shared pitches the owner rated the synth's cello on C3–F3 buzzier than the
-Iowa cello (round 4: buzzy 6 against 2). Round 5 tested two suspects, a held
-tone that repeats too exactly (a 5 % bow-force wobble, KB §3.5) and a treble
-3–8 dB brighter than the Iowa cello (Brilliance −4 dB): the owner heard no
-difference between any of them (buzzy 6 throughout). The bigcat cello is
-brighter than the synth, so brightness was the two recordings' disagreement,
-not the synth's error.
-
-The two cellos agree on the treble's shape: a sharp click per period in the
-synth, a burst in both recordings. Crest above 1 kHz (dB, median; recording /
-smoothShare 0.4 / 0.2 / 0.1):
-
-| | C2–B2 | C3–B3 | C4–B4 |
-|---|---|---|---|
-| Iowa | 10.0 / 14.9 / 12.9 / 10.9 | 9.2 / 12.2 / 10.7 / 10.0 | 7.7 / 10.7 / 9.5 / 8.9 |
-| bigcat | 10.9 / 15.6 / 13.9 / 12.3 | 8.5 / 13.5 / 12.1 / 10.5 | 8.0 / 10.0 / 9.0 / 8.2 |
-
-Round 6 (rough / buzzy / real; both cellos hidden among the clips):
-
-| | now (0.4) | 0.2 | 0.1 | Iowa | bigcat |
-|---|---|---|---|---|---|
-| C3 E♭3 F♯3 A3 | 4 / 6 / 5 | 4 / 6 / 5 | **4 / 3 / 7** | 6 / 4 / 6 | 7 / 7 / 5 |
-| C2 E♭2 F♯2 A2 | 5 / 6 / 5 | 5 / 6 / 5 | 5 / 6 / 4 | 7 / 4 / 6 | 6 / 4 / 6 |
-
-So smoothShare 0.1 (as the bass's in 11.6). The C string's notes didn't move
-and both recordings beat every version there: still open. The owner finds
-neither recorded cello convincing as "real"; they serve as references for
-buzz and roughness, not for realism.
-
-Costs: `radiation_target.py --iowa` worst half octave −5.5 dB (main −4.4; the
-bands at 70–400 Hz ~1 dB lower); `radiation_lab directivity` spread across
-played notes at 2 / 4 kHz 6.0 / 5.6 dB (5.0 / 4.8), the KB's cello 1.2–3.2;
-a wider treble stereo (`radiation_lab`: L/R difference above 4 kHz 6–7.5 dB,
-was 2–4).
-
-## Unsteady takes (December 2026, `tools/take_quality.py`)
-
-The owner heard Iowa takes drift in pitch, slip, and wander between ponticello and tasto.
-`take_quality.py` measures each take's held part (pitch tracked, 20 ms frames): its pitch re
-the label, drift (the pitch smoothed over 250 ms, max − min), wobble, glitches (sudden level
-drops or 2–8 kHz bursts) and wander (sd of the treble tilt, 2–6 kHz re 0.2–1 kHz). A take is
-flagged at |pitch| > 60 cents, drift > 25 cents, glitch > 1/s or wander > 3 dB.
-
-| source | takes | drift median / p90 (cents) | wander median / p90 (dB) | flagged |
-|---|---|---|---|---|
-| bigcat cello (curated) | 136 | 5.3 / 13.0 | 1.4 / 2.3 | 6 % |
-| Iowa cello | 201 | 10.4 / 22.6 | 1.5 / 2.6 | 11 % |
-| Iowa viola 2012 / pre-2012 | 83 / 135 | 8.4 / 16.6, 5.1 / 17.6 | 1.1 / 2.4, 0.9 / 2.1 | 13 % / 9 % |
-| Iowa bass 2012 / runs | 100 / 273 | 7.8 / 22.1, 10.3 / 24.4 | 1.8 / 2.9 | 16 % / 21 % |
-
-The synth's own wander is ~0.3 dB: far steadier than any recording (a performer's habit
-still to model). The Iowa players drift about twice as much as bigcat's; their tone colour
-wanders no more once a note is cut where its bow comes off (the treble falls first: the
-first version, cutting on level alone, read 3.3 dB and flagged 69 % of the Iowa cello).
-
-What it changed:
-- `tools/iowa.py`: a 2012 bass single is labelled by its held pitch, not its first frames
-  (an attack settling a semitone above where it starts was named low: sulA.A2 read as G2,
-  sulA.Ab3 as F#3; 12 of 100 notes moved).
-- `bow_noise.py --screen` (with `--rows` to reuse a run's measurements) and
-  `make_onsets_iowa.py --screen` skip flagged takes. Refitted from screened takes: the noise
-  tables' audible cells (above −60 dB) moved by a median of −0.3 to −0.4 dB (cello, viola,
-  bass; at most 2.2, 4.0 and 10.6 dB, the last the bass G's soft 125 Hz band, −68 → −57); the
-  viola onsets changed five clips (C#6–Bb6 on the A string), the per-string onset levels
-  unchanged (`onset_level.py`). Renders change 41–58 dB under the signal: the fits were
-  already robust (medians over many takes, harmonics tracked along the drifting pitch).
-  The violin bit-identical.
-
-Lesson: unsteady references mostly cost in listening, not in fits made of medians. Prefer
-curated takes (bigcat, VSCO, Philharmonia for measuring) as the sound to aim at; keep Iowa
-for what only an anechoic recording gives (the body, plucks' decays), screened.
-
-## The bass E at a fast bow (December 2026)
-
-The E had no Helmholtz window at a fast bow (string_lab, beta 0.09: multiple
-slipping at 0.25-0.3 m/s up to 80 N), so its bow was capped at 0.12 m/s and the
-bass played the violin's dynamics law near the bridge, its range made up by an
-output level law. Measured, base (`main`) → this:
-
-- string_lab, the E alone at beta 0.09, 0.3 m/s: enhanced friction (the synth's)
-  multiple slipping up to 80 N, Helmholtz at 115 N; the classic curve Helmholtz
-  at 29-40 N with a slip fraction of 0.087-0.090 (= beta); the thermal model
-  runs away (T 40-52 K, continuous slip). Contact 35-55 K, past the enhanced
-  model's 30 K drop: the slip drop h(u) alone separates sticking from sliding.
-- What else was tried (all string_lab and calibrate_force.py): a contact radius
-  growing with the string's diameter (x1.93 on the E: fast window 20-40 N, but
-  pp gone on most strings); a rosin softening at 50 K (fast window 8-28 N, pp
-  slip jitter 0.15 → 0.25-0.34, raucous); a thicker rosin layer (no change);
-  speed-dependent cooling x4-8 (works, but no physical basis). hFloor 0.6: the
-  fast window at 27-60 N in string_lab (beta 0.09), 2-14 N up at beta 0.11-0.2
-  in the coupled instrument; slow windows a little wider.
-- The bass's own law (bass doc §6.5): velocities 45 / 80 / 110 → v_b 0.11 /
-  0.16 / 0.22 m/s, beta ~0.15 / 0.13 / 0.11.
-- `calibrate_force.py --instrument bass`: mean margin 0.35 → 0.57 over all
-  cells; d 0.3-0.9 every cell straddles 0 (base: five misses, the D at mf and
-  ff); d 0 five one-step misses (base three).
-- `dynamic_range.py` (Krutz runs, synth / recordings): pp re ff E −9.1 → −9.0
-  (−8.6), A −7.7 → −8.9 (−7.8), D −4.4 → −7.8 (−9.5), G −5.7 → −9.0 (−9.8);
-  mf re ff −0.4 to −4.2 → −4.1 to −4.2 (−2.2 to −3.9); ff balance re the G E
-  +3.0 → +2.9 (+3.1), A +1.5 → +1.9 (+1.9), D +0.7 → +1.1 (+1.0). ff as loud as
-  before (levelTrimDb +4.2 dB on all strings; pizzicato untouched).
-- `brightness_spread.py --instrument bass`: f − p at 2-4 / 4-8 kHz −0.1 / 0.0 →
-  +1.1 / +1.7 dB (recordings +1.3 / +1.4; tiltDb 1 → 0.5); below 0.5 kHz +0.1 /
-  −0.1 → −2.1 / −1.3 (−0.5 / −0.3).
-- `attack_doubling.py`: no period-doubled attack (0 of 42, as before); every
-  cell still more periodic than the recordings, by a little less.
-- Pitch under the bow (Intonation Style 0, no vibrato): the E flattens ~10
-  cents less; allowances refitted (open 26/22/17/14 → 15/12/14/11, stopped E
-  14 → 4, A 4.5 → 3, D 3 → 2): every note within −6 to +7.5 cents (base −4 to
-  +8).
-- `radiation_target.py --iowa` (2012 singles), half-octave residual: within ±3
-  dB but 450-640 Hz (+3.1, was +1.0); 40-57 Hz −6.6 → −5.0.
-- `bow_noise.py --instrument bass`: synth − recordings median −0.1 → +1.3 dB
-  (1-2 kHz +5): bowNoiseTrimDb 25 → 23.7.
-- The violin, cello and viola renders bit-identical; key_tests, performer_fuzz
-  (bass, single and doubled), the stress test pass.
-
-Lesson: a friction law's guessed constant can masquerade as a physical limit.
-The research's own Schelleng table (scaled from a cello D with the cello's
-bridge resistance) predicted a narrow E window, and the model agreed, so the
-missing window looked like physics; the classic curve showed the string could
-hold Helmholtz there, which pointed at the friction.
-
-## Good-sounds: the cello (December 2026)
-
-The owner found the Iowa players' tone wandering without purpose and their attacks not useful
-on their own, and the cello less pleasing than the violin: a dull middle register, buzz on
-C3–F3 (as rated before), attacks slow to speak. Good-sounds (MTG, Universitat Pompeu Fabra;
-Zenodo 4588740; `tools/goodsounds.py`) is a third cello reference: single notes by
-professional teachers in the UPF/Phonos studio, close Neumann (some also an AKG to the side),
-48 kHz, A = 442 Hz, rated good or deliberately bad. Cello takes used: Margarita's reference
-notes (mf, C2–A4) and Nico's good notes (`cello_margarita_reference`,
-`cello_nico_improvement_recordings`, the Neumann; 133 notes).
-
-**Fetching:** the workspace reaches Zenodo; the zip is 14 GB, so read members by HTTP range
-requests (Python's `zipfile` over a seekable reader that sends `Range` headers). Metadata
-(`sounds.json`, `takes.json`, `packs.json`) and `good-sounds/sound_files/<pack>/<mic>/*.wav`
-go into `~/data/goodsounds/`.
-
-**Licence:** the Zenodo record is ambiguous (its rights field and UPF's 2025 CORA re-release,
-10.34810/DATA2314, say CC BY 4.0; its description says CC BY-NC 4.0). But MTG itself
-published the cello notes used here on Freesound under CC BY 3.0, each sound separately:
-the pack "Cello single notes" (freesound.org/people/MTG/packs/20236, 133 sounds, both
-players' good notes; e.g. good-sounds-id 1961 = freesound 247488, 4595 = 358232), with
-"other cello recordings" (pack 20430, the open strings) and "played badly". The same
-recordings (48 kHz, 24-bit, close Neumann U87) as the Zenodo copies used here. CC BY asks
-only for credit (README). Use the Freesound packs' notes, not other Zenodo-only packs, for
-anything that ships.
-
-**Against Iowa** (reference notes, the held part's middle): level wobble 0.43 dB (Iowa pp /
-mf / ff 2.64 / 2.29 / 0.99), almost no vibrato; noise floor ~40 dB under the note (a studio);
-the same performance on two mics differs by more than the ±3 dB radiation tolerance above
-1.3 kHz (AKG to the side re the close Neumann: −2.6 dB at 4 kHz, −7.8 at 8 kHz, interquartile
-range across notes 4.6–6.9 dB).
-
-**The dull middle.** `radiation_target.py` (now `--goodsounds DIR cello`), the Modelled
-output's residual per half octave (recording − synth, re 0.5–3 kHz):
-
-| | 100 | 141 | 200 | 283 | 400 | 566 | 800 | 1131 | 1600 | 2263 | 3200 | 4525 | 6400 Hz |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Iowa, main | −2.7 | −3.3 | −3.1 | −2.9 | −1.6 | −1.4 | −1.2 | +3.1 | −0.8 | +1.9 | +0.6 | +0.4 | −3.2 |
-| Good-sounds, main | −5.8 | −6.7 | −7.4 | −5.6 | −4.4 | −2.7 | −2.8 | −0.4 | −1.7 | +2.1 | +0.9 | −2.0 | −2.2 |
-| Iowa, now | +1.4 | +2.2 | +1.2 | +1.1 | +1.9 | +1.5 | −0.6 | +2.6 | −1.1 | +1.5 | +0.1 | +0.1 | −3.5 |
-| Good-sounds, now | −1.1 | −2.0 | −3.4 | −1.8 | −0.2 | −0.1 | −2.2 | −0.9 | −1.6 | +1.8 | +0.6 | −2.3 | −2.6 |
-
-Both cellos had less 100–450 Hz than the synth re the mid band (Iowa 3 dB, Good-sounds
-5–7). `tools/shift_target.py` moved the target by their mean, octave-smoothed, below 1 kHz
-(−5.1 / −4.8 / −3.3 / −2.3 / −0.7 dB at 100 / 200 / 400 / 566 / 800 Hz). Held notes'
-partials 4–15 re the note (`attack_sustain.py --goodsounds`): C3–B3 −5.6 / −7.9 dB → −1.8 /
-−3.8, C4–B4 −7.3 / −5.0 → −4.5 / −2.2. The calibration matches power, which the low-mids
-dominate, so the cello came out 2.4 LU quieter; `radiationGain` 1.21 → 1.60 puts it back
-(EBU R128 within 0.2 LU on four phrases). `room_power.py --instrument cello` refitted
-(Room / Chamber / Hall 0.191 / 0.200 / 0.226 → 0.231 / 0.247 / 0.288); the shared room
-within 0.11 dB.
-
-**The buzz (C3–F#3)**, against Good-sounds: the treble's crest above 1 kHz 9.8 dB on main,
-8.8 now, the cellists' 9.4 (smoothShare 0.1 had already closed it); partials 16–40 re 1–8
-−30.0 / −25.5 dB (main / now), theirs −26.4; how uneven the partials are (the sd of h1–40
-round a 7-harmonic running median) 5.5 / 5.4 dB, Good-sounds 5.0, Iowa 4.1. None of these is
-off any more; the low-mid excess was the one measure that was. For the owner's ears.
-
-**Attacks slow to speak.** `attack_sustain.py --goodsounds` (synth − recording, median by
-register; rise = within 3 dB of the held level, rise_hf the same above 2 kHz; the cellists'
-own in brackets):
-
-| | rise | rise_hf | early | scratch / >2 kHz |
-|---|---|---|---|---|
-| main C2–F#2 | +94 (72) | 0 (6) | −3.5 | +1.2 / +2.3 |
-| main G2–B2 | +58 (124) | +184 (23) | −0.9 | +0.6 / +4.7 |
-| main C3–B3 | +31 (123) | +84 (41) | −1.5 | −11.0 / −5.2 |
-| main C4–B4 | +8 (148) | +8 (116) | −0.6 | −12.0 / −9.6 |
-| Attack Swell 0.4 C3–B3 | −47 | −13 | +1.3 | −4.8 / −0.7 |
-| Bite 0.7 C3–B3 | +44 | +90 | −1.3 | −5.9 / −4.0 |
-| now C2–F#2 | +42 | −3 | −1.1 | +5.7 / +2.4 |
-| now G2–B2 | −9 | +75 | +2.0 | +3.4 / +5.1 |
-| now C3–B3 | −23 | +36 | +1.1 | −7.5 / −0.6 |
-| now C4–B4 | −22 | +44 | +1.5 | −11.3 / −9.0 |
-
-The swell held the treble back: a note starting quieter starts duller. The cello's swell
-depths are now 2/3 of what they were (as Attack Swell 0.5 would give; the control stays
-shared by the four instruments). Bite hardly moves it. The C3–C4 starts stay cleaner than
-these cellists' (bigcat's and Iowa's are cleaner than the synth's: the three disagree, so
-the onsets were left).
-
-Every violin, viola and bass render is bit-identical; the cello's change.
-
-**Only open licences** (the owner: no non-commercial strings, even with no commercial plans).
-The two other cellos: Iowa (free of restrictions) and Karoryfer × bigcat (CC0). Main's
-Modelled output against bigcat (`radiation_target.py --bigcat ~/data/bigcat`): 100 / 141 /
-200 / 283 / 400 / 566 / 800 Hz −14.4 / −18.7 / −19.6 / −18.0 / −5.1 / −11.8 / −2.6 dB, but on
-4-12 harmonics a band, swinging −7 to −29 dB band to band: bigcat's close mic takes little
-low end, too unsteady to fit a low-mid balance. It and Iowa bracket the shift (Iowa alone
-−3, bigcat far more). On attacks the three disagree: against Iowa's and bigcat's players
-main's treble already arrived as early or earlier (the swell change rests on Good-sounds
-and the owner's ear). So the fit stays on Iowa and the Good-sounds cellists, whose notes
-are MTG's CC BY 3.0 Freesound release (above).

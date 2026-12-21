@@ -53,7 +53,7 @@ cmake -S . -B build -G Ninja && cmake --build build   # Release by default (-DCM
 python3 synthkit/tools/stress.py build/stringmodel_render 300 --tail 5   # random playing: every note must stop (API.md §10); plucked open strings ring > 3 s
 cmake -S . -B build-strict -G Ninja -DSM_KEYCHECK_STRICT=ON && cmake --build build-strict --target stringmodel_render   # the key check aborts on any break (test builds only)
 python3 synthkit/tools/stress.py build-strict/stringmodel_render 40 --tail 5   # stress with the key check as a tripwire (CI; the cello: --tail 8 instrument=1)
-python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --multi multis/duo.json room.mix=0   # a multi (CI: duo and octaves)
+python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --multi multis/duo.json room.mix=0   # a multi (CI: duo, octaves, trio)
 
 # the model, offline (docs/MODEL.md)
 ./build/string_lab sweep 1 62 0.13                 # Schelleng map, open D
@@ -166,8 +166,13 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
 
 ## This synth
 
-- Read `docs/MODEL.md` before changing the model and `docs/PLAN.md` for the
-  phases. Physics claims come from 10d6/instrument-research's KB (cite §).
+- Read `docs/MODEL.md` before changing the model, `docs/PLAN.md` for the
+  standing decisions, the owner's open questions and the backlog, and
+  `docs/HISTORY.md` for what each PR did, what was tried and dropped, and
+  the lessons (read them before a model change). Physics claims come from
+  10d6/instrument-research's KB (cite §). Keep the docs in their lanes: a PR
+  adds its line to HISTORY.md's timeline, moves anything it settles out of
+  PLAN.md, and puts measurements in EVALUATION.md.
 - `model/` stays free of synthkit (plain C++20) so the labs can test it.
 - The instrument runs in `processGlobal`; the kit's voices are silent key
   trackers. Don't move sound into voices: the strings will share a bridge.
@@ -210,9 +215,9 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   `e.keyswitch`, never the note number (the voice strip's Transpose and Scale
   move other keys before `processEvents`). A re-press under a Scale isn't
   reported (two keys snapped onto one note retrigger it).
-- **Phase 9 (multis)** follows docs/PLAN-multi.md, PR M1 to M6 (measured
-  costs there: each part is a whole instrument, so idle parts must sleep
-  before multis go on).
+- **Phase 9 (multis)** is done (docs/HISTORY.md "Phase 9" has the measured
+  costs: each part is a whole instrument, so idle parts sleep). The factory
+  multis are Duo, Octaves and String Trio; the owner wants no more for now.
 - **Multis are on** (docs/MODEL.md "Voices"): each voice is a whole
   instrument. A zone's gain is plain volume on the output (`noteGain`),
   never the bow. New presets need a `"zone"` (violin [55, 103], cello
@@ -266,7 +271,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
 - The performer's player habits (Intonation Style, Vibrato Shaping, Metric
   Emphasis, Portamento) follow instrument-research's
   `player_technique_and_responsiveness.md` (cite §). Model what players
-  measurably do, not what they say (docs/EVALUATION.md "Lessons").
+  measurably do, not what they say (docs/HISTORY.md "Lessons").
 - **Speed** (docs/MODEL.md "Speed"): the body's and bridge's mode banks use
   `F4` (`model/Simd.h`) so they vectorise on every compiler; keep each sum's
   order when touching them, and check a speed change is bit-identical
@@ -279,19 +284,19 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   renders are noisy in the workspace (2 cores): take the best of several runs.
 - Bowing is chaotic: judge changes over several notes/strings/dynamics,
   A/B against a base build in a worktree (at the current `main`), and keep
-  margins in test expectations. docs/EVALUATION.md has the techniques and
-  the lessons; read its Lessons before a model change.
+  margins in test expectations. docs/EVALUATION.md has the techniques,
+  docs/HISTORY.md the lessons; read them before a model change.
 - **Data outside the repo** (never commit it): the Philharmonia violin WAVs
   (the owner's zip, decoded to e.g. `~/data/phil/wav`; the tools take
   `--data`), VSCO-2-CE (`fetch_vsco.sh` from instrument-research: Arco Vib,
   Pizz and Trem for the solo violin), the KB (clone 10d6/instrument-research
   next to this repo). A fresh session has none of it: fetch VSCO, ask the
-  owner for the Philharmonia zip.
-- **Phase 8 (cello)** follows docs/PLAN.md "Phase 8: the cello": seven PRs,
-  the recordings, the decisions, and the violin-specific constants still
-  hard-coded. Each instrument is an `InstrumentDef` (`model/defs/`); the
-  synth prepares them all and switches without allocating. A change meant
-  for one instrument must leave the other's renders unchanged: compare
+  owner for the Philharmonia zip. docs/EVALUATION.md "The recordings" has
+  every set's licence and what it may be used for.
+- **Phase 8 (cello)** is done (docs/HISTORY.md "Phase 8"; the constants
+  still shared by every instrument are in docs/PLAN.md). Each instrument is
+  an `InstrumentDef` (`model/defs/`); the synth prepares them all and
+  switches without allocating. A change meant for one instrument must leave the other's renders unchanged: compare
   `--check` renders' hashes with a base build (8.1 kept the violin
   bit-identical). On the cello, check the bowing window with
   `tools/calibrate_force.py --instrument cello` (the stick test; a
@@ -299,20 +304,21 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   the wolf with `tools/wolf_check.py`. The cello's companion research is
   instrument-research `docs/cello_modelling_data.md`. The mdw Vienna
   (Zenodo) datasets were on hold for Phase 8 and are cleared since Phase 12.
-- **Phase 10 (viola)** follows docs/PLAN.md "Phase 10: the viola": six
-  PRs, starting from the violin (the viola's A, D, G carry the violin's
-  impedances; only the C is heavier). Companion research: instrument-research
+- **Phase 10 (viola)** is done (docs/HISTORY.md "Phase 10"), built from
+  the violin (the viola's A, D, G carry the violin's impedances; only the C
+  is heavier). Companion research: instrument-research
   `docs/bowed_strings/viola_modelling_data.md` ("viola doc"). Labs and tools
   take `SM_INSTRUMENT=viola` / `--instrument viola` (`tools/evalkit.py`
   `instrument_arg`). The violin and cello stay bit-identical.
-- **Phase 11 (double bass)** follows docs/PLAN.md "Phase 11: the double
-  bass": seven PRs, starting from the cello. Companion research:
+- **Phase 11 (double bass)** is done through 11.6b and #73
+  (docs/HISTORY.md "Phase 11"), built from the cello; the C extension and a
+  release are open (docs/PLAN.md). Companion research:
   instrument-research `docs/bowed_strings/double_bass_modelling_data.md`
-  ("bass doc"). Keyswitches move to C0-B0 for every instrument in 11.1 (the
+  ("bass doc"). Keyswitches moved to C0-B0 for every instrument in 11.1 (the
   bass plays at sounding pitch). The violin, cello and viola stay
   bit-identical.
-- **Phase 12 (sul ponticello)** follows docs/PLAN.md "Phase 12: sul
-  ponticello". Companion research: instrument-research
+- **Phase 12 (sul ponticello)** is done (docs/HISTORY.md "Phase 12").
+  Companion research: instrument-research
   `docs/bowed_strings/sul_ponticello.md` ("pont doc"). Two kinds: Helmholtz
   near the bridge (louder, same colour) and the glassy multiple slipping below
   the window's floor. Measure with `tools/ponticello.py --poppy` (violin pp vs
@@ -338,7 +344,8 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   `tools/bow_tilt.py [--instrument ...]`. 12.6: Ordinario's open strings carry
   `InstrumentDef::pontOrdTuneCents` (fitted to the cellist's +0.7 cents near the
   bridge) and the viola's glassy kind `glassyDepth` 0.7; Phase 12 is done.
-- **Phase 13 (the robot's other measurements)** follows docs/PLAN.md "Phase 13":
+- **Phase 13 (the robot's other measurements)** (docs/HISTORY.md "Phase 13";
+  what to do about the attacks, 13.2b, is an open question in docs/PLAN.md):
   13.1 (flattening, brightness, noise of the steady string: `tools/mdw_steady.py`,
   EVALUATION.md "The steady string against the robot") works from the saved
   summary in instrument-research (`f0_precise` there, #57); 13.2 (attacks) and
@@ -436,16 +443,16 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   (`https://10d6.github.io/string-model/pr/N/`), and listens to before/after
   clips sent with each change. Describe changes in plain terms: what to
   listen for, what was measured.
-- The owner's standing choices: plugin builds on for PRs (since #39; they
-  were off before); player habits on
-  at moderate defaults; an endless bow (Auto Bow Change and Long-Note Bow Speed removed); mic placement is Phase 7 and the cello Phase 8
-  (docs/PLAN.md "Next").
+- The owner's standing choices are in docs/PLAN.md "Decisions" (among them:
+  plugin builds on for every PR since #39; player habits on at moderate
+  defaults; an endless bow). Questions left to the owner are in its "Open
+  questions": don't start one until the owner chooses.
 - New parameters go at the end of `defineParams` (API.md doesn't say whether
   hosts key parameters by position); `ui/layout.json` places them on screen.
 
 ## CI
 
-Every PR: native checks (`--check`, `key_tests`, `performer_fuzz` single and doubled on both instruments, and the stress test on a strict build where the key check aborts on any break), the browser page (Chromium test + browser-vs-native
+Every PR: native checks (`--check`, `key_tests`, `reprepare_tests`, `performer_fuzz` single and doubled on all four instruments, and the stress test on a strict build where the key check aborts on any break: every instrument, the three multis, a late Player, Counter and Poly), the browser page (Chromium test + browser-vs-native
 comparison on `tests/crescendo.json` (`chord.json` until 12.4); chaotic passages diverge between the two
 builds, see `ci.yml`), a Pages preview linked on the PR, and plugin builds for Windows,
 macOS and Linux (plugin check, pluginval, auval; a zip per OS in the run's
