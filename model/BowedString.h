@@ -76,7 +76,12 @@ class BowedString {
   }
   const StringDef& def() const { return def_; }
   // The enhanced friction's slip drop floor (InstrumentDef::hFloor).
+#ifdef SM_FRICTION_CANDIDATE
+  // Listening-test build only (13.2b, docs/EVALUATION.md): every instrument's floor 0.4, with heatScale 2.
+  void setSlipDrop(float) { thermal.hFloor = thermal2.hFloor = 0.4f; }
+#else
   void setSlipDrop(float hFloor) { thermal.hFloor = thermal2.hFloor = hFloor; }
+#endif
 
   void reset() {
     for (Delay* d : lines()) d->clear();

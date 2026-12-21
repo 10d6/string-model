@@ -109,6 +109,12 @@ until one is chosen.
    set and 12.4's window together (redoes 12.4's refits); B: leave the string
    and judge by ear first (the performer's attack and the recorded onsets may
    already sound right); C: leave it.
+   **In progress: a listening test first** (EVALUATION.md "Attacks and
+   sustains by ear"): the knobs show a trade, not a fix (before 12.4 the
+   attacks matched the robot; 12.4's window made them easy), so the owner
+   rates today's, the old and a compromise friction for attack and sustain.
+   Its result decides between keeping 12.4, the compromise (then 12.4's
+   refits on all four instruments) or going back.
 2. **What comes after Phase 13.** The candidates, with what each involves:
    - **The bass's wrap-up and a first release** (what 11.7 planned): the C
      extension (the E string with a longer delay line, checked against the

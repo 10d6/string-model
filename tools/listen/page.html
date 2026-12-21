@@ -19,6 +19,10 @@
   button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
   .row { display: grid; grid-template-columns: 96px 1fr 44px; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
   .row button { width: 100%; }
+  .row .asp { display: grid; grid-template-columns: 64px 1fr 44px; gap: 8px; align-items: center; }
+  .row .asp span:first-child { font-size: 13px; color: var(--muted); }
+  .row.two { grid-template-columns: 96px 1fr; }
+  .scale.two { grid-template-columns: 180px 1fr 44px; }
   input[type=range] { width: 100%; }
   .val { text-align: right; font-variant-numeric: tabular-nums; }
   .scale { display: grid; grid-template-columns: 96px 1fr 44px; gap: 12px; font-size: 12px; color: var(--muted); }
@@ -40,6 +44,10 @@
       (nothing like it) to 100 (can't tell them apart). One of them is the reference itself, so give
       that 100 if you find it. Judge the instrument's sound, not the player: the vibrato won't line up
       with the reference's, and needn't.</p>
+    <p id="aspects" hidden>Each version gets <b>two ratings</b>. <b>Attack</b>: the note's start, its
+      first few tenths of a second: how it speaks (how soon, how clean or scratchy, how it grows).
+      <b>Sustain</b>: the held part after that. A version can be close in one and far in the other.
+      With <i>from the start</i> ticked, every version plays from its beginning, for the attacks.</p>
     <p>Switch between versions as often as you like: playback carries on from the same point. All
       versions are at the reference's loudness. Use headphones, at a fixed comfortable volume. About
       15 minutes.</p>
@@ -54,6 +62,7 @@
       <button id="ref">Reference</button>
       <button id="stop">Stop</button>
       <label class="muted"><input type="checkbox" id="loop" checked> loop</label>
+      <label class="muted" id="fromlabel" hidden><input type="checkbox" id="fromstart"> from the start</label>
     </div>
     <div class="scale"><div></div><div><span>0 nothing like it</span><span>50</span><span>100 identical</span></div><div></div></div>
     <div id="rows"></div>
@@ -72,6 +81,11 @@ const TRIALS = /*TRIALS*/[];
 const TEST = /*TESTID*/"";
 const KEY = "strings-listen-" + TEST;
 const CREDIT = /*CREDIT*/"";
+const ASPECTS = /*ASPECTS*/[];   // e.g. ["attack", "sustain"]: a rating each; none: one rating
+const ASP = ASPECTS.length ? ASPECTS : [""];
+const key = (i, v, a) => a ? `${i}:${v}:${a}` : `${i}:${v}`;
+if (ASPECTS.length) { document.getElementById("aspects").hidden = false; document.getElementById("fromlabel").hidden = false;
+  document.getElementById("fromstart").checked = true; document.querySelector(".scale").classList.add("two"); }
 document.getElementById("credit").textContent = CREDIT;
 let ctx = null, buffers = [], cur = -1, src = null, gain = null, t0 = 0, trial = 0;
 let state = { who: "", ratings: {} };
@@ -96,7 +110,7 @@ function play(i) {
   if (!ctx) return;
   const dur = buffers[0].duration;
   let pos = 0;
-  if (src) { pos = (ctx.currentTime - t0) % dur; if (!$("loop").checked && ctx.currentTime - t0 >= dur) pos = 0; }
+  if (src && !$("fromstart").checked) { pos = (ctx.currentTime - t0) % dur; if (!$("loop").checked && ctx.currentTime - t0 >= dur) pos = 0; }
   if (src) { const g = gain, s = src; g.gain.setTargetAtTime(0, ctx.currentTime, 0.005); s.stop(ctx.currentTime + 0.03); }
   src = ctx.createBufferSource(); src.buffer = buffers[i]; src.loop = $("loop").checked;
   gain = ctx.createGain(); gain.gain.value = 0; gain.gain.setTargetAtTime(1, ctx.currentTime, 0.005);
@@ -119,12 +133,15 @@ function show(i) {
   $("ref").dataset.play = 0;
   const rows = $("rows"); rows.innerHTML = "";
   t.stimuli.forEach((s, j) => {
-    const r = document.createElement("div"); r.className = "row";
-    const k = `${i}:${s.version}`;
-    const v = state.ratings[k];
-    r.innerHTML = `<button data-play="${j + 1}">${j + 1}</button><input type="range" min="0" max="100" step="1" value="${v ?? 50}" aria-label="rating for version ${j + 1}"><span class="val">${v ?? "–"}</span>`;
-    const inp = r.querySelector("input"), val = r.querySelector(".val");
-    inp.oninput = () => { state.ratings[k] = +inp.value; val.textContent = inp.value; save(); hint(); };
+    const r = document.createElement("div"); r.className = ASPECTS.length ? "row two" : "row";
+    const one = a => { const v = state.ratings[key(i, s.version, a)];
+      return `<input type="range" min="0" max="100" step="1" value="${v ?? 50}" data-asp="${a}" aria-label="${a || "rating"} for version ${j + 1}"><span class="val">${v ?? "–"}</span>`; };
+    r.innerHTML = `<button data-play="${j + 1}">${j + 1}</button>` + (ASPECTS.length
+      ? `<div>${ASPECTS.map(a => `<div class="asp"><span>${a}</span>${one(a)}</div>`).join("")}</div>` : one(""));
+    r.querySelectorAll("input").forEach(inp => {
+      const val = inp.nextElementSibling, k = key(i, s.version, inp.dataset.asp);
+      inp.oninput = () => { state.ratings[k] = +inp.value; val.textContent = inp.value; save(); hint(); };
+    });
     r.querySelector("button").onclick = () => play(j + 1);
     rows.appendChild(r);
   });
@@ -135,16 +152,17 @@ function show(i) {
 
 function hint() {
   const t = TRIALS[trial];
-  const missing = t.stimuli.filter(s => state.ratings[`${trial}:${s.version}`] === undefined).length;
-  $("hint").textContent = missing ? `${missing} not rated yet` : "";
+  const missing = t.stimuli.reduce((n, s) => n + ASP.filter(a => state.ratings[key(trial, s.version, a)] === undefined).length, 0);
+  $("hint").textContent = missing ? `${missing} ${ASPECTS.length ? "ratings" : "versions"} not rated yet` : "";
 }
 
 function results() {
   const rows = [];
-  TRIALS.forEach((t, i) => t.stimuli.forEach(s => {
-    const r = state.ratings[`${i}:${s.version}`];
-    if (r !== undefined) rows.push({ trial: i, name: t.name, version: s.version, rating: r });
-  }));
+  TRIALS.forEach((t, i) => t.stimuli.forEach(s => ASP.forEach(a => {
+    const r = state.ratings[key(i, s.version, a)];
+    if (r !== undefined) rows.push(a ? { trial: i, name: t.name, version: s.version, aspect: a, rating: r }
+                                     : { trial: i, name: t.name, version: s.version, rating: r });
+  })));
   return JSON.stringify({ test: TEST, who: state.who, date: new Date().toISOString(), ratings: rows }, null, 1);
 }
 
@@ -160,7 +178,7 @@ $("stop").onclick = stop;
 $("back").onclick = () => { if (trial > 0) show(trial - 1); };
 $("next").onclick = () => {
   const t = TRIALS[trial];
-  if (t.stimuli.some(s => state.ratings[`${trial}:${s.version}`] === undefined)) {
+  if (t.stimuli.some(s => ASP.some(a => state.ratings[key(trial, s.version, a)] === undefined))) {
     $("hint").textContent = "Rate every version before going on (move each slider, even to leave it at 50)."; return;
   }
   if (trial + 1 < TRIALS.length) { show(trial + 1); return; }

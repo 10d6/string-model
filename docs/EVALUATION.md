@@ -1600,3 +1600,58 @@ keeps the nut force for another try (e.g. matched pairs of bridge and nut events
    force landing over 8 ms) and dressed by recorded onsets, so how clean they sound may already be
    right; listen first.
 3. Parts 7–8 (to 12 N) for the window's ceiling, where the model gives up too early.
+
+### The friction's knobs against both measures (13.2b, December 2026)
+
+`mdw_guettler.py` on one attack in six of the Guettler set (987, the six sessions; it gives today's 45% /
+2.3 periods against the robot's 24% / 8.8, as the full set's 46% / 2.5 against 25% / 9.4) and
+`mdw_window.py` in full, string_lab's knobs on both contact points. Cell error: the mean over the grid's
+cells, weighted by attacks, of |model − robot| share.
+
+| setting | share (robot 24%) | periods (robot 8.8) | cell error | same regime 0.05 / 0.1 / 0.2 m/s |
+|---|---|---|---|---|
+| today (heat ×1.5, hair ×4, floor 0.6) | 45% | 2.3 | 0.20 | 75 / 76 / 75% |
+| floor 0.4 | 36% | 2.8 | 0.12 | 73 / 77 / 75% |
+| heat ×2 | 38% | 3.2 | 0.14 | 72 / 75 / 74% |
+| **floor 0.4, heat ×2** (the candidate) | 32% | 3.5 | 0.09 | 70 / 77 / 75% |
+| heat ×2.25 | 35% | 4.0 | 0.11 | 69 / 73 / 73% |
+| temperature drop 60 K | 29% | 7.4 | 0.08 | 63 / 73 / 73% |
+| heat ×3 | 26% | 6.5 | 0.09 | 64 / 72 / 72% |
+| before 12.4 (heat ×3, hair ×3, floor 0.8) | 28% | 5.7 | 0.07 | 61 / 69 / 69% |
+
+- **12.4 made the attacks too easy.** Before it, the model's Guettler diagram was close to the robot's;
+  12.4's own check (`string_lab guettler`, within 50 ms) was too coarse to see the change.
+- **One trade, not two fixes.** Every knob that makes attacks harder (more cooling, a hotter temperature
+  drop) raises the window's floor at 0.05 m/s, which 12.4 had brought down: attacks from rest and slow
+  light bowing are both low-speed. h(u)'s speed barely matters (42–47% over 0.1–5 m/s); its floor
+  lowers the share almost for free but not the time: no setting here gets ~9 periods and today's window.
+- **At the synth's accelerations** (the performer's a = k F ≥ 2.5 m/s²): today's model reaches Helmholtz
+  in 29–100% of the grid's fast rows (2.1–3.4 m/s², 2.75–4 N) where the robot's string does in 0–8%;
+  the build before 12.4 matches them (0–8%), the candidate nearly (0–21%).
+
+## Attacks and sustains by ear (13.2b, `tools/listen/`)
+
+Is 12.4 worth keeping? The robot says its window is better and its attacks worse; the ear decides
+which matters. `make_test.py --preset attacks` builds a blind page (as "Listening test": the Philharmonia
+note as the reference, hidden, with a low-passed anchor) where each version gets two ratings, **attack**
+(the note's start) and **sustain** (its held part); "from the start" makes every version play from its
+beginning. Three synths:
+- **modelled**: today's;
+- **old**: main just before 12.4 (#94, 8228d15): its friction and everything 12.4 refitted with it (the
+  open-string allowances, the swell, the radiation targets);
+- **candidate**: today's with the friction above (floor 0.4, heat ×2; `-DSM_FRICTION_CANDIDATE=ON`, a
+  test build only), its open-string allowance refitted for the violin and cello (`open_strings.py` within
+  about ±5 cents p–ff, as today's, except the violin's G at ff, −10). Nothing else refitted for it.
+
+Ten trials: cello C2 f, A2 p, E3 f, A3 p, D4 f; violin G3 f, C4 p, A4 f, E5 p, B5 f (a missing
+recording takes the nearest dynamic, then semitone), the instruments taking turns. On these notes the
+three builds are within 3 cents of each other, except the old cello's open A3 (+6.5, today's +0.7).
+About 20 minutes.
+
+    tools/listen/build_versions.sh       # build-old/ (a worktree at 8228d15) and build-cand/: a few minutes, once
+    python3 -I tools/listen/make_test.py --out ~/listen/attacks.html --preset attacks   # 1 min
+    python3 -I tools/listen/analyze.py ~/listen/attacks.json results.json
+
+`analyze.py` starts with the three: mean rating per instrument and aspect, and trial by trial which was
+rated highest; then, per aspect, the usual report (the perceptual terms against the ratings). The
+pipeline was checked end to end with stand-in recordings and simulated ratings (no real ones here).
