@@ -98,13 +98,13 @@ details: [MODEL.md](MODEL.md).
 | — | Open strings (2026-12-13): an unbowed string with nothing on it runs as one merged filter (2 delay reads a sample instead of 6), back to the full model the moment the bow, a pluck or a finger arrives; and an open string's junctions hold still (the bow on one string no longer modulates the others, ~−30 dB). Not bit-identical: against `main`, level and brightness move ~2× what rounding alone does, with no direction; the strings that ring match within 0.3 dB. 6-22% faster than #82 alone. A/B: `-DSM_NO_MERGE=ON` (merging off, junctions still held); undo: revert the PR (docs/MODEL.md "Open strings") | #83 |
 | 13.1 | The steady string against the robot (`tools/mdw_steady.py`; no change to the sound): the model flattens 2–6× the string per newton where the synth plays (its flattening grows with β, the string's doesn't); it brightens with force half as much (partials 11–30 +0.9 vs +1.7 dB per doubling); colour, level and the playing range's noise agree; the glassy level corrected to −5.4 dB (was read off peak-normalised WAVs) | #99 |
 | 13.1b | Flattening that follows the force (the owner chose A): Pressure and aftertouch move an open string's pitch as the robot-measured string's does (`InstrumentDef::flatExcess`, `tools/pressure_pitch.py`); at pp an aftertouch swell sagged 10–19 cents, now 6–11; stopped notes already flattened no more than the real string; every `--check` render bit-identical | #100 |
-| 13.2–13.3 | Attacks from rest against the robot (`tools/mdw_guettler.py`, `tools/mdw_attack.py`; no change to the sound): on mdw's Guettler set (6,000 attacks) the model succeeds on 46% of the grid against 25% and settles in 2.5 periods against 9.4; in the Schelleng sweep's starts 4 periods sooner. Counting slips at both ends didn't beat the spectral labels | this PR |
+| 13.2–13.3 | Attacks from rest against the robot (`tools/mdw_guettler.py`, `tools/mdw_attack.py`; no change to the sound): on mdw's Guettler set (6,000 attacks) the model succeeds on 46% of the grid against 25% and settles in 2.5 periods against 9.4; in the Schelleng sweep's starts 4 periods sooner. Counting slips at both ends didn't beat the spectral labels | #101 |
 
 ## Next
 
 1. **Phase 13: what the robot still offers** (below; the owner, December 2026):
    13.1 measured (#99); 13.1b (flattening that follows the force: #100);
-   13.2–13.3 measured (this PR); 13.2b (the attacks) waits on the owner's choice. Phase 12 (sul ponticello: 12.1 measures, 12.2 Ponticello Style, 12.3
+   13.2–13.3 measured (#101); 13.2b (the attacks) waits on the owner's choice. Phase 12 (sul ponticello: 12.1 measures, 12.2 Ponticello Style, 12.3
    glassy unsteadiness, 12.4 the friction against the robot, 12.5 Bow Tilt, 12.6
    the viola and bass, presets and the KB write-back) is done.
 2. **Phase 11: the double bass**, PR by PR (below). The violin, cello
@@ -748,7 +748,7 @@ layout).
   the real string, so only open strings get it. Swells (the dynamic) were already held in
   tune by the allowance fitted per dynamic, as players do (13.1's "swells" was loose).
   Not taken: B, refit the friction for flattening as well as the window; C, leave it.
-- **13.2 Attacks from rest** (done, this PR; EVALUATION.md "Attacks from rest against
+- **13.2 Attacks from rest** (done, #101; EVALUATION.md "Attacks from rest against
   the robot"). The plan was: each part-1 take starts from rest; extract the attacks
   outside the repos and measure a Guettler diagram. Found on the way: part 1's ramp
   isn't ~0.25 s everywhere (30 ms to over 2 s, with β and force), and mdw has a
@@ -760,7 +760,7 @@ layout).
   (`tools/mdw_attack.py`, each take's own bow) it settles 4 periods sooner (median).
   Enhanced Thermal's h(u) was picked for attack quality before there were measured
   attacks.
-- **13.3 The nut force** (done, this PR): counting slips from the bridge and nut forces
+- **13.3 The nut force** (done, #101): counting slips from the bridge and nut forces
   didn't beat the spectral labels on the model's known slips (43% at the nut, 73% at the
   bridge; double slipping read as single), so the labels stay. The store keeps the nut
   force; `string_lab drive` writes the model's.
