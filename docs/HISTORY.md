@@ -175,6 +175,7 @@ remain (PLAN.md "Open questions").
 | 13.1 | #99 | The steady string against the robot (`mdw_steady.py`): flattening, brightness, noise; no change to the sound |
 | 13.1b | #100 | Flattening that follows the force: Pressure moves an open string's pitch as the real string's does (`flatExcess`) |
 | 13.2–13.3 | #101 | Attacks from rest against the robot (`mdw_guettler.py`, `mdw_attack.py`): the model's attacks are too easy. No change to the sound |
+| 13.2b | #103 | 12.4 made the attacks too easy (the knobs against both measures); by ear, today's, the old and a compromise friction alike but for the cello's open C, where today's won: 12.4 kept, the string left as it is. No change to the sound |
 
 ## Phase notes
 
@@ -426,6 +427,19 @@ bridge and nut forces didn't beat the spectral labels (43% at the nut, 73% at
 the bridge), so the labels stay. 13.2b, what to do about it, is the owner's
 choice (PLAN.md "Open questions").
 
+**13.2b, first step** (EVALUATION.md "The friction's knobs against both measures"): the friction's
+knobs, swept against the Guettler set and the window together, show one trade: before 12.4 the attacks
+matched the robot (28% of the grid against 24%); 12.4's slow-bow window is what made them easy, and no
+setting of these knobs gets both. Whether the ear prefers today's window or the old attacks is the
+listening test's question ("Attacks and sustains by ear"), with a compromise (floor 0.4, heat ×2) as a
+third version.
+
+**13.2b, decided** (the owner, 21 December 2026; option C): the listening test (10 trials, attack and
+sustain rated apart) found the three alike, except the cello C2 f, where today's was rated 66 / 75
+against 52–53 for the others. The friction stays as 12.4 fitted it; the robot's attack finding stays on
+record as a known gap that isn't heard in played notes. The test build (`SM_FRICTION_CANDIDATE`) and the
+page's attack/sustain ratings stay for a later check.
+
 ## Tried and not kept
 
 One list, so a later session doesn't try them again without a new reason.
@@ -445,6 +459,7 @@ One list, so a later session doesn't try them again without a new reason.
 | String Paths (each string its own path to the ears) | #78 | closed unmerged; the owner dropped it (21 December) |
 | A later onset detection in the perceptual score | #67 | agreed with the owner's ratings less (59–65% of pairs) |
 | Counting slips from the nut force | 13.3 | didn't beat the spectral labels |
+| A compromise friction for attacks from rest (slip-drop floor 0.4, heat ×2) and the friction before 12.4 | 13.2b | matched the robot's attacks better, but by ear no better, and worse on the cello's open C (EVALUATION.md "Attacks and sustains by ear") |
 | Three contact points for glassy noise | 12.3 | the string was within 2 dB already; the gap was the player's |
 | Auto Bow Change, Long-Note Bow Speed | #14, #88 | off by default from 6e, removed once Tone Wander gave held notes life |
 | Sample rate as the cause of the cello's late treble | #35 | 192 kHz changed nothing |

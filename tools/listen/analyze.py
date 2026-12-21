@@ -15,6 +15,10 @@ results are what the page gave each listener. It reports:
   - the three questions the test was built for, trial by trial: is the Pickup rated below
     Modelled, Library Mic against Modelled, deeper vibrato against Modelled; and which terms
     predicted each answer.
+
+A page with separate ratings (make_test.py --ratings attack,sustain) is reported per rating. With
+13.2b's versions (old, candidate), it starts with them: each version's mean rating per instrument,
+and trial by trial which of today's synth (modelled), the old and the candidate was rated highest.
 """
 import json
 import sys
@@ -24,8 +28,10 @@ import numpy as np
 from scipy.stats import spearmanr
 
 TERMS = ["score", "attack", "early", "sustain", "common", "diff", "rate"]
-MODELS = ("modelled", "pickup", "library", "vibrato", "smooth")
-PAIRS = [("pickup", "modelled"), ("library", "modelled"), ("vibrato", "modelled"), ("smooth", "modelled")]
+MODELS = ("modelled", "pickup", "library", "vibrato", "smooth", "old", "candidate")
+PAIRS = [("pickup", "modelled"), ("library", "modelled"), ("vibrato", "modelled"), ("smooth", "modelled"),
+         ("old", "modelled"), ("candidate", "modelled"), ("candidate", "old")]
+FRICTION = ("modelled", "old", "candidate")   # 13.2b: today's, before Phase 12.4, the compromise
 
 
 def main():
@@ -38,8 +44,11 @@ def main():
         by = defaultdict(dict)
         for r in res["ratings"]:
             by[r["trial"]][r["version"]] = r["rating"]
-        found = np.mean([t.get("recording", 0) >= 90 for t in by.values()])
-        anchor = np.mean([t["anchor"] for t in by.values() if "anchor" in t])
+        rec = defaultdict(list)
+        for r in res["ratings"]:
+            rec[(r["trial"], r["version"])].append(r["rating"])
+        found = np.mean([np.mean(rec[(t, "recording")]) >= 90 for t in by if (t, "recording") in rec])
+        anchor = np.mean([np.mean(v) for (t, ver), v in rec.items() if ver == "anchor"])
         keep = (found >= 0.85 and anchor < 90) or "--keep-all" in sys.argv
         print(f"{res.get('who') or f}: {len(by)} trials, hidden recording found in {100 * found:.0f} %, "
               f"anchor rated {anchor:.0f}{'' if keep else '  — left out'}")
@@ -47,6 +56,49 @@ def main():
             allr += [dict(r, who=res.get("who") or f) for r in res["ratings"]]
     if not allr:
         return
+    aspects = sorted({r.get("aspect", "") for r in allr})
+    if any(v in {r["version"] for r in allr} for v in ("old", "candidate")):
+        friction(allr, dist, aspects)
+    for asp in aspects:
+        if asp:
+            print(f"\n======== {asp} ========")
+        report([r for r in allr if r.get("aspect", "") == asp], dist)
+
+
+def friction(allr, dist, aspects):
+    """13.2b: today's synth (modelled), before Phase 12.4 (old) and the compromise (candidate)."""
+    vers = [v for v in FRICTION if v in {r["version"] for r in allr}]
+    insts = sorted({dist[(r["trial"], r["version"])]["instrument"] for r in allr})
+    print("\n13.2b: mean rating (± standard error) per instrument; today = modelled")
+    print(f"  {'':18s}" + "".join(f"{v:>16s}" for v in vers))
+    for asp in aspects:
+        for inst in insts + ["all"]:
+            line = f"  {(asp or 'rating') + ' ' + inst:18s}"
+            for v in vers:
+                x = [r["rating"] for r in allr if r["version"] == v and r.get("aspect", "") == asp
+                     and (inst == "all" or dist[(r["trial"], v)]["instrument"] == inst)]
+                se = np.std(x, ddof=1) / np.sqrt(len(x)) if len(x) > 1 else 0
+                line += f"{np.mean(x):10.1f} ± {se:3.1f}" if x else f"{'-':>16s}"
+            print(line)
+    print("\n  trial by trial (highest rated first; = ties):")
+    by = defaultdict(dict)
+    for r in allr:
+        if r["version"] in vers:
+            by[(r["who"], r["trial"], r.get("aspect", ""))][r["version"]] = r["rating"]
+    wins = defaultdict(lambda: defaultdict(float))
+    for (who, trial, asp), rr in sorted(by.items(), key=lambda kv: (kv[0][2], kv[0][1], kv[0][0])):
+        m = dist[(trial, vers[0])]
+        order = sorted(rr, key=lambda v: -rr[v])
+        top = [v for v in order if rr[v] == rr[order[0]]]
+        for v in top:
+            wins[asp][v] += 1 / len(top)
+        name = f"{m['instrument']} {m['note']} {m['dyn']}"
+        print(f"  {asp:8s} {who:8s} {name:24s} " + "  ".join(f"{v} {rr[v]:.0f}" for v in order))
+    for asp in aspects:
+        print(f"  highest rated, {asp or 'rating'}: " + ", ".join(f"{v} {wins[asp][v]:.1f}" for v in vers))
+
+
+def report(allr, dist):
     val = lambda r, k: dist[(r["trial"], r["version"])].get(k, np.nan)
 
     print(f"\n{'version':10s} {'rating':>7s}" + "".join(f"{t:>8s}" for t in TERMS))
@@ -77,7 +129,10 @@ def main():
                     agree += (a["rating"] > b["rating"]) == (da < db)
         print(f"  {t:8s} ρ {rho:+.2f}   pairs {agree:3d} of {total:3d} ({100 * agree / max(total, 1):.0f} %)")
 
+    present = {r["version"] for r in allr}
     for a, b in PAIRS:
+        if a not in present or b not in present:
+            continue
         print(f"\n{a} vs {b}, trial by trial (+: {a} rated higher):")
         hits = defaultdict(int)
         n = 0

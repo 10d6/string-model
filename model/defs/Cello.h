@@ -142,7 +142,11 @@ inline const InstrumentDef& cello() {
         {0.f, 0.1f, 0.f, 0.f},  // pp lift: a little more on the G (calibrate_force.py)
         // The bow's flattening of the open strings, corrected at p-mf
         // (tools/open_strings.py --instrument cello: within ~4 cents p..ff).
+#ifdef SM_FRICTION_CANDIDATE
+        {0.8f, -0.2f, -1.8f, -3.7f},  // the 13.2b listening-test build: refitted for its friction (open_strings.py)
+#else
         {5.6f, 6.2f, 5.4f, 3.5f},  // 12.4: 13 / 16 / 12 / 11 before the friction's heat change (less flattening)
+#endif
         data::kCelloRadiationHz, celloRadiationDb(), data::kCelloRadiationCount,
         80.f,   // below A0 (~100 Hz) the cello radiates little: the open C's fundamental is weak [T]
         1.60f,  // as loud as before the Good-sounds target (EBU R128 over tests/cello.json and a

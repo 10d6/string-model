@@ -36,6 +36,14 @@ option(SM_NO_SLEEP "Never let the instrument sleep (A/B builds)" OFF)
 if(SM_NO_SLEEP)
   target_compile_definitions(stringmodel_synth PRIVATE SM_NO_SLEEP=1)
 endif()
+# Listening-test builds only: -DSM_FRICTION_CANDIDATE=ON is 13.2b's compromise
+# friction (slip-drop floor 0.4, heat paths x2; docs/EVALUATION.md "Attacks and
+# sustains by ear"). Never for a build anyone plays.
+option(SM_FRICTION_CANDIDATE "The compromise friction of 13.2b (listening-test builds)" OFF)
+if(SM_FRICTION_CANDIDATE)
+  add_compile_definitions(SM_FRICTION_CANDIDATE=1)
+endif()
+
 # The browser build: WebAssembly SIMD (every current browser has it) lets the
 # radiation's 120 modes and other plain loops run four at a time.
 if(SYNTHKIT_WASM)

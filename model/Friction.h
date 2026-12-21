@@ -55,7 +55,11 @@ class ThermalFriction {
   float a0 = 250e-6f;         // contact radius at 1 N (m); area ∝ normal force
   float delta = 1e-6f;        // active rosin layer (m)
   float rhoC = 1010.f * 250.f;// rosin volumetric heat capacity (J / m^3 K)
+#ifdef SM_FRICTION_CANDIDATE
+  float heatScale = 2.f;       // listening-test build only (13.2b): the compromise friction, slip-drop floor 0.4 (BowedString::setSlipDrop)
+#else
   float heatScale = 1.5f;     // calibration of the heat paths into the string and the bow at rest ([T], docs/MODEL.md; 3 until Phase 12.4)
+#endif
   float moveScale = 4.f;      // calibration of the moving hair's path (gMove: grows with the bow's speed; [T], Phase 12.4)
   float muStatic = 1.2f, muDynamic = 0.35f, tDrop = 40.f;  // mu(T): 1.2 at ambient, 0.35 at >= tDrop K
 

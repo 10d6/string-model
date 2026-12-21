@@ -105,6 +105,7 @@ python3 tools/perceptual.py --compare a.json b.json [--by-note] # two builds: no
 python3 tools/perceptual.py --yardstick             # recording vs recording
 python3 -I tools/listen/make_test.py --out ~/listen/strings.html   # blind listening test vs the Philharmonia notes, all four instruments (private: never commit or publish the page)
 python3 -I tools/listen/analyze.py ~/listen/strings.json results.json   # ratings vs each perceptual term (docs/EVALUATION.md "Listening test")
+tools/listen/build_versions.sh && python3 -I tools/listen/make_test.py --out ~/listen/attacks.html --preset attacks   # 13.2b: today's, pre-12.4 and the compromise friction, attack and sustain rated apart (EVALUATION.md "Attacks and sustains by ear")
 python3 tools/attack_sustain.py --phil ~/data/phil-cello/wav --bigcat ~/data/bigcat --iowa ~/data/iowa/cello/wav/arco --json a.json   # cello attacks and sustains by register (3.5 min)
 python3 tools/attack_sustain.py --compare a.json b.json        # two builds: what moved, per register and dynamic
 python3 -I tools/make_onsets.py ~/data/bigcat model/data/CelloOnsets.h   # the cello's recorded onsets (bigcat, CC0)
@@ -345,7 +346,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   `InstrumentDef::pontOrdTuneCents` (fitted to the cellist's +0.7 cents near the
   bridge) and the viola's glassy kind `glassyDepth` 0.7; Phase 12 is done.
 - **Phase 13 (the robot's other measurements)** (docs/HISTORY.md "Phase 13";
-  what to do about the attacks, 13.2b, is an open question in docs/PLAN.md):
+  13.2b settled: the friction stays as 12.4 fitted it, docs/PLAN.md "Decisions"):
   13.1 (flattening, brightness, noise of the steady string: `tools/mdw_steady.py`,
   EVALUATION.md "The steady string against the robot") works from the saved
   summary in instrument-research (`f0_precise` there, #57); 13.2 (attacks) and
@@ -362,7 +363,9 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   `BowedString::nutWave`); the Guettler set (Zenodo 13374477, CC BY 4.0) is
   range-fetched by instrument-research `tools/fetch_mdw_guettler.py` (500 MB per string
   sample) and summarised in `data/mdw_guettler/`. After changing the friction, rerun
-  `mdw_guettler.py`: the model's attacks were too easy (46% of the grid vs 25%).
+  `mdw_guettler.py`: the model's attacks were too easy (46% of the grid vs 25%), but
+  not by ear (13.2b's listening test; `-DSM_FRICTION_CANDIDATE=ON` is its compromise
+  friction, a test build only).
 - **mdw Vienna (outside the repo, never commit the archives):** Lampis,
   Chatziioannou, Mayer, "A collection of bowed responses of cello strings",
   parts 1–8, Zenodo, **CC BY 4.0, cleared by the owner (December 2026)**: may

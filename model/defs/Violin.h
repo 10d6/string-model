@@ -71,7 +71,11 @@ inline const InstrumentDef& violin() {
       // Full compensation of the flattening under the bow (enhanced friction,
       // two-point bow) at p-mf; the performer scales it down above mf
       // (tools/open_strings.py).
+#ifdef SM_FRICTION_CANDIDATE
+      {-0.8f, -3.2f, -0.7f, 0.f},  // the 13.2b listening-test build: refitted for its friction (open_strings.py)
+#else
       {8.8f, 4.0f, 6.2f, 7.0f},  // 12.4: 15.5 / 10.3 / 11 / 9.2 before the friction's heat change (less flattening)
+#endif
       data::kViolinRadiationHz, data::kViolinRadiationDb, data::kViolinRadiationCount,
       245.f,  // below A0 (~280 Hz) the violin radiates little; weak at the open G (KB §12.7)
       1.19f,  // same loudness (300 Hz-5 kHz) as the Library Mic (Smooth) output
