@@ -99,11 +99,10 @@ details: [MODEL.md](MODEL.md).
 
 ## Next
 
-1. **Phase 12: sul ponticello** (below): 12.1 measures, 12.2 Ponticello
-   Style, 12.3 glassy unsteadiness, 12.4 the friction against the robot, 12.5
-   Bow Tilt, 12.6 the viola and bass, presets and the KB write-back: done.
-0. **Phase 13: what the robot still offers** (below; the owner, December 2026):
-   next.
+1. **Phase 13: what the robot still offers** (below; the owner, December 2026):
+   next. Phase 12 (sul ponticello: 12.1 measures, 12.2 Ponticello Style, 12.3
+   glassy unsteadiness, 12.4 the friction against the robot, 12.5 Bow Tilt, 12.6
+   the viola and bass, presets and the KB write-back) is done.
 2. **Phase 11: the double bass**, PR by PR (below). The violin, cello
    (Phase 8) and viola (Phase 10) are done.
 3. **Phase 9: several players** (`docs/PLAN-multi.md`): factory multis (M6)
