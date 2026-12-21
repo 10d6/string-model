@@ -96,18 +96,24 @@ def regime(r):
 SECONDS = float(os.environ.get("LAB_SECONDS", "3.2"))   # the robot's windows start ~2.7 s into the recording
 
 
-def lab(p):
-    """The model's open G at one measured point: a 3.2 s stroke, bridge force over 2.75-3.15 s (0.4 s, as the mdw windows)."""
+def lab_clip(p):
+    """The model's open G at one measured point: a 3.2 s stroke; its bridge force in N (LAB_RAW: not
+    normalised, so levels compare between points) over 2.75-3.15 s (0.4 s, as the mdw windows)."""
     fd, wav = tempfile.mkstemp(suffix=".wav")
     os.close(fd)
     subprocess.run([LAB, "tone", "1", "43", f"{p['vb']:.4f}", f"{p['force']:.4f}", f"{p['beta']:.4f}", *MODEL, wav],
-                   env={**os.environ, "SM_INSTRUMENT": "cello", "LAB_SECONDS": str(SECONDS), **SYNTH_ENV}, capture_output=True, check=True)
+                   env={**os.environ, "SM_INSTRUMENT": "cello", "LAB_SECONDS": str(SECONDS), "LAB_RAW": "1", **SYNTH_ENV},
+                   capture_output=True, check=True)
     sr, x = wavfile.read(wav)
     os.unlink(wav)
-    x = x.astype(float)
-    if np.abs(x).max() < 1:          # silent (the lab normalises to its peak)
+    return x[int((SECONDS - 0.45) * sr):int((SECONDS - 0.05) * sr)].astype(float), sr
+
+
+def lab(p):
+    seg, sr = lab_clip(p)
+    if np.sqrt(np.mean((seg - seg.mean()) ** 2)) < 1e-6:     # no steady tone (under a micronewton)
         return dict(partials_db=np.full(30, -300.0), hnr_db=-99, centroid_harm=0, periodicity=0, level_db=-300)
-    return analyse(x[int((SECONDS - 0.45) * sr):int((SECONDS - 0.05) * sr)], sr)
+    return analyse(seg, sr)
 
 
 def floor(points, key):

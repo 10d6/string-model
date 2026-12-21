@@ -150,6 +150,7 @@ python3 tools/attack_sustain.py --instrument cello --goodsounds ~/data/goodsound
 python3 tools/ponticello.py --poppy                # violin pp: sul pont - normal vs Poppy Crum's pairs (pont doc §3.2; 10 s)
 python3 tools/ponticello.py --goodsounds           # cello open strings: ponticello/tasto - middle vs the Good-sounds cellist (pont doc §3.1)
 python3 tools/mdw_window.py [--rows] [--bare]      # the cello G string's window at every robot-measured point, run as the synth runs it (mdw part 1; 3 min; --bare: string_lab's defaults)
+python3 tools/mdw_steady.py [--bare] [--json a.json]   # the steady Helmholtz string vs the robot: flattening, brightness, noise, level by force/speed/beta (13.1; 1 min)
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake && cmake --build build-web   # Release by default, like every build here (CMakeLists.txt)
@@ -335,9 +336,12 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   `InstrumentDef::pontOrdTuneCents` (fitted to the cellist's +0.7 cents near the
   bridge) and the viola's glassy kind `glassyDepth` 0.7; Phase 12 is done.
 - **Phase 13 (the robot's other measurements)** follows docs/PLAN.md "Phase 13":
-  13.1 (flattening, brightness, noise of the steady string) works from the saved
+  13.1 (flattening, brightness, noise of the steady string: `tools/mdw_steady.py`,
+  EVALUATION.md "The steady string against the robot") works from the saved
   summary in instrument-research (`f0_precise` there, #57); 13.2 (attacks) and
-  13.3 (the nut force) need the mdw archive fetched again (~1 h).
+  13.3 (the nut force) need the mdw archive fetched again (~1 h). `string_lab`
+  writes its WAV normalised to the stroke's peak: compare levels between strokes
+  only with `LAB_RAW=1` (float, N), as the mdw tools do.
 - **mdw Vienna (outside the repo, never commit the archives):** Lampis,
   Chatziioannou, Mayer, "A collection of bowed responses of cello strings",
   parts 1–8, Zenodo, **CC BY 4.0, cleared by the owner (December 2026)**: may
