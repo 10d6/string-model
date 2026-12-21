@@ -97,12 +97,12 @@ details: [MODEL.md](MODEL.md).
 | — | Speed, no change to the sound (2026-12-13): the body's and bridge's modes run four at a time on every compiler (`model/Simd.h`; GCC had left the body scalar natively, ~30% of a voice), cheaper delay reads; every `--check` render and the browser's bit-identical to `main` before it; 1.3-1.6× faster natively, 1.2-1.6× in the browser. A plain `cmake` configure builds Release (it was -O0 locally). Undo: revert the PR; nothing else depends on it but #83 (docs/MODEL.md "Speed") | #82 |
 | — | Open strings (2026-12-13): an unbowed string with nothing on it runs as one merged filter (2 delay reads a sample instead of 6), back to the full model the moment the bow, a pluck or a finger arrives; and an open string's junctions hold still (the bow on one string no longer modulates the others, ~−30 dB). Not bit-identical: against `main`, level and brightness move ~2× what rounding alone does, with no direction; the strings that ring match within 0.3 dB. 6-22% faster than #82 alone. A/B: `-DSM_NO_MERGE=ON` (merging off, junctions still held); undo: revert the PR (docs/MODEL.md "Open strings") | #83 |
 | 13.1 | The steady string against the robot (`tools/mdw_steady.py`; no change to the sound): the model flattens 2–6× the string per newton where the synth plays (its flattening grows with β, the string's doesn't); it brightens with force half as much (partials 11–30 +0.9 vs +1.7 dB per doubling); colour, level and the playing range's noise agree; the glassy level corrected to −5.4 dB (was read off peak-normalised WAVs) | #99 |
-| 13.1b | Flattening that follows the force (the owner chose A): Pressure and aftertouch move an open string's pitch as the robot-measured string's does (`InstrumentDef::flatExcess`, `tools/pressure_pitch.py`); at pp an aftertouch swell sagged 10–19 cents, now 6–11; stopped notes already flattened no more than the real string; every `--check` render bit-identical | this PR |
+| 13.1b | Flattening that follows the force (the owner chose A): Pressure and aftertouch move an open string's pitch as the robot-measured string's does (`InstrumentDef::flatExcess`, `tools/pressure_pitch.py`); at pp an aftertouch swell sagged 10–19 cents, now 6–11; stopped notes already flattened no more than the real string; every `--check` render bit-identical | #100 |
 
 ## Next
 
 1. **Phase 13: what the robot still offers** (below; the owner, December 2026):
-   13.1 measured (#99); 13.1b (flattening that follows the force: this PR);
+   13.1 measured (#99); 13.1b (flattening that follows the force: #100);
    13.2–13.3 need the archive. Phase 12 (sul ponticello: 12.1 measures, 12.2 Ponticello Style, 12.3
    glassy unsteadiness, 12.4 the friction against the robot, 12.5 Bow Tilt, 12.6
    the viola and bass, presets and the KB write-back) is done.
@@ -737,8 +737,8 @@ layout).
   - **Noise**: within a few dB at β 0.04–0.1; nothing to change (Bow Noise).
   - **The glassy level**: −5.4 dB re Helmholtz (robot −9), not +0.2: 12.1–12.4 read
     it off WAVs normalised per stroke (`string_lab` `LAB_RAW=1` now).
-- **13.1b Flattening that follows the force** (the owner chose A, December 2026; this
-  PR; EVALUATION.md "Flattening that follows the force"): Pressure (aftertouch) moves an
+- **13.1b Flattening that follows the force** (the owner chose A, December 2026; #100;
+  EVALUATION.md "Flattening that follows the force"): Pressure (aftertouch) moves an
   open string's pitch as the real string's does. The open-string allowance takes back
   this model's excess flattening per newton on Pressure's share of the force
   (`InstrumentDef::flatExcess`, per string at nine dynamics, measured with
