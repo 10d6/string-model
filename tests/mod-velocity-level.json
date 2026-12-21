@@ -1,0 +1,53 @@
+{
+ "patch": {
+  "synthkit": 1,
+  "synth": "string-model",
+  "patchVersion": 2,
+  "name": "x",
+  "params": {
+   "sk.level": 0,
+   "room.mix": 0
+  },
+  "mod": [
+   {
+    "src": "velocity",
+    "dst": "sk.level",
+    "amt": 1
+   }
+  ]
+ },
+ "length": 4,
+ "events": [
+  {
+   "t": 0.1,
+   "on": 62,
+   "vel": 127
+  },
+  {
+   "t": 1,
+   "off": 62
+  },
+  {
+   "t": 2.4,
+   "on": 71,
+   "vel": 2
+  },
+  {
+   "t": 3.4,
+   "off": 71
+  }
+ ],
+ "expect": {
+  "levelAt": [
+   {
+    "t": 0.8,
+    "above": -35
+   },
+   {
+    "t": 3.2,
+    "below": -45
+   }
+  ]
+ },
+ "note": "A per-note source reaches the instrument (it plays in processGlobal, where these count as 0): without the hand-over both notes are silent."
+}

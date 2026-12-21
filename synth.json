@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "pluginCode": "Stmd",
   "vendorCode": "Tend",
-  "patchVersion": 1,
+  "patchVersion": 2,
   "categories": ["Violin", "Cello", "Viola", "Double Bass"],
   "defaultZone": { "key": [55, 103] },
   "keyswitches": {
@@ -35,6 +35,9 @@
     "voiceModes": ["poly"],
     "standardEnvelopes": 0,
     "ampEnv": false,
+    "modSlots": 12,
+    "standardLfos": 3,
+    "shapes": 2,
     "multi": true
   }
 }

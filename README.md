@@ -18,7 +18,8 @@ What's been done and learned: [docs/HISTORY.md](docs/HISTORY.md).
 | | |
 |---|---|
 | Velocity | how hard the note starts, and its dynamic |
-| Mod wheel / CC 11 | dynamics (bow speed and distance from the bridge together) |
+| Mod wheel | dynamics (bow speed and distance from the bridge together), up from the knob's setting: a route in the Modulation panel, so it can do anything else |
+| CC 11 | dynamics: sets the knob |
 | Aftertouch | bow pressure: airy ↔ crunchy |
 | CC 74 | contact point: sul tasto ↔ sul ponticello |
 | Pitch bend | the finger slides |

@@ -89,6 +89,7 @@ printf '2.5 69 1 .6\n2.95 69 0 .5\n3 74 1 .6\n4 74 0 .5\n' | ./build/bowing_lab 
 python3 tools/open_strings.py                      # open strings in tune under the bow
 python3 tools/harmonics_tuning.py                  # natural/artificial harmonics
 python3 tools/harmonic_timbre.py --data ~/data/phil/wav   # harmonics' timbre vs the Philharmonia (harmonic vs arco, partials 2-6)
+python3 tools/mod_check.py                         # the mod matrix: every source and destination, Solo and Poly (CI; 45 s)
 python3 tools/portamento_glide.py                  # Portamento: glide times on slow slurred leaps
 python3 tools/brightness_spread.py --vsco "<VSCO>/Strings/Solo Violin/Arco Vib" [render ...]   # f - p colour vs the recordings
 python3 tools/force_brightness.py                  # the string alone (string_lab): brightness vs bow force
@@ -254,6 +255,11 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   `tests/player-keyswitch-order.json` and the strict stress as a late player
   (CI does: `player.number=3 player.timing=50`). The player doc's §4.1
   (instrument-research) has the research.
+- **Modulation** (docs/MODEL.md "Modulation"): per-note sources reach the
+  instrument only through `modulated(note, kD_…)`, never a bare `ctx.get`. A new
+  continuous parameter gets `.modulatable()`, a line in the `Dst` enum and in
+  `kDst` (same order, its range), and a place in `tools/mod_check.py`. New
+  presets carry `"patchVersion": 2` and the mod wheel's route.
 - **Sleep** (docs/MODEL.md "Sleep"): a silent instrument (under −110 dBFS
   for 0.5 s, no key, no bow) runs only its performer until a string is
   touched. Renders' silent tails and notes after a long silence therefore
