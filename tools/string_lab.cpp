@@ -224,6 +224,52 @@ int main(int argc, char** argv) {
     std::printf("perfect %d, within 50 ms %d, within 10 periods %d, of %d\n", perfect, good, good10, cells);
     return 0;
   }
+  if (!std::strcmp(argv[1], "drive")) {
+    // drive <string> <note> <beta> <bow.f32> <out.f32> [model]: replay a measured bow (the mdw robot's,
+    // Phase 13.2): bow.f32 is float32 pairs (force N, speed m/s) at LAB_DRIVE_HZ (default 5000),
+    // linearly interpolated. out.f32: float32 triples at the lab's rate (the first line of stdout):
+    // the bridge force (N), the nut force (N, 2 Z0 x the wave arriving there) and 1 while the string
+    // slips under the bow, else 0. The string as run():
+    // LAB_WIDTH, LAB_SHARE, LAB_NOISE, LAB_HEAT ... make it the synth's.
+    const float beta = vb;
+    const float dHz = std::getenv("LAB_DRIVE_HZ") ? static_cast<float>(std::atof(std::getenv("LAB_DRIVE_HZ"))) : 5000.f;
+    const float noiseAmt = std::getenv("LAB_NOISE") ? static_cast<float>(std::atof(std::getenv("LAB_NOISE"))) : 0.f;
+    FILE* in = std::fopen(argv[5], "rb");
+    if (!in || argc < 7) { std::fprintf(stderr, "drive: string note beta bow.f32 out.f32\n"); return 1; }
+    std::vector<float> bow;
+    float pair[2];
+    while (std::fread(pair, 4, 2, in) == 2) { bow.push_back(pair[0]); bow.push_back(pair[1]); }
+    std::fclose(in);
+    const int m = static_cast<int>(bow.size() / 2);
+    BowedString str;
+    str.prepare(kFs, std::min(60.f, labInstrument().lowestHz));
+    const InstrumentDef& inst = labInstrument();
+    str.setDef(inst.strings[s], inst.loss);
+    str.setSlipDrop(inst.hFloor);
+    tuneFriction(str);
+    const float hz = midiHz(note);
+    str.setGeometry(hz, hz, beta, static_cast<int>(note) != inst.strings[s].openNote);
+    const int n = static_cast<int>((m - 1) / dHz * kFs);
+    std::vector<float> out(static_cast<std::size_t>(3 * n));
+    const float z0 = inst.strings[s].z0;
+    unsigned seed = 1;
+    for (int i = 0; i < n; ++i) {
+      const float u = i * dHz / kFs;
+      const int k = std::min(static_cast<int>(u), m - 2);
+      const float w = u - static_cast<float>(k);
+      const float fb = bow[2 * k] + w * (bow[2 * k + 2] - bow[2 * k]);
+      const float v = bow[2 * k + 1] + w * (bow[2 * k + 3] - bow[2 * k + 1]);
+      seed = seed * 1664525u + 1013904223u;
+      out[3 * i] = str.process(v, std::max(fb, 0.f), model, noiseAmt, (seed >> 8) * (1.f / 16777216.f));
+      out[3 * i + 1] = 2.f * z0 * str.nutWave();
+      out[3 * i + 2] = str.slipping() ? 1.f : 0.f;
+    }
+    FILE* o = std::fopen(argv[6], "wb");
+    std::fwrite(out.data(), 4, out.size(), o);
+    std::fclose(o);
+    std::printf("%.0f\n", static_cast<double>(kFs));
+    return 0;
+  }
   if (!std::strcmp(argv[1], "tone")) {
     const float fb = static_cast<float>(std::atof(argv[5])), beta = static_cast<float>(std::atof(argv[6]));
     std::vector<float> out;

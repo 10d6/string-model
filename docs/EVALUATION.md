@@ -1064,6 +1064,89 @@ jumps by ±50 cents), so nothing there is a tuning question.
 Pressure play stopped notes only); `key_tests`, `reprepare_tests`, `performer_fuzz` single
 and doubled on all four.
 
+## Attacks from rest against the robot (Phase 13.2–13.3, December 2026)
+
+Two mdw Vienna measurements of the cello G string (CC BY 4.0), the model driven with the same
+strokes and measured by the same code, its bridge force at 50 kHz with the robot's rest noise added.
+The model is the open G as the synth runs the string (`mdw_window.py`'s settings; `--bare` the plain
+string); `string_lab drive` replays a bow (force and speed at 5 kHz).
+
+### The Guettler diagram (`tools/mdw_guettler.py`, 1 min)
+
+Lampis, Mayer, Chatziioannou, Zenodo 13374477 (JASA Express Lett. 4, 113201, 2024): the robot bows
+from rest at a constant acceleration (0.15–3.35 m/s²) and force (0.28–4 N) at β 0.0786; string model
+A (D'Addario Prelude, Z 1.09; the synth's cello G has 1.00), sample 2, six sessions of ~987 attacks.
+instrument-research `data/mdw_guettler/model_A_2.csv` holds the robot's per attack (range-fetched,
+500 MB of the 3 GB zip). The measure: from the first slip (the first sharp drop of the bridge force)
+to stable Helmholtz motion (per period, the shape matches the recording's last period, correlation
+≥ 0.95 over 5 periods, to the end; the last 10 periods one dominant drop each). It reproduces the
+paper: the robot's successful attacks (≤ 20 periods) take 9.4 periods here, 10.26 ± 0.3 in its Table 2.
+On the model it agrees with the model's own slips on success or not for 95% of attacks (its times run
+3 periods short of the slip count's).
+
+Share reaching stable Helmholtz within 20 periods, robot / model:
+
+| a (m/s²) \ F (N) | 0.25–0.75 | 0.75–1.25 | 1.25–1.75 | 1.75–2.25 | 2.25–2.75 | 2.75–3.25 | 3.25–4 |
+|---|---|---|---|---|---|---|---|
+| 0.1–0.6 | 3 / 15% | 22 / 68% | 61 / 92% | 86 / 95% | 84 / 89% | 65 / 86% | 52 / 74% |
+| 0.6–1.1 | 2 / 0% | 1 / 2% | 7 / 18% | 43 / 68% | 83 / 99% | 88 / 100% | 87 / 97% |
+| 1.1–1.6 | 0 / 0% | 0 / 0% | 0 / 0% | 0 / 6% | 23 / 79% | 61 / 100% | 74 / 99% |
+| 1.6–2.1 | 0 / 0% | 0 / 0% | 0 / 0% | 0 / 0% | 2 / 18% | 11 / 98% | 35 / 100% |
+| 2.1–2.6 | 0 / 0% | 0 / 0% | 0 / 0% | 0 / 0% | 1 / 0% | 0 / 39% | 9 / 100% |
+| 2.6–3.4 | 0 / 0% | 0 / 0% | 0 / 0% | 0 / 0% | 0 / 0% | 0 / 1% | 1 / 41% |
+
+- Both make the Guettler wedge (a faster bow needs more force), but **the model's is far wider**: 46%
+  of the grid against 25%, and above 1.1 m/s² it succeeds where the string almost never does.
+- **And quicker**: its successful attacks take 2.5 periods (5.4 by its own slips; 89% under 10), the
+  string's 9.4 (46% under 10). Where both succeed (1,442 attacks) the model is quicker in 75%, by a
+  median 8 periods.
+- `--bare` (one contact point, plain Thermal): 56% of the grid, 2.8 periods. The synth's friction
+  and the bow's width already move it part of the way.
+- Why: Enhanced Thermal's h(u) was picked for attack quality (MODEL.md "Friction": the most attacks
+  within 50 ms on `string_lab guettler`), with no measured attacks to aim at. Now there are.
+
+### Attacks in the Schelleng sweep (`tools/mdw_attack.py`, 6 min)
+
+Every take of mdw part 1 (type A, sample 1) starts from rest too: the bow rests on the string at its
+force (~0.9 s), then ramps to its speed, at an acceleration that falls with β and rises with force
+(30 ms at β 0.2 and a light force, over 2 s at β 0.07). instrument-research `mdw_attacks.py` keeps
+each take's attack (the bridge and nut forces, the bow) in a 2.5 GB store outside the repos. Each is
+replayed on the model with the take's own measured bow, and both are measured from the bow moving
+to the forces settling into their steady waveform (bridge and nut, correlation ≥ 0.9 over 5 periods,
+to the end of the authors' steady window); only takes Helmholtz in that window count (the robot's
+regime from the summary, the model's by the same test). Both settle gradually here, so the times
+depend on the threshold; the same take's two times compare.
+
+- The share of takes in Helmholtz agrees (12.4's fit), except heavy bowing (2.5–5 N at β ≥ 0.07):
+  at 10 cm/s the string 70% and 39%, the model 23% and 4% (its window's ceiling).
+- Where both settle (1,700 takes), the model is quicker by a median 4 periods: −8 at 5 cm/s, 0 at 10,
+  −5 at 20. At light forces (under 0.3 N) the string takes 70–180 periods from the bow moving, the
+  model 50–100. Milder than the Guettler set (most of the time here is the bow's own slow ramp), the
+  same direction.
+
+### Slips counted from both ends (13.3)
+
+The idea: a slip's step reaches the bridge and, half a period later, the nut; the ripples trapped
+between bow and bridge never reach the nut, so the nut force would count slips per period and
+sharpen the regime labels. Checked on the model, whose own slips are known (`string_lab drive` now
+writes its nut force: `BowedString::nutWave`, no effect on the sound), with its forces made the
+robot's (50 kHz, the robot's noise): over steady windows, slips per period from dominant steps agreed
+with the truth 43% of the time at the nut and 73% at the bridge (mostly Helmholtz). The bridge read
+double slipping as single (18 of ~26: the second slip is weak there); the nut miscounted both ways. Not better than the
+spectral labels, so they stay. A per-period window test (one dominant drop at the bridge and the
+nut, the period repeating) found 42–69% of the model's Helmholtz periods during attacks. The store
+keeps the nut force for another try (e.g. matched pairs of bridge and nut events).
+
+### What this suggests (nothing changes in the sound here)
+
+1. **Refit the friction to the attacks as well as the window**: h(u) and the heat paths against the
+   Guettler set and 12.4's window together. The principled fix; it redoes 12.4's refits (force
+   calibration on all four instruments, open strings, the flattening table, `perceptual.py`).
+2. **Leave the string**: the synth's attacks are played by the performer (a = k F, at least 2.5 m/s²,
+   force landing over 8 ms) and dressed by recorded onsets, so how clean they sound may already be
+   right; listen first.
+3. Parts 7–8 (to 12 N) for the window's ceiling, where the model gives up too early.
+
 ## Techniques
 
 - **Measure through the synth, not only the labs.** The harmonics were in

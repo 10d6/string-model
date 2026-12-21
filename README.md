@@ -119,4 +119,8 @@ The bow's friction (its contact's heat paths and slip drop, `model/Friction.h`,
 `InstrumentDef::hFloor`) is fitted to "A collection of bowed responses of cello strings"
 by A. Lampis, V. Chatziioannou and A. Mayer (mdw – University of Music and Performing Arts
 Vienna; Zenodo, 2025, [doi:10.5281/zenodo.17749110](https://doi.org/10.5281/zenodo.17749110)),
-part 1, string type A, under CC BY 4.0.
+part 1, string type A, under CC BY 4.0. The string's attacks from rest are measured against
+"Bridge force waveforms obtained by systematically bowing various cello G-string models" by
+A. Lampis, A. Mayer and V. Chatziioannou (mdw; Zenodo, 2024,
+[doi:10.5281/zenodo.13374477](https://doi.org/10.5281/zenodo.13374477)), string model A, under
+CC BY 4.0.
