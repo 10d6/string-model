@@ -170,8 +170,10 @@ class Performer {
     bowPos_ = 0.15f;
     hand_ = 2.f;
     bright_ = 0.f;
+    pUnscale_ = 1.f;
     for (int s = 0; s < 4; ++s) {
       force_[s] = 0.f;
+      pShare_[s] = 1.f;
       bowed_[s] = false;
       placeFinger(s, static_cast<float>(def_->strings[s].openNote));
       stopped_[s] = false;
@@ -418,6 +420,8 @@ class Performer {
     for (int s = 0; s < 4; ++s) {
       const float base = templateForce_ >= 0.f ? templateForce_ : fTarget;
       const float goal = (bowed_[s] && bowing_) ? std::min(base * fFactor_[s] * wanderForce(s), fMax_[s]) : 0.f;
+      // The force this string would have at Pressure 0, as a share of this one (flatCents).
+      pShare_[s] = (pUnscale_ != 1.f && goal > 0.f) ? std::min(base * fFactor_[s] * wanderForce(s) * pUnscale_, fMax_[s]) / goal : 1.f;
       const float rate = goal > force_[s] ? landRate_ : liftRate_;
       force_[s] += (goal - force_[s]) * rate;
       if (force_[s] < 1e-4f && goal == 0.f) force_[s] = 0.f;
@@ -506,7 +510,27 @@ class Performer {
   float labBeta = 0.f, labVb = 0.f, labForce = 0.f;
   float handPlace() const { return hand_; }  // labs: the hand's place, semitones above the open string
   float labPinAfter = 0.f;  // s into the note before the pins apply (after the performer's own attack)
+  bool labNoFlat = false;   // labs: the model's own flattening with Pressure (flatCents off)
   float labAttackLift = -1.f, labAttackTau = -1.f, labAttackVary = -1.f;  // >= 0: override InstrumentDef's
+
+  // Flattening that follows the force (docs/MODEL.md; PLAN.md 13.1b). This
+  // model's open strings flatten with force far more than the real string where
+  // the bow is slow (the robot-bowed cello G, mdw Vienna, CC BY 4.0:
+  // tools/mdw_steady.py); its stopped notes don't. InstrumentDef::flatExcess
+  // holds the difference per newton at nine dynamics, measured in the
+  // instrument (tools/pressure_pitch.py --fit). The open-string allowance is
+  // fitted at Pressure 0, so only Pressure's share of the force (pShare_) is
+  // corrected: the allowance takes the excess back, so the pitch moves with
+  // Pressure as the real string's does. 0 at Pressure 0.
+  float flatCents(int s) const {
+    const float* e = def_->flatExcess[s];
+    const float u = std::clamp(dyn_, 0.f, 1.f) * (InstrumentDef::kFlatNodes - 1);
+    const int i = std::min(static_cast<int>(u), InstrumentDef::kFlatNodes - 2);
+    const float slope = e[i] + (e[i + 1] - e[i]) * (u - static_cast<float>(i));
+    if (slope <= 0.f) return 0.f;
+    const float F = force_[s];
+    return std::clamp(slope * (F - F * pShare_[s]), -30.f, 30.f);
+  }
 
   // At control rate: pitch, vibrato and force targets per string.
   void strings(StringTarget out[4], const PerformerControls& c) const {
@@ -545,6 +569,9 @@ class Performer {
       // lighter, about half.
       if (stopped && lead && art_ != kPizzicato)
         tune += def_->stoppedTuneCents[s] * 0.01f * (touchQ_[s] > 0.f ? 0.55f : 1.f);
+      // Pressure: an open string flattens as the real one does (flatCents).
+      if (!stopped && pShare_[s] != 1.f && !labNoFlat && bowed_[s] && bowing_ && art_ != kPizzicato && touchQ_[s] <= 0.f)
+        tune += 0.01f * flatCents(s);
       // Tone Wander: the finger's own slow drift, per string (not on an open
       // string, which has no finger).
       const float wc = (stopped && lead) ? wanderPitch(s) : 0.f;
@@ -583,6 +610,7 @@ class Performer {
 
   float beta() const { return betaT_ * wanderBeta_; }
   float speedTarget() const { return vbT_; }  // m/s, the bow's target speed (labs)
+  float dynamicNow() const { return dyn_; }  // the dynamic the bow plays now (labs)
   const OnsetEvent& onset() const { return onset_; }
   float forceOn(int s) const { return force_[s]; }
   // Bow force re mf on the players' line, in octaves (smoothed; 0 unbowed).
@@ -1581,6 +1609,9 @@ class Performer {
     const float margin = 0.1f + (0.8f + def_->ppLift[str_]) * (1.f - dNow) * (1.f - dNow) + def_->ffLift[str_] * dNow * dNow;
     f *= std::pow(2.f, 1.5f * (pressureIn_ + margin));
     if (labForce > 0.f && pinned) f = labForce / fFactor_[str_];
+    // Pressure's share of the force, taken out again (flatCents); 1 at Pressure 0
+    // and under a lab's pinned force.
+    pUnscale_ = (pressureIn_ != 0.f && !(labForce > 0.f && pinned)) ? std::pow(2.f, -1.5f * pressureIn_) : 1.f;
     vbT_ = vb;
     betaT_ = beta;
     fT_ = f;
@@ -1792,6 +1823,8 @@ class Performer {
     return gone + (1.f - gone) * g * g * (3.f - 2.f * g);
   }  // the attack's extra force (InstrumentDef::attackLift)
   float force_[4]{}, fFactor_[4]{1, 1, 1, 1}, offTime_[4]{}, fingerOffAt_[4]{};
+  float pUnscale_ = 1.f;           // 2^(-1.5 Pressure): the force without Pressure, re with it
+  float pShare_[4]{1, 1, 1, 1};    // per string: its force at Pressure 0 re now (1: no Pressure)
   // Force cap per string: forceMax in low positions, scaled up high like the
   // force law itself (pos): short strings need more and stay clean (D5 and
   // G5 on the G at ff: Helmholtz from ~5 N to 20 N) [T].

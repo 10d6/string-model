@@ -360,6 +360,17 @@ inline const InstrumentDef& bass() {
     b.pontOrdLine[3] = 0.55f;
     b.pontOrdTuneCents[2] = 7.f;
     b.pontOrdTuneCents[3] = 6.5f;
+    // Flattening that follows the force (InstrumentDef::flatExcess): how much more
+    // this model's open strings flatten per newton than the real string, at dynamics
+    // 0, 0.125 .. 1 [fitted: tools/pressure_pitch.py --fit, 13.1b].
+    {
+      const float e[4][9] = {{2.7f, 2.7f, 2.7f, 2.7f, 1.3f, 0.8f, 0.3f, 0.3f, 0.3f},
+                          {10.5f, 9.1f, 9.8f, 5.2f, 1.4f, 0.3f, 0.3f, 0.6f, 0.8f},
+                          {8.4f, 8.4f, 8.4f, 6.2f, 3.7f, 1.4f, 1.3f, 1.5f, 1.5f},
+                          {12.4f, 12.4f, 12.5f, 8.3f, 5.8f, 2.3f, 0.9f, 2.6f, 1.2f}};
+      for (int i = 0; i < 4; ++i)
+        for (int k = 0; k < 9; ++k) b.flatExcess[i][k] = e[i][k];
+    }
     return b;
   }();
   return d;

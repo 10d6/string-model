@@ -151,6 +151,7 @@ python3 tools/ponticello.py --poppy                # violin pp: sul pont - norma
 python3 tools/ponticello.py --goodsounds           # cello open strings: ponticello/tasto - middle vs the Good-sounds cellist (pont doc §3.1)
 python3 tools/mdw_window.py [--rows] [--bare]      # the cello G string's window at every robot-measured point, run as the synth runs it (mdw part 1; 3 min; --bare: string_lab's defaults)
 python3 tools/mdw_steady.py [--bare] [--json a.json]   # the steady Helmholtz string vs the robot: flattening, brightness, noise, level by force/speed/beta (13.1; 1 min)
+python3 tools/pressure_pitch.py [--instrument cello] [--holdout] [--off]   # how far Pressure moves a held note's pitch vs the robot's law (13.1b; 40 s; --off: without the correction; --fit: InstrumentDef::flatExcess, after changing friction, string, the allowance or the dynamics law)
 
 # browser page (API.md §11)
 cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=synthkit/cmake/wasm32-wasi.cmake && cmake --build build-web   # Release by default, like every build here (CMakeLists.txt)
@@ -341,7 +342,12 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   summary in instrument-research (`f0_precise` there, #57); 13.2 (attacks) and
   13.3 (the nut force) need the mdw archive fetched again (~1 h). `string_lab`
   writes its WAV normalised to the stroke's peak: compare levels between strokes
-  only with `LAB_RAW=1` (float, N), as the mdw tools do.
+  only with `LAB_RAW=1` (float, N), as the mdw tools do. 13.1b: Pressure moves an open
+  string's pitch as the robot's string does (`Performer::flatCents`,
+  `InstrumentDef::flatExcess`; 0 at Pressure 0, so renders without Pressure stay
+  bit-identical); after changing the friction, the string, the open-string
+  allowance or the dynamics law, refit with `tools/pressure_pitch.py --fit` (the
+  lab's `LAB_FLAT=0` turns it off) and check `--holdout`.
 - **mdw Vienna (outside the repo, never commit the archives):** Lampis,
   Chatziioannou, Mayer, "A collection of bowed responses of cello strings",
   parts 1–8, Zenodo, **CC BY 4.0, cleared by the owner (December 2026)**: may

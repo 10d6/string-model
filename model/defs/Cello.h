@@ -327,6 +327,17 @@ inline const InstrumentDef& cello() {
     // 12.4; tools/ponticello.py --style 0) [T].
     c.pontOrdLine[3] = 0.7f;
     c.pontOrdTuneCents[3] = 3.f;
+    // Flattening that follows the force (InstrumentDef::flatExcess): how much more
+    // this model's open strings flatten per newton than the real string, at dynamics
+    // 0, 0.125 .. 1 [fitted: tools/pressure_pitch.py --fit, 13.1b].
+    {
+      const float e[4][9] = {{3.8f, 1.8f, 0.8f, 0.1f, 0.1f, 0.0f, 0.0f, 0.0f, 0.0f},
+                          {20.7f, 13.1f, 6.0f, 0.9f, 0.0f, 0.0f, 0.0f, 0.1f, 1.0f},
+                          {12.6f, 6.9f, 3.8f, 2.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.4f},
+                          {10.4f, 6.7f, 4.5f, 4.1f, 3.0f, 0.7f, 0.4f, 1.7f, 7.9f}};
+      for (int i = 0; i < 4; ++i)
+        for (int k = 0; k < 9; ++k) c.flatExcess[i][k] = e[i][k];
+    }
     return c;
   }();
   return d;

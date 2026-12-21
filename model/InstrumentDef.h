@@ -177,6 +177,14 @@ struct InstrumentDef {
   // hears it and places the finger a little higher: bowed stopped notes are
   // raised by this much (none plucked) [T]. Default none.
   float stoppedTuneCents[4]{};
+  // Flattening that follows the force (Performer::flatCents, docs/MODEL.md):
+  // how much more this model's open string flattens per newton than the real
+  // one (the mdw robot's law, Phase 13.1), cents/N, per string (lowest first),
+  // at dynamics 0, 0.125 .. 1; >= 0 [fitted: tools/pressure_pitch.py --fit].
+  // Stopped notes need none: this model's flatten no more than the real string
+  // (the same fit). All 0: off.
+  static constexpr int kFlatNodes = 9;
+  float flatExcess[4][kFlatNodes]{};
   // The held tone's bow noise (BowNoise.h): the missing part, per string,
   // dynamic and octave band (none: the friction's own noise alone), and a
   // trim fitted with tools/bow_noise.py (gating to the slips lowers it) [T].

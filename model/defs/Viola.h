@@ -232,6 +232,17 @@ inline const InstrumentDef& viola() {
     v.pontOrdLine[3] = 0.55f;  // 0.7 before the friction's heat change (12.4)
     v.glassyJitSd = 0.25f;  // glassy unsteadiness: Poppy Crum's violin pairs (InstrumentDef::glassyJitSd); the viola as the violin (no data)
     v.glassyDepth = 0.7f;   // the glassy kind's depth (InstrumentDef::glassyDepth)
+    // Flattening that follows the force (InstrumentDef::flatExcess): how much more
+    // this model's open strings flatten per newton than the real string, at dynamics
+    // 0, 0.125 .. 1 [fitted: tools/pressure_pitch.py --fit, 13.1b].
+    {
+      const float e[4][9] = {{28.9f, 21.1f, 12.8f, 5.7f, 2.7f, 1.9f, 1.9f, 1.9f, 1.9f},
+                          {47.8f, 34.2f, 22.4f, 15.2f, 4.5f, 0.9f, 2.4f, 2.4f, 2.4f},
+                          {41.2f, 28.9f, 19.5f, 10.1f, 4.3f, 1.1f, 1.3f, 1.5f, 0.5f},
+                          {27.3f, 19.0f, 15.4f, 8.2f, 4.8f, 2.9f, 0.0f, 0.0f, 3.2f}};
+      for (int i = 0; i < 4; ++i)
+        for (int k = 0; k < 9; ++k) v.flatExcess[i][k] = e[i][k];
+    }
     return v;
   }();
   return d;
