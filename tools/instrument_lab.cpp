@@ -69,6 +69,7 @@ int main(int argc, char** argv) {
   if (std::getenv("LAB_ALIFT")) inst.performer().labAttackLift = static_cast<float>(std::atof(std::getenv("LAB_ALIFT")));
   if (std::getenv("LAB_ATAU")) inst.performer().labAttackTau = static_cast<float>(std::atof(std::getenv("LAB_ATAU")));
   if (std::getenv("LAB_AVARYN")) inst.performer().labAttackVary = static_cast<float>(std::atof(std::getenv("LAB_AVARYN")));
+  if (std::getenv("LAB_FLAT")) inst.performer().labNoFlat = std::atoi(std::getenv("LAB_FLAT")) == 0;  // 0: flatCents off
   if (std::getenv("LAB_PIN_AFTER")) inst.performer().labPinAfter = static_cast<float>(std::atof(std::getenv("LAB_PIN_AFTER")));
   if (std::getenv("LAB_A4")) pc.a4 = static_cast<float>(std::atof(std::getenv("LAB_A4")));
   if (std::getenv("LAB_VIB")) pc.vibDepth = static_cast<float>(std::atof(std::getenv("LAB_VIB")));
@@ -135,11 +136,25 @@ int main(int argc, char** argv) {
     int slips[4] = {}, since[4] = {}, gaps[4] = {}, stuck[4] = {}, samples = 0;
     double gapSum[4] = {}, gapSq[4] = {};
     bool prev[4] = {};
-    for (int i = 0; i < static_cast<int>(sr * 1.5f); ++i) {
+    // LAB_WAV=path: the summed bridge force over the whole hold (for a spectral pitch);
+    // LAB_HOLD: seconds held (default 1.5; the counts below stay 1.0-1.5 s); LAB_VEL: the
+    // keys' velocity (default 0.7; 0.6 adds nothing to the dynamic). The bow's force,
+    // speed, beta and dynamic for LAB_CENTS are taken at 1.25 s.
+    const char* wavOut = std::getenv("LAB_WAV");
+    const float holdS = std::getenv("LAB_HOLD") ? std::max(1.5f, static_cast<float>(std::atof(std::getenv("LAB_HOLD")))) : 1.5f;
+    const float vel = std::getenv("LAB_VEL") ? static_cast<float>(std::atof(std::getenv("LAB_VEL"))) : 0.7f;
+    std::vector<float> wav;
+    float atF[4] = {}, atVb = 0, atBeta = 0, atDyn = 0;
+    for (int i = 0; i < static_cast<int>(sr * holdS); ++i) {
       for (int k = 0; k < n; ++k)
-        if (i == static_cast<int>(0.005f * sr * k)) inst.performer().noteOn(notes[k], 0.7f, pc);
-      inst.process(pc, ic);
-      if (i < static_cast<int>(sr * 1.0f)) continue;
+        if (i == static_cast<int>(0.005f * sr * k)) inst.performer().noteOn(notes[k], vel, pc);
+      const float y = inst.process(pc, ic);
+      if (wavOut) wav.push_back(y);
+      if (i == static_cast<int>(sr * 1.25f)) {
+        for (int s = 0; s < 4; ++s) atF[s] = inst.performer().forceOn(s);
+        atVb = inst.performer().speedTarget(); atBeta = inst.performer().beta(); atDyn = inst.performer().dynamicNow();
+      }
+      if (i < static_cast<int>(sr * 1.0f) || i >= static_cast<int>(sr * 1.5f)) continue;
       ++samples;
       for (int s = 0; s < 4; ++s) {
         const bool sl = inst.string(s).slipping();
@@ -153,6 +168,7 @@ int main(int argc, char** argv) {
         prev[s] = sl;
       }
     }
+    if (wavOut) writeWav(wavOut, wav, sr);
     std::printf("chord of %d, %d on the bow:\n", n, inst.performer().chordSize());
     for (int s = 0; s < 4; ++s) {
       if (!inst.performer().bowedString(s)) continue;
@@ -174,6 +190,8 @@ int main(int argc, char** argv) {
       if (std::getenv("LAB_BOW"))  // where the law put the bow
         std::printf("    bow: v_b %.3f m/s, beta %.3f, force %.2f N\n", inst.performer().speedTarget(), inst.performer().beta(),
                     inst.performer().forceOn(s));
+      if (std::getenv("LAB_CENTS") && hz > 0)  // the slip rate re the fingered note, finer than the Hz above
+        std::printf("    cents %+.3f  force %.4f N  v_b %.4f  beta %.4f  dyn %.4f\n", 1200.0 * std::log2(hz / f0), atF[s], atVb, atBeta, atDyn);
     }
     return 0;
   }

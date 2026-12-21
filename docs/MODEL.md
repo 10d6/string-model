@@ -1377,6 +1377,31 @@ lumped into the terminations as first-order loss shelves (below).
     string's (D's 3rd = A's 2nd) come out 2–4 dB lower: they interact
     through the bridge. Open notes are 0.7–1.9 dB quieter than before
     (none of it with body coupling off).
+- **Flattening that follows the force (13.1b, `Performer::flatCents`).** The
+  allowance is fitted at Pressure 0, so Pressure (and aftertouch) used to move
+  an open string's pitch by this model's own flattening, which at a slow bow is
+  many times the real string's: the robot-bowed cello G (mdw Vienna part 1, CC BY
+  4.0; `tools/mdw_steady.py`) flattens about linearly with force, 0.32 (1/v_b −
+  1/0.25) cents per newton, none past 0.25 m/s and about the same at every β
+  (EVALUATION.md "The steady string against the robot"); other strings by F / Z₀
+  [T]. This model's open strings flatten up to 80 cents per newton at pp (the
+  violin's), little at mf–ff, and steeply just under the window's top; its stopped
+  notes no more than the real string (so they get nothing).
+  - `InstrumentDef::flatExcess`: per open string, at dynamics 0, 0.125 .. 1, how
+    much more this model flattens per newton than the real string (≥ 0), measured
+    in the whole instrument with Pressure ±0.15 (`tools/pressure_pitch.py --fit`:
+    4 s notes, the median pitch over 0.2 s windows; one window wanders ±5 cents).
+  - The performer knows Pressure's share of each string's force (`pShare_`: the
+    force at Pressure 0 re now, through the cap), and the allowance takes back
+    excess × (F − F₀), interpolated at the bow's dynamic, at most ±30 cents.
+    Nothing at Pressure 0, so every render without Pressure is bit-identical.
+  - A slope measured with small steps under-corrects near the window's top (the
+    model's flattening steepens there): the pitch never overshoots for it.
+  - Tried and dropped: one curve a·xⁿ, x = Fβ/(v_b Z₀) (this model's flattening
+    collapses on it only at slow bows; at mf the bow hardly flattens at any force,
+    so the correction went 3–20 cents sharp in played notes), and the same curve
+    with free exponents (it fitted 1.6 cents rms and missed held-out dynamics by
+    22).
 - **Tuning:** the shelves delay low partials a little more than high ones
   (~0.4 vs ~0.1 samples). The loop is tuned at the partial that sounds: the
   fundamental, or the k-th for a harmonic touched at 1/k.

@@ -161,6 +161,10 @@ def main():
         f = np.array([q[k]["f0"] for q in g])
         return 1200 * np.log2(f / f[0])
 
+    out["sweeps"] = [dict(v=g[0]["v"], vb=float(np.median([q["vb"] for q in g])), beta=b, n=len(g),
+                          fmin=g[0]["force"], fmax=g[-1]["force"],
+                          robot=theil_sen([q["force"] for q in g], cents(g, "mdw")),
+                          model=theil_sen([q["force"] for q in g], cents(g, "lab"))) for (run, b), g in sorted(sweeps.items())]
     out["flattening_c_per_N"] = table("Flattening: pitch slope within each sweep (cents per newton; negative = flatter with force)",
                                       lambda g, k: theil_sen([q["force"] for q in g], cents(g, k)), "cents/N", "{:+6.2f}")
     out["flattening_at_top"] = table("The pitch at each sweep's heaviest common point re its lightest (cents, through the fit)",

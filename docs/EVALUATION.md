@@ -1009,6 +1009,61 @@ count is unchanged.
 3. The noise: nothing for the synth (the Bow Noise layer carries it).
 4. 13.2 (attacks) and 13.3 (the nut force) need the archive.
 
+### Flattening that follows the force (Phase 13.1b, December 2026, `tools/pressure_pitch.py`)
+
+The owner chose A (13.1's suggestion 1): Pressure moves the pitch as the real string's
+does, outside the loop. docs/MODEL.md "Flattening that follows the force" has the law.
+
+**The robot's law** (`mdw_steady.py --json`, its sweeps at β 0.035–0.16, soft-L1):
+0.32 (1/v_b − 1/0.25) cents per newton (rms 1.9 cents/N): −5.1 at 5 cm/s, −1.9 at 10,
+−0.3 at 20, none past 0.25 m/s; β adds little (exponent 0.33 when fitted).
+
+**Where the synth stood** (each open string and a stopped note a major third up, the
+whole instrument, 4 s notes, the median pitch from 1 s): at pp, Pressure +0.25 flattened
+open strings 5–11 cents (the law: ~1); at mf 0–7; at ff little. Per newton at pp, the
+violin's open strings −40 to −80 cents (the law −6 to −10), the viola's −27 to −48, the
+cello's −4 to −24, the bass's −3 to −12. Stopped notes: no more than the law, on every
+instrument. At mf–ff the bow is fast (0.17–0.3 m/s) and neither flattens much.
+
+**Two shapes that didn't hold.**
+- One curve a·xⁿ, x = Fβ/(v_b Z₀), a per string: this model's flattening collapses on x
+  at slow bows (−16 to −22 cents at x ≈ 2.2 at every β and speed on the cello G), but at
+  mf a fast bow hardly flattens at any force, so the correction ran 3–20 cents sharp in
+  played notes (the violin E +6, the viola C +5 at half aftertouch). The bass's flattening
+  rises and falls again with the dynamic: off on the bass even in the fit.
+- The same with free exponents on β and v_b: 1.6 cents rms in-sample, 22 on a held-out
+  dynamic.
+- Measuring each note over one 0.5 s window was too noisy: a held note's pitch wanders ±5
+  cents (Tone Wander, the bow's weight frog to tip, bow changes).
+
+**The table** (`InstrumentDef::flatExcess`: open strings, nine dynamics; the slope from
+Pressure ±0.15, `--fit`). Synth − the law, cents, rms (worst), before → after:
+
+| | fit's grid (dynamics 0.15 / 0.5 / 0.85, Pressure −0.3 / +0.25 / +0.5) | held out (0.3 / 0.7, −0.15 / +0.15 / +0.4) |
+|---|---|---|
+| violin | 5.1 (20.7) → **2.8** (9.5) | 3.5 (11.5) → **1.9** (6.8) |
+| viola | 4.7 (15.2) → **3.9** (17.8) | 3.4 (14.0) → **2.7** (14.0) |
+| cello | 3.7 (12.6) → **2.8** (9.8) | 2.9 (15.6) → **2.6** (15.6) |
+| bass | 5.9 (27.9) → **2.1** (6.9) | 3.3 (13.5) → **1.7** (6.0) |
+
+The viola's worst after is a note that wasn't in Helmholtz motion before (so not counted):
+the C at mf, Pressure +0.5, −19 cents just under the window's top, where a slope from small
+steps under-corrects. The worst rows that stay are stopped notes at the window's edge
+(the viola's C at ff +13 cents sharp, the cello's), the same in both builds.
+
+**Played notes** (`instrument_lab hold`, velocity 0.63, 4 s, the median pitch from 1 s):
+the violin E at Pressure +0.25 / +0.5: −2.6 / −8.7 → +0.6 / +1.2 cents; the viola C −2.5 /
+−16.0 → −0.5 / −8.8; the cello G 0 / −0.8 (no excess at that dynamic, unchanged).
+**Renders, pp** (bow.dynamics 0.3, velocity 40, aftertouch swelling to 80–100% and back;
+open strings): the sag at the top of the swell violin A −18.7 → −10.9 cents, viola D −10.3
+→ −5.9, cello D −11.9 → −8.1, bass D −15.4 → −6.7; before and after the swell unchanged. At
+full aftertouch at mf the violin E and viola C turn raucous in both builds (their pitch
+jumps by ±50 cents), so nothing there is a tuning question.
+
+**Checks.** Every `--check` render bit-identical to `main` (71; the two presets with
+Pressure play stopped notes only); `key_tests`, `reprepare_tests`, `performer_fuzz` single
+and doubled on all four.
+
 ## Techniques
 
 - **Measure through the synth, not only the labs.** The harmonics were in
