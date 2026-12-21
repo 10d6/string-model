@@ -1643,7 +1643,7 @@ beginning. Three synths:
   test build only), its open-string allowance refitted for the violin and cello (`open_strings.py` within
   about ±5 cents p–ff, as today's, except the violin's G at ff, −10). Nothing else refitted for it.
 
-Ten trials: cello C2 f, A2 p, E3 f, A3 p, D4 f; violin G3 f, C4 p, A4 f, E5 p, B5 f (a missing
+Ten trials: cello C2 f, A2 p, E3 f, A3 mp, D4 f; violin G3 f, D4 p, A4 ff, C4 f, B5 f (the Philharmonia sets have these at 1.5 s, held ≥ 1 s: its soft violin notes mostly aren't; a missing
 recording takes the nearest dynamic, then semitone), the instruments taking turns. On these notes the
 three builds are within 3 cents of each other, except the old cello's open A3 (+6.5, today's +0.7).
 About 20 minutes.

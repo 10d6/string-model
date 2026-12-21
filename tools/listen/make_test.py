@@ -95,7 +95,7 @@ LONG = {v: k for k, v in SHORT.items()}
 # against the robot; the old build and the compromise are rated against today's for attack and sustain.
 # Five notes per instrument across the strings, p and f; open and stopped.
 PRESETS = {"attacks": dict(versions="modelled,old,candidate", ratings="attack,sustain",
-                           notes="cello=C2:f,A2:p,E3:f,A3:p,D4:f;violin=G3:f,C4:p,A4:f,E5:p,B5:f",
+                           notes="cello=C2:f,A2:p,E3:f,A3:mp,D4:f;violin=G3:f,D4:p,A4:ff,C4:f,B5:f",
                            build="old=build-old/stringmodel_render,candidate=build-cand/stringmodel_render")}
 NAMES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 
