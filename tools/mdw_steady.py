@@ -2,7 +2,7 @@
 """The steady Helmholtz string, point for point against the mdw Vienna robot-bowed cello G string
 (Lampis, Chatziioannou, Mayer, Zenodo 2025, CC BY 4.0; instrument-research
 `data/mdw_bowed_responses/`): pitch (flattening), brightness, noise and level vs bow force, speed
-and beta (docs/PLAN.md Phase 13.1).
+and beta (docs/HISTORY.md Phase 13.1).
 
 Every point the robot held in Helmholtz motion is replayed on the model's open G string as
 `mdw_window.py` does (string_lab tone, no body, as the robot's rigid monochord; as the synth runs

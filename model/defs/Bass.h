@@ -9,7 +9,7 @@
 // player does (the force law, attack lift) is the cello's, the swell and bow
 // noise fitted to the Iowa basses (11.6): the bass
 // G (1.47 kg/s) is about the cello C (1.46), and the cello brought the
-// per-string tools (docs/PLAN.md "Phase 11"). [T] marks tuning guesses.
+// per-string tools (docs/HISTORY.md "Phase 11"). [T] marks tuning guesses.
 #pragma once
 
 #include "../InstrumentDef.h"
@@ -282,7 +282,7 @@ inline const InstrumentDef& bass() {
     // the G: E +4.6, A +2.0, D +1.7 (Iowa +3.1, +1.9, +1.0). mf and ff both
     // sustain at the violin's long-note speed (Performer kLongVb), and the
     // heavy strings' windows don't allow ff nearer the bridge at speed:
-    // the model's limit here, as on the cello's C (docs/PLAN.md) [T].
+    // the model's limit here, as on the cello's C (docs/PLAN.md "Backlog") [T].
     b.forceZExp = 1.0f;
     b.bodyForceK = 4.f;
     b.vbPP = 0.05f;

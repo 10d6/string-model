@@ -3,14 +3,17 @@
 A brief for a session working in **10d6/synthkit**. It stands on its own:
 read this, then synthkit's `API.md` and `CLAUDE.md`. Each item is one
 synthkit PR (API.md updated with the code, as always). Afterwards String
-Model moves its submodule in its own PR (String Model's
-`docs/PLAN-multi.md` is the plan on that side).
+Model moves its submodule in its own PR (String Model's Phase 9, the
+multis, is in its `docs/HISTORY.md`).
 
-## Status (synthkit 237117c, String Model PR M3)
+Most of it is done; the sections below are kept as the record of what was
+asked and why. **Open: S8 and S12.**
+
+## Status (checked against synthkit 7a743d4, December 2026)
 
 | | | |
 |---|---|---|
-| S6 shared effects bus | done | synthkit #48; String Model uses it in PLAN-multi M4 |
+| S6 shared effects bus | done | synthkit #48; String Model uses it from M4 (#47) |
 | S3 keyswitches | done | #49; String Model uses it from M1 |
 | S1 zone gain | done | #50; String Model applies it in M3 |
 | S4 messages from parts | done | #51 |
@@ -21,7 +24,8 @@ Model moves its submodule in its own PR (String Model's
 | S9 non-ASCII text in `synth.json` | done | synthkit #53 (UTF-8 as written) |
 | S10 `dsp::Reverb::prepare` cost in a multi | done | #53: the spaces built once per process; `wa::Convolver::shareImpulse`. String Model's copy workaround is gone |
 | S11 widget `ctx.onMessage` options | done | #53 |
-| S12 the bus's defaults in API.md | open (doc) | see below |
+| S12 the bus's defaults in API.md | open (doc) | API.md §5b still lists `BusSettings` without defaults |
+| S13 the browser test's first chord | done | synthkit #57: the test allows 1.5 s |
 
 ## Background: String Model
 
@@ -168,8 +172,8 @@ Chrome): E5's note-off never reached the page, the note bowed on until the
 key was pressed again, and the re-press cleared it. String Model's `Keys`
 dealt with the re-press first (a note-off to the voices, then the note-on),
 so the kit's report said `represses: 0` and nothing in it marked the event.
-The finding was only in String Model's own widget. String Model would then retire its widget (its PLAN.md "Waiting
-on synthkit" item 1).
+The finding was only in String Model's own widget. (Done in synthkit #52. String Model kept its widget as the live alert and
+sends its findings to the report too.)
 
 ## S7. Idle parts (optional, after measuring)
 

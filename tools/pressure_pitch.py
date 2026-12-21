@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """How far a held note's pitch moves with Pressure, against the real string's flattening
-(docs/PLAN.md 13.1b; docs/MODEL.md "Flattening that follows the force").
+(docs/HISTORY.md 13.1b; docs/MODEL.md "Flattening that follows the force").
 
 Pressure only scales the bow force (x 2^(1.5 Pressure)): bow speed and beta stay. Each note is
 held 4 s in instrument_lab (the whole instrument; `chord`, the string forced, no vibrato,

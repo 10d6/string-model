@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Attacks from rest, take for take against the mdw Vienna robot-bowed cello G string (Lampis,
-Chatziioannou, Mayer, Zenodo 2025, CC BY 4.0): a measured Guettler diagram (docs/PLAN.md 13.2).
+Chatziioannou, Mayer, Zenodo 2025, CC BY 4.0): a measured Guettler diagram (docs/HISTORY.md 13.2).
 
 Each robot take starts with the bow resting on the string at its force (~0.85 s), then accelerates
 to its speed: in ~0.2 s at beta 0.2, over ~2 s at beta 0.07 (the acceleration falls with beta through

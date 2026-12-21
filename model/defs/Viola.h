@@ -6,7 +6,7 @@
 // and the library-mic response fitted from the Iowa MIS 2012 viola
 // (anechoic, stereo). Everything a player does (the force law, attacks,
 // swell, hand) is the violin's for now: the viola's A, D and G strings carry
-// the violin's impedances, and only the C goes beyond them (docs/PLAN.md
+// the violin's impedances, and only the C goes beyond them (docs/HISTORY.md
 // "Phase 10"). [T] marks tuning guesses.
 #pragma once
 

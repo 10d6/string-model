@@ -1,7 +1,8 @@
 # Data
 
-Everything here is CC0 or derived only from CC0 sources (KB §13, Tier A), so it can ship, except
-where a row below says otherwise (the violin's Good-sounds fit: CC BY 3.0, credited in README).
+Everything here is CC0 or derived only from sources that are CC0 or free of restrictions (VSCO-2-CE,
+the University of Iowa MIS; KB §13, Tier A), so it can ship, except where a row below says otherwise
+(the Good-sounds fits: CC BY 3.0, credited in README).
 
 | File | What | Source |
 |---|---|---|

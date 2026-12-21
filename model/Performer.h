@@ -513,7 +513,7 @@ class Performer {
   bool labNoFlat = false;   // labs: the model's own flattening with Pressure (flatCents off)
   float labAttackLift = -1.f, labAttackTau = -1.f, labAttackVary = -1.f;  // >= 0: override InstrumentDef's
 
-  // Flattening that follows the force (docs/MODEL.md; PLAN.md 13.1b). This
+  // Flattening that follows the force (docs/MODEL.md; docs/HISTORY.md 13.1b). This
   // model's open strings flatten with force far more than the real string where
   // the bow is slow (the robot-bowed cello G, mdw Vienna, CC BY 4.0:
   // tools/mdw_steady.py); its stopped notes don't. InstrumentDef::flatExcess
@@ -928,7 +928,7 @@ class Performer {
       if (def_->strings[i].openNote <= note) s = i;
     // An open string can't take vibrato: unless the playing is fast, a player
     // stops the note with the fourth finger on the string below (player doc
-    // §3.1; PLAN "Ideas") [T].
+    // §3.1; Avoid Open Strings, #24) [T].
     if (s > 0 && note == def_->strings[s].openNote && wantsStopped(slow, c)) --s;
     return s;
   }
@@ -987,7 +987,7 @@ class Performer {
         // and completes the slide (the "Russian" way, from underneath),
         // rather than the old finger stopping at the intermediary note and
         // the new one dropping on (Flesch's B-portamento, as quick shifts
-        // still do). Chosen by ear over the B-type (PLAN.md "Portamento").
+        // still do). Chosen by ear over the B-type (docs/HISTORY.md, #33).
         const bool glideIn = kArriveGlide && c.portamento > 0.f && gapRaw_ >= 0.3f;
         if (glideIn) via = n;
         hand_ = newHand;
