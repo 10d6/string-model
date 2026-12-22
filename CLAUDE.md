@@ -219,7 +219,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   reported (two keys snapped onto one note retrigger it).
 - **Phase 9 (multis)** is done (docs/HISTORY.md "Phase 9" has the measured
   costs: each part is a whole instrument, so idle parts sleep). The factory
-  multis are Duo, Octaves and String Trio; the owner wants no more for now.
+  multis are Duo, Octaves, String Trio and Tape Violins (docs/MODEL.md "Voices").
 - **Multis are on** (docs/MODEL.md "Voices"): each voice is a whole
   instrument. A zone's gain is plain volume on the output (`noteGain`),
   never the bow. New presets need a `"zone"` (violin [55, 103], cello
