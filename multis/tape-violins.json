@@ -1,0 +1,92 @@
+{
+  "format": "sk.multi",
+  "version": 1,
+  "synth": "string-model",
+  "name": "Tape Violins",
+  "parts": [
+    {
+      "preset": "tape-violin"
+    },
+    {
+      "preset": "tape-violin",
+      "level": -1,
+      "params": {
+        "player.number": 2
+      }
+    },
+    {
+      "preset": "tape-violin",
+      "level": -1,
+      "params": {
+        "player.number": 3
+      }
+    },
+    {
+      "preset": "tape-violin",
+      "level": 2,
+      "params": {
+        "instrument": 1
+      }
+    }
+  ],
+  "zones": [
+    {
+      "part": 0,
+      "key": [
+        55,
+        103
+      ]
+    },
+    {
+      "part": 1,
+      "key": [
+        55,
+        103
+      ]
+    },
+    {
+      "part": 2,
+      "key": [
+        55,
+        103
+      ]
+    },
+    {
+      "part": 3,
+      "key": [
+        36,
+        54
+      ]
+    }
+  ],
+  "bus": {
+    "on": true,
+    "space": "Plate",
+    "level": -3,
+    "decay": 0.9
+  },
+  "eq": {
+    "on": true,
+    "hp": 140,
+    "hpSlope": 12,
+    "lp": 5500,
+    "lpSlope": 12,
+    "bands": [
+      {
+        "freq": 350,
+        "gain": -2,
+        "q": 0.8
+      },
+      {
+        "freq": 1300,
+        "gain": 4,
+        "q": 0.7
+      },
+      {
+        "freq": 6000,
+        "gain": -3,
+        "q": 0.7
+      }
+    ]
+  }
+}

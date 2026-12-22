@@ -1,0 +1,29 @@
+{
+ "multi": "tape-violins",
+ "length": 12,
+ "events": [
+  {
+   "t": 0.1,
+   "on": 69,
+   "vel": 100
+  },
+  {
+   "t": 10,
+   "off": 69
+  }
+ ],
+ "expect": {
+  "soundBy": 0.4,
+  "levelAt": [
+   {
+    "t": 7,
+    "above": -35
+   },
+   {
+    "t": 9.8,
+    "below": -60
+   }
+  ]
+ },
+ "note": "The tape runs out: a held key stops after 8 s (shape 1 on Voice Level, a per-note shape)."
+}

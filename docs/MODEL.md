@@ -109,6 +109,14 @@ voice on their channel (§4).
 - Factory multis: `multis/duo.json` (cello up to F♯3, violin above) and
   `multis/octaves.json` (violin over a cello an octave down), both in the
   shared room. Both are stressed in CI on the strict build.
+- **Tape Violins** (`multis/tape-violins.json`, preset `tape-violin`): a
+  tape-replay keyboard's three violins in unison, made with the mod matrix. Players 1–3
+  on the same keys, each in Poly (Light), a cello below G3. Per note, a shape on Voice
+  Level stops the note after 8 s as the tape runs out; one slow LFO (0.6 Hz, wow) and a fast
+  drifting one (9 Hz, flutter) on Pitch Offset are Global, so every key wobbles together, as on
+  one capstan; Random moves the contact point, so no two notes are the same take.
+  Velocity changes only the attack. The narrow band is the multi's EQ (140 Hz–5.5 kHz).
+  It has no saturation or hiss. Heavy: a four-note chord is 12 players, ~2–3× realtime native.
 
 ### Poly: a player per key
 

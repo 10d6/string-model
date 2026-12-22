@@ -97,6 +97,8 @@ decision came from is in HISTORY.md.
 - Players are set by hand (the kit won't tell a part its index): Player 1 is
   the sound before, others are seeded by their number.
 - A small section is three violins (Players 1–3).
+- Tape Violins, a Mellotron-like multi, tried at the owner's suggestion
+  (21 December 2026), beside Duo, Octaves and String Trio.
 - Factory multis carry no body, mic or room modulation yet (its cost adds up
   over the voices).
 
