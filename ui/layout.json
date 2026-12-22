@@ -247,6 +247,16 @@
       ]
     },
     {
+      "kit": "arp",
+      "wide": true,
+      "info": "Plays the keys you hold as an arpeggio, or gives each key a sequence. Gate decides the bowing: up to 100% every note is a stroke of its own; over 100% the notes overlap and slur in one bow (with Legato Slurs on; raise Slur Range for wide chords). One player in Solo; with Polyphony Poly the notes go round up to four, and the Sequencer sounds best there. The sustain pedal holds the arpeggio. Fast rates suit Détaché, Spiccato, Sautillé and Pizzicato; at 1/32 the strings hardly have time to speak."
+    },
+    {
+      "kit": "arpPattern",
+      "wide": true,
+      "collapsed": true
+    },
+    {
       "kit": "modMatrix",
       "wide": true,
       "collapsed": true,

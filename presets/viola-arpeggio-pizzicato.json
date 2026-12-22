@@ -1,0 +1,27 @@
+{
+  "synthkit": 1,
+  "synth": "string-model",
+  "patchVersion": 2,
+  "name": "Viola Arpeggio, Pizzicato",
+  "category": "Viola",
+  "zone": {
+    "key": [48, 96]
+  },
+  "mod": [
+    {
+      "src": "modwheel",
+      "dst": "bow.dynamics",
+      "amt": 0.4
+    }
+  ],
+  "params": {
+    "instrument": 2,
+    "artic": 4,
+    "bow.dynamics": 0.7,
+    "arp.on": 1,
+    "arp.mode": 2,
+    "arp.octaves": 2,
+    "arp.rate": 6,
+    "arp.gate": 90
+  }
+}

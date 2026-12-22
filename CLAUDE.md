@@ -90,6 +90,7 @@ python3 tools/open_strings.py                      # open strings in tune under 
 python3 tools/harmonics_tuning.py                  # natural/artificial harmonics
 python3 tools/harmonic_timbre.py --data ~/data/phil/wav   # harmonics' timbre vs the Philharmonia (harmonic vs arco, partials 2-6)
 python3 tools/mod_check.py                         # the mod matrix: every source and destination, Solo and Poly (CI; 45 s)
+python3 tools/arp_check.py                         # the arpeggiator: every step on every instrument, bit for bit the notes played by hand (CI; 1 min); --presets: how evenly the arpeggio presets speak
 python3 tools/portamento_glide.py                  # Portamento: glide times on slow slurred leaps
 python3 tools/brightness_spread.py --vsco "<VSCO>/Strings/Solo Violin/Arco Vib" [render ...]   # f - p colour vs the recordings
 python3 tools/force_brightness.py                  # the string alone (string_lab): brightness vs bow force
@@ -203,7 +204,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   (single and doubled, violin, cello, viola and bass) and the stress test (both modes),
   and add a case to `tests/key_tests.cpp` for each bug found. Every key
   event is routed once, in `Keys`: the instrument and the kit's voices must
-  hear the same keys. The key check (`Performer::audit`, `checkKeys`,
+  hear the same notes. The key check (`Performer::audit`, `checkKeys`,
   docs/MODEL.md "The key check") runs in the tests every millisecond and
   in the synth while the owner plays, quietly (a status line in the Model
   panel, the console, a toast only if "Alert me" is ticked): a report (the
@@ -260,6 +261,13 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   continuous parameter gets `.modulatable()`, a line in the `Dst` enum and in
   `kDst` (same order, its range), and a place in `tools/mod_check.py`. New
   presets carry `"patchVersion": 2` and the mod wheel's route.
+- **The arpeggiator** (docs/MODEL.md "The arpeggiator"): the instrument takes its
+  notes from `ctx.events()` in `processGlobal` (`hear()`), never from
+  `processEvents`, which sees only the keys. `Keys` knows the keys down,
+  `Sounding` the notes sounding: ask the right one. After changing either, run
+  `tools/arp_check.py` and the strict stress with `arp.on=1 arp.gate=150` and
+  `arp.on=2` (CI does). A kit control that acts on voices does nothing here
+  unless the synth applies it.
 - **Sleep** (docs/MODEL.md "Sleep"): a silent instrument (under −110 dBFS
   for 0.5 s, no key, no bow) runs only its performer until a string is
   touched. Renders' silent tails and notes after a long silence therefore
@@ -461,7 +469,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
 
 ## CI
 
-Every PR: native checks (`--check`, `key_tests`, `reprepare_tests`, `performer_fuzz` single and doubled on all four instruments, and the stress test on a strict build where the key check aborts on any break: every instrument, the three multis, a late Player, Counter and Poly), the browser page (Chromium test + browser-vs-native
+Every PR: native checks (`--check`, `key_tests`, `reprepare_tests`, `performer_fuzz` single and doubled on all four instruments, and the stress test on a strict build where the key check aborts on any break: every instrument, the three multis, a late Player, Counter, Poly and the arpeggiator), the browser page (Chromium test + browser-vs-native
 comparison on `tests/crescendo.json` (`chord.json` until 12.4); chaotic passages diverge between the two
 builds, see `ci.yml`), a Pages preview linked on the PR, and plugin builds for Windows,
 macOS and Linux (plugin check, pluginval, auval; a zip per OS in the run's

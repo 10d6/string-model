@@ -206,7 +206,10 @@ are in HISTORY.md "Tried and not kept".
 - A "window width" control (player doc §6.3): from fully assisted to raw
   physics, for expressive controllers; MPE and breath profiles.
 - String-crossing lead, bow/finger asynchrony, KTH phrase timing: they need the
-  next note, which a live keyboard can't give without latency.
+  next note, which a live keyboard can't give without latency. (The arpeggiator
+  knows its next note, but the kit doesn't tell the synth.)
+- The arpeggiator's controls as linked controls in a multi (each voice has its own
+  now): permanent host parameters once added, so not until wanted.
 
 **Output**
 - The floor reflection (8.5): minor for a standing violinist, and the VSCO
@@ -241,8 +244,8 @@ fourths (`stayReach`) and the dynamics law's soft end were.
 
 The kit work String Model asked for is in
 [SYNTHKIT-PROPOSALS.md](SYNTHKIT-PROPOSALS.md); still open there: S8 (the
-page's lit keys after a stuck note, cosmetic) and S12 (the shared bus's
-defaults in API.md, a doc).
+page's lit keys after a stuck note, cosmetic), S12 (the shared bus's
+defaults in API.md, a doc) and S14 (the sequencer's Latch, a bug).
 
 ## How each change is checked
 

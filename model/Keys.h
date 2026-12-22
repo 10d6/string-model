@@ -123,6 +123,8 @@ class Keys {
   // The listeners agree: every key the instrument holds is down here.
   // Returns the first that isn't (a note that would stick), or -1. P is the
   // Performer (heldCount, heldNote); a template keeps this header free of it.
+  // (For the tests; the synth asks Sounding, below, which knows the
+  // arpeggiator's notes too.)
   template <class P>
   int strayHeld(const P& performer) const {
     for (int i = 0; i < performer.heldCount(); ++i)
@@ -141,6 +143,55 @@ class Keys {
   static bool valid(int note) { return note >= 0 && note < 128; }
   Key key_[128];
   int represses_ = 0;
+};
+
+// Which notes sound, as against which keys are down: the same thing until
+// the kit's arpeggiator or sequencer runs (docs/MODEL.md "The arpeggiator"),
+// which plays notes of its own from the keys. The synth asks it about every
+// note on its way to the instrument, after the arpeggiator.
+//
+// Played notes come one at a time per pitch (Keys saw to that). The
+// arpeggiator's can overlap on one pitch: with Gate over 100% a repeated note
+// starts before the last one's note-off, and two sequencer lanes can meet. So
+// they are counted, and a pitch ends when its last note does; else the
+// earlier note's late note-off would cut the new one short.
+class Sounding {
+ public:
+  void on(int note, bool arp) {
+    if (!valid(note)) return;
+    if (arp) ++arp_[note];
+    else key_[note] = 1;
+  }
+  // True if the pitch ends: the instrument should hear this note-off.
+  bool off(int note, bool arp) {
+    if (!valid(note)) return false;
+    int& n = arp ? arp_[note] : key_[note];
+    if (n == 0) return false;
+    --n;
+    return !down(note);
+  }
+  void clear() {
+    for (int i = 0; i < 128; ++i) arp_[i] = key_[i] = 0;
+  }
+  bool down(int note) const { return valid(note) && arp_[note] + key_[note] > 0; }
+  // Notes the kit's voices hold: one each, overlapping or not.
+  int voices() const {
+    int n = 0;
+    for (int i = 0; i < 128; ++i) n += arp_[i] + key_[i];
+    return n;
+  }
+  // Keys::strayHeld for the notes: the first the instrument holds that isn't
+  // sounding here (a note that would stick), or -1.
+  template <class P>
+  int strayHeld(const P& performer) const {
+    for (int i = 0; i < performer.heldCount(); ++i)
+      if (!down(performer.heldNote(i))) return performer.heldNote(i);
+    return -1;
+  }
+
+ private:
+  static bool valid(int note) { return note >= 0 && note < 128; }
+  int arp_[128] = {}, key_[128] = {};
 };
 
 }  // namespace sm

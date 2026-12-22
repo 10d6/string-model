@@ -183,6 +183,7 @@ remain (PLAN.md "Open questions").
 |---|---|
 | #104 | The kit's mod matrix (12 routes, 3 LFOs, 2 shapes), with per-note sources handed from the silent voices to the instrument; the mod wheel becomes a route. Bit-identical without routes |
 | #105 | Tape Violins: a Mellotron-like multi and its preset, made with the matrix (tape that runs out, wow and flutter shared by every key) |
+| #106 | The kit's arpeggiator and sequencer, heard by the instrument through `ctx.events()` (synthkit #83; synthkit to 1e080f5, which also brings Record); five presets. Off, bit-identical |
 
 ## Phase notes
 

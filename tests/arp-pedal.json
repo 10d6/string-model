@@ -1,0 +1,30 @@
+{
+  "patch": "init",
+  "params": {
+    "room.mix": 0,
+    "arp.on": 1,
+    "arp.sync": 1
+  },
+  "transport": {
+    "bpm": 120,
+    "playing": true
+  },
+  "length": 6,
+  "events": [
+    { "t": 0, "on": 67, "vel": 96 },
+    { "t": 0, "on": 71, "vel": 96 },
+    { "t": 0, "on": 74, "vel": 96 },
+    { "t": 0.5, "cc": 64, "value": 127 },
+    { "t": 1, "off": 67 },
+    { "t": 1, "off": 71 },
+    { "t": 1, "off": 74 },
+    { "t": 1.6, "on": 71, "vel": 96 },
+    { "t": 1.9, "off": 71 },
+    { "t": 3, "cc": 64, "value": 0 }
+  ],
+  "expect": {
+    "levelAt": [ { "t": 1.5, "above": -45, "window": 0.12 }, { "t": 2.8, "above": -45, "window": 0.12 }, { "t": 4.2, "below": -50 }
+    ],
+    "silentAfter": 5.5
+  }
+}

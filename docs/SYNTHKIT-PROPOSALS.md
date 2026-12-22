@@ -7,9 +7,9 @@ Model moves its submodule in its own PR (String Model's Phase 9, the
 multis, is in its `docs/HISTORY.md`).
 
 Most of it is done; the sections below are kept as the record of what was
-asked and why. **Open: S8 and S12.**
+asked and why. **Open: S8, S12 and S14.**
 
-## Status (checked against synthkit 7a743d4, December 2026)
+## Status (checked against synthkit 1e080f5, December 2026)
 
 | | | |
 |---|---|---|
@@ -26,6 +26,7 @@ asked and why. **Open: S8 and S12.**
 | S11 widget `ctx.onMessage` options | done | #53 |
 | S12 the bus's defaults in API.md | open (doc) | API.md §5b still lists `BusSettings` without defaults |
 | S13 the browser test's first chord | done | synthkit #57: the test allows 1.5 s |
+| S14 the sequencer's Latch turned off | open (bug) | its latched lanes play on |
 
 ## Background: String Model
 
@@ -311,6 +312,16 @@ the page's wait for the first note.
 - A browser test that waits for the engine's first processed block before
   it starts the 500 ms (or polls up to a second), so it measures the keys,
   not the reverb's build.
+
+## S14. Turning the sequencer's Latch off leaves its lanes playing (a bug)
+
+**Found with the arpeggiator (#106).** With `arp.on` Sequencer and Latch on, let
+the keys go (the lanes play on, as they should), then turn Latch off: they
+never stop, short of Stop all sound or turning the sequencer off. The
+arpeggiator does stop (`Arp::unlatch`); `Seq` has no counterpart. The same in
+`examples/basic`. **Wanted:** when Latch goes off, release every lane whose key
+isn't down or held by the pedal.
+
 ## Already done in the kit (no action)
 
 From String Model's old "Waiting on synthkit" list: diagnostics on *Stop all
