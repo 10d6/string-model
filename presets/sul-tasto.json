@@ -1,10 +1,11 @@
 {
   "synthkit": 1,
   "synth": "string-model",
-  "patchVersion": 1,
+  "patchVersion": 2,
   "name": "Sul Tasto",
   "category": "Violin",
   "zone": { "key": [55, 103] },
+  "mod": [{ "src": "modwheel", "dst": "bow.dynamics", "amt": 0.45 }],
   "params": {
     "bow.contact": -0.8,
     "bow.pressure": -0.35,

@@ -1,0 +1,77 @@
+{
+ "synthkit": 1,
+ "synth": "string-model",
+ "patchVersion": 2,
+ "name": "Busy Modulation (test)",
+ "params": {
+  "master": -6,
+  "lfo1.mode": 1,
+  "lfo1.rate": 5,
+  "lfo2.rate": 0.7,
+  "lfo3.shape": 5,
+  "lfo3.rate": 8,
+  "room.mix": 0
+ },
+ "mod": [
+  {
+   "src": "modwheel",
+   "dst": "bow.dynamics",
+   "amt": 0.45
+  },
+  {
+   "src": "lfo1",
+   "dst": "sk.pitch",
+   "amt": 0.03
+  },
+  {
+   "src": "lfo2",
+   "dst": "sk.level",
+   "amt": -0.4
+  },
+  {
+   "src": "velocity",
+   "dst": "bow.contact",
+   "amt": 0.5
+  },
+  {
+   "src": "random",
+   "dst": "bow.pressure",
+   "amt": 0.3
+  },
+  {
+   "src": "key",
+   "dst": "bow.tilt",
+   "amt": 0.5
+  },
+  {
+   "src": "lfo3",
+   "dst": "bow.dynamics",
+   "amt": 0.2
+  },
+  {
+   "src": "release.vel",
+   "dst": "bow.releaseRing",
+   "amt": -0.8
+  },
+  {
+   "src": "note.age",
+   "dst": "vib.depth",
+   "amt": 0.4
+  },
+  {
+   "src": "shape1",
+   "dst": "body.brilliance",
+   "amt": 0.3
+  },
+  {
+   "src": "lfo2",
+   "dst": "mic.angle",
+   "amt": 0.1
+  },
+  {
+   "src": "velocity",
+   "dst": "bow.bite",
+   "amt": 0.6
+  }
+ ]
+}

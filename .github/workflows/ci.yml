@@ -56,6 +56,10 @@ jobs:
         run: ./build/key_tests
       - name: Poly's extra players are re-set without allocating (tests/reprepare_tests.cpp)
         run: ./build/reprepare_tests
+      - name: The mod matrix reaches the instrument (every source and destination, tools/mod_check.py)
+        run: |
+          sudo apt-get install -y -q python3-numpy
+          /usr/bin/python3 tools/mod_check.py build/stringmodel_render
       - name: Key handling, random playing (all keys up -> the bow lifts; one key -> one note; single and doubled MIDI input; violin, cello, viola and bass)
         run: |
           ./build/performer_fuzz 5 && ./build/performer_fuzz 5 doubled
@@ -98,6 +102,9 @@ jobs:
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 8 chord.poly=1 chord.polyLoad=1 instrument=1
           # Melody: a tune over the keys played as a bass, an octave up as the kit advises.
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap sk.counter=3 sk.transpose=12 sk.scale=1
+          # Twelve mod routes at once (docs/MODEL.md "Modulation"), Solo and Poly.
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 --mode overlap --patch "$PWD/tests/patches/mod-busy.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --patch "$PWD/tests/patches/mod-busy.json" chord.poly=1
       - name: Upload renders
         if: always()
         uses: actions/upload-artifact@v6

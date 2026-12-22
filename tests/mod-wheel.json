@@ -1,0 +1,36 @@
+{
+ "patch": "init",
+ "length": 4,
+ "params": {
+  "room.mix": 0
+ },
+ "events": [
+  {
+   "t": 0.1,
+   "on": 69,
+   "vel": 80
+  },
+  {
+   "t": 1.5,
+   "cc": 1,
+   "value": 127
+  },
+  {
+   "t": 3,
+   "off": 69
+  }
+ ],
+ "expect": {
+  "levelAt": [
+   {
+    "t": 1.4,
+    "below": -25
+   },
+   {
+    "t": 2.8,
+    "above": -25
+   }
+  ]
+ },
+ "note": "The mod wheel's route to Dynamics."
+}

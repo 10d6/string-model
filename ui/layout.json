@@ -247,6 +247,32 @@
       ]
     },
     {
+      "kit": "modMatrix",
+      "wide": true,
+      "collapsed": true,
+      "info": "Any source moves any of the bow, vibrato, body, mic and room controls. Velocity, Key, Random, Note Age and Per Voice LFOs belong to each note: with Polyphony Solo the last key pressed leads; with Poly each player follows its own key (the body, mics and room, which the players share, follow the last key pressed). The mod wheel's route to Dynamics is an ordinary one: change it or remove it. Moving the body or the mics all the time takes more processing (about half as much again); the bow and vibrato cost almost nothing."
+    },
+    {
+      "kit": "lfo1",
+      "collapsed": true
+    },
+    {
+      "kit": "lfo2",
+      "collapsed": true
+    },
+    {
+      "kit": "lfo3",
+      "collapsed": true
+    },
+    {
+      "kit": "shape1",
+      "collapsed": true
+    },
+    {
+      "kit": "shape2",
+      "collapsed": true
+    },
+    {
       "title": "Model",
       "collapsed": true,
       "controls": [
@@ -264,7 +290,7 @@
     }
   ],
   "paramInfo": {
-    "bow.dynamics": "Bow speed and bow–bridge distance together, as players do it (mod wheel, CC 11). Velocity adds to it per note.",
+    "bow.dynamics": "Bow speed and bow–bridge distance together, as players do it (CC 11, expression). Velocity adds to it per note. The mod wheel adds to it too, through the Modulation panel: at rest it leaves the knob's setting, at the top (with the usual route) it takes Dynamics to full. Set the route's amount, or point the wheel at something else, there.",
     "bow.pressure": "Bow force relative to the playable window. Low: airy, surface sound. High: crunch and growl. Aftertouch adds to it.",
     "bow.contact": "Where the bow meets the string: over the fingerboard (dark, soft) to near the bridge (bright, or glassy: see Ponticello Style). CC 74.",
     "bow.tilt": "How far the bow is tilted toward the fingerboard. Flat: all the hair meets the string, a wide ribbon with the force spread across it, fuller and a little darker, with a crisper bounce in spiccato. Tilted (about 45 degrees): fewer hairs, a narrow ribbon on its edge, a touch more brilliance, most of all near the bridge, and a softer bounce. The middle is the bow before this control existed.",
@@ -327,7 +353,9 @@
     "player.timing": "How much later than Player 1 this player may start a note (each note's lateness is random within it, around the player's own tendency). Players in real ensembles differ by tens of milliseconds. When you play live, this player answers that much later.",
     "player.tuning": "How far out of tune this player's notes may be, in cents: each stopped note gets its own small error (open strings can't be retuned). A chord's intervals stay pure.",
     "player.vibrato": "How far this player's vibrato rate and width differ from the preset's (up to ±0.6 Hz and ±30% at 100%).",
-    "player.habits": "How far this player's habits differ from the preset's: Intonation Style, Vibrato Shaping and Portamento, each up to ±0.3 at 100%."
+    "player.habits": "How far this player's habits differ from the preset's: Intonation Style, Vibrato Shaping and Portamento, each up to ±0.3 at 100%.",
+    "sk.pitch": "The finger's pitch offset, for the Modulation panel to move: a pitch LFO, a scoop into each note. It moves the string being played, as pitch bend does, but doesn't count as a finger on an open string.",
+    "sk.level": "The instrument's level before its body and room, for the Modulation panel to move: tremolo, gates, velocity. The bow doesn't change, so the tone doesn't either; for louder playing use Dynamics."
   },
   "enabledWhen": {
     "chord.window": {
@@ -375,7 +403,11 @@
     "body.wolf": {
       "when": {
         "param": "instrument",
-        "in": ["Cello", "Viola", "Double Bass"]
+        "in": [
+          "Cello",
+          "Viola",
+          "Double Bass"
+        ]
       },
       "why": "The violin has no wolf note: choose the Cello, Viola or Double Bass."
     },

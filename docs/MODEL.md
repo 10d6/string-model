@@ -98,7 +98,7 @@ voice on their channel (§4).
   on the bar when Link is first turned on. Linking is absolute: turning it on gives every voice the
   selected voice's values, so a pizzicato bass and a bowed violin both take
   the selected one's articulation until a voice is unlinked (its dot on the
-  bar). A keyswitch or a Dynamics controller (CC 1, 11) still sets a voice's
+  bar). A keyswitch or the Dynamics controller (CC 11) still sets a voice's
   own value; the link puts it back only when the linked value moves. The
   plugin's host parameters are `mix.link.<id>`: add to the list's end, never
   remove one. `tests/multi-linked.json` plucks the violin through the link
@@ -274,6 +274,48 @@ different players of the same instrument (player doc §4.1; Phase 9 M5).
   - tuning (no vibrato): within ±5 cents of Player 1, SD 1.5–2 cents.
   - Three copies of Player 1 sum to +9.6 dB (one violin, louder); Players
     1–3 to +5 dB (three players).
+
+### Modulation
+
+The kit's mod matrix (API.md §6): 12 routes, 3 LFOs and 2 shapes. A patch
+without routes sounds as it did before (185 renders bit-identical).
+
+- **Per-note sources.** The kit evaluates the matrix per voice, and globally
+  with per-note sources (velocity, key, random, note age, Per Voice LFOs,
+  Note shapes) counting as 0. The instrument plays in `processGlobal`, so
+  on its own it would only hear the global kind. Each silent voice therefore
+  leaves its note's values in `noteMod_` from its `render`, which runs before
+  `processGlobal` in the same block, and every setting the instrument takes
+  goes through `modulated(note, destination)`.
+- **Which note.** Solo: the last key pressed of those down
+  (`Performer::following`), else the last played. Poly: each player its own
+  key. A note-on applies its note's values just before the performer
+  hears it, since Attack Bite, Attack Swell and the shift are taken there; so a late
+  Player's note gets its own too. What the players share (`instrumentControls`,
+  the radiation, the room: one per voice) follows the last key pressed.
+- **After the key-up** the silent voice is gone but the string rings: the note
+  keeps its own part (its value less the global one), and global sources go on
+  moving under it, so a tremolo carries on through the tail. A voice renders
+  once more after its release, for `release.vel`.
+- **Pitch Offset** (`sk.pitch`) moves the strings being bowed
+  (`PerformerControls::pitchMod`), smoothed as the bend is (~5 ms). It is apart
+  from the bend because a bent open string counts as stopped (its tuning
+  allowance goes): an LFO crosses 0 twice a cycle and the allowance would
+  switch with it. **Voice Level** (`sk.level`) scales the bridge force before the body,
+  ramped over ~3 ms, per player. Poly's died-away test allows for it, or a
+  tremolo's dip would put a ringing player to sleep.
+- **Destinations** are the continuous bow, left hand, body, mic and room
+  controls (`kDst`). Not the switches, nor the settings that decide how keys are read (Slur
+  Range, Chord Window), nor a player's identity.
+- **The mod wheel** is a route to Dynamics in every preset (amount 0.45: from
+  the knob's default 0.55 to full), not a fixed mapping. `migratePatch` adds it
+  to sounds saved before (patch version 2), with the amount that takes theirs to full.
+  CC 11, CC 74 and aftertouch keep their mappings.
+- **Cost** (one held note, native, ±10%): bow and vibrato routes nothing
+  measurable; a moving body or mic control +40 to +65% (the radiation's modes are
+  worked out again).
+- Checked by `tools/mod_check.py` (CI): every source and destination, Solo and
+  Poly.
 
 ### Sleep
 
@@ -1701,7 +1743,7 @@ What this shows:
     open and stopped; 3–4 note chords) gives one slip per period on both
     strings, at their own pitches.
 
-**Playability assistant.** `Dynamics` (mod wheel, CC 11, plus velocity ×
+**Playability assistant.** `Dynamics` (CC 11, the mod wheel's route, plus velocity ×
 `Velocity → Dynamics`) gives d ∈ [0, 1]. Then:
 - v_b/β = 0.6 e^{3d}: the level law L ≈ 7.7 ln(v_b/β), about 23 dB from
   pp to ff.

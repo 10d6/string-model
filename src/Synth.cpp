@@ -42,12 +42,18 @@ struct StringModel;
 // same keys the instrument does (model/Keys.h) and never the sustain or
 // sostenuto pedal (processEvents), which the instrument ignores: a voice is
 // held exactly while its key is down.
+//
+// They also carry the mod matrix's per-note values (docs/MODEL.md
+// "Modulation"): render() hands the instrument each destination as this note
+// modulates it. One render more after the key-up brings release.vel.
 struct SilentVoice : Voice {
-  void start(const NoteOn&, const StartInfo&) override { held = true; }
+  explicit SilentVoice(StringModel& s) : synth(s) {}
+  void start(const NoteOn&, const StartInfo&) override { held = last = true; }
   void release() override { held = false; }
-  void render(VoiceContext&, Buffer&) override {}
-  bool active() const override { return held; }
-  bool held = false;
+  void render(VoiceContext& ctx, Buffer&) override;
+  bool active() const override { return held || last; }
+  StringModel& synth;
+  bool held = false, last = false;
 };
 
 namespace {
@@ -130,70 +136,88 @@ struct StringModel : Synth {
   Param polyLoad;
   Param pontStyle;
   Param tilt;
+  Param pitchOffset, voiceLevel;  // the mod matrix's own (sk.pitch, sk.level)
+
+  // The mod matrix's destinations (docs/MODEL.md "Modulation"), with their
+  // ranges as defineParams gives them. In the order of the enum.
+  enum Dst : int {
+    kD_dynamics, kD_pressure, kD_contact, kD_pontStyle, kD_tilt, kD_bite, kD_attackSwell,
+    kD_bowChange, kD_releaseRing, kD_wander, kD_tremRate, kD_vibDepth, kD_vibRate, kD_vibDelay,
+    kD_vibShape, kD_shiftTime, kD_portamento, kD_pitchWander, kD_noise, kD_bowCatch, kD_bowNoise,
+    kD_slideNoise, kD_coupling, kD_wolf, kD_hill, kD_resonance, kD_a0, kD_nasal, kD_brilliance,
+    kD_softness, kD_voice, kD_stringColour, kD_width, kD_micAngle, kD_micElevation, kD_micDistance,
+    kD_roomMix, kD_pitchOffset, kD_voiceLevel,
+    kDstCount
+  };
+  struct DstInfo {
+    Param StringModel::*param;
+    float lo, hi;
+  };
+  static const DstInfo kDst[kDstCount];
 
   void defineParams(ParamBuilder& b) override {
     instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola", "Double Bass"}).group("Instrument");
     artic = b.add("artic").name("Articulation").choices({"Arco", "Martelé", "Spiccato", "Tremolo", "Pizzicato", "Harmonics", "Sautillé"}).def(0).group("Instrument");
-    tremRate = b.add("artic.tremRate").name("Tremolo Rate").range(6, 18).def(12.2).unit("/s").smoothing(0).group("Bow");
-    dynamics = b.add("bow.dynamics").name("Dynamics").range(0, 1).def(0.55).smoothing(0).group("Bow").cc(1).cc(11);
+    tremRate = b.add("artic.tremRate").modulatable().name("Tremolo Rate").range(6, 18).def(12.2).unit("/s").smoothing(0).group("Bow");
+    dynamics = b.add("bow.dynamics").modulatable().name("Dynamics").range(0, 1).def(0.55).smoothing(0).group("Bow").cc(11);
     velSens = b.add("bow.velSens").name("Velocity → Dynamics").range(0, 1).def(0.7).smoothing(0).group("Bow");
-    pressure = b.add("bow.pressure").name("Pressure").range(-1, 1).def(0).smoothing(0).group("Bow");
+    pressure = b.add("bow.pressure").modulatable().name("Pressure").range(-1, 1).def(0).smoothing(0).group("Bow");
     atPressure = b.add("bow.atPressure").name("Aftertouch → Pressure").range(0, 1).def(0.5).smoothing(0).group("Bow");
-    contact = b.add("bow.contact").name("Contact Point").range(-1, 1).def(0).smoothing(0).group("Bow").cc(74);
-    bite = b.add("bow.bite").name("Attack Bite").range(0, 1).def(0.3).smoothing(0).group("Bow");
+    contact = b.add("bow.contact").modulatable().name("Contact Point").range(-1, 1).def(0).smoothing(0).group("Bow").cc(74);
+    bite = b.add("bow.bite").modulatable().name("Attack Bite").range(0, 1).def(0.3).smoothing(0).group("Bow");
     legato = b.add("bow.legato").name("Legato Slurs").toggle().def(1).group("Bow");
-    bowChange = b.add("bow.change").name("Bow Change").range(0.008, 0.2).def(0.02).unit("s").smoothing(0).group("Bow");
+    bowChange = b.add("bow.change").modulatable().name("Bow Change").range(0.008, 0.2).def(0.02).unit("s").smoothing(0).group("Bow");
     releaseMode = b.add("bow.release").name("Release").choices({"Auto (Key-Up Speed)", "Lift", "Stop on String", "Finger Off"}).def(0).group("Bow");
-    noise = b.add("bow.noise").name("Rosin Noise").range(0, 0.5).def(0.12).smoothing(0).group("Bow");
+    noise = b.add("bow.noise").modulatable().name("Rosin Noise").range(0, 0.5).def(0.12).smoothing(0).group("Bow");
     friction = b.add("bow.friction").name("Friction Model").choices({"Thermal", "Classic", "Enhanced Thermal"}).def(2).group("Bow");
     chordWindow = b.add("chord.window").name("Chord Window").range(0, 0.08).def(0.035).unit("s").smoothing(0).group("Bow");
     rollTime = b.add("chord.roll").name("Chord Roll").range(0.02, 0.2).def(0.06).unit("s").smoothing(0).group("Bow");
-    vibDepth = b.add("vib.depth").name("Vibrato Depth").range(0, 60).def(26).unit("ct").smoothing(0).group("Left Hand");
-    vibRate = b.add("vib.rate").name("Vibrato Rate").range(3, 9).def(5.5).unit("Hz").smoothing(0).group("Left Hand");
-    vibDelay = b.add("vib.delay").name("Vibrato Delay").range(0, 1).def(0.1).unit("s").smoothing(0).group("Left Hand");
-    shiftTime = b.add("finger.shift").name("Shift Time").range(0, 0.3).def(0.04).unit("s").smoothing(0).group("Left Hand");
+    vibDepth = b.add("vib.depth").modulatable().name("Vibrato Depth").range(0, 60).def(26).unit("ct").smoothing(0).group("Left Hand");
+    vibRate = b.add("vib.rate").modulatable().name("Vibrato Rate").range(3, 9).def(5.5).unit("Hz").smoothing(0).group("Left Hand");
+    vibDelay = b.add("vib.delay").modulatable().name("Vibrato Delay").range(0, 1).def(0.1).unit("s").smoothing(0).group("Left Hand");
+    shiftTime = b.add("finger.shift").modulatable().name("Shift Time").range(0, 0.3).def(0.04).unit("s").smoothing(0).group("Left Hand");
     // Strings lowest to highest: violin G D A E, viola and cello C G D A,
     // bass E A D G (named by position: the instruments' names differ).
     stringSel = b.add("string.select").name("String").choices({"Auto", "Lowest", "Second", "Third", "Highest"}).def(0).group("Left Hand");
     keyswitches = b.add("string.keys").name("Keyswitches").toggle().def(1).group("Left Hand");
-    slideNoise = b.add("finger.noise").name("Slide Noise").range(0, 1).def(0.4).smoothing(0).group("Left Hand");
+    slideNoise = b.add("finger.noise").modulatable().name("Slide Noise").range(0, 1).def(0.4).smoothing(0).group("Left Hand");
     intonation = b.add("finger.intonation").name("Intonation").range(0, 1).def(0.8).smoothing(0).group("Left Hand");
-    coupling = b.add("body.coupling").name("Body Coupling").range(0, 2).def(1).smoothing(0).group("Instrument");
-    hill = b.add("body.hill").name("Bridge Hill").range(1800, 3400).log().def(2600).unit("Hz").smoothing(0).group("Instrument");
+    coupling = b.add("body.coupling").modulatable().name("Body Coupling").range(0, 2).def(1).smoothing(0).group("Instrument");
+    hill = b.add("body.hill").modulatable().name("Bridge Hill").range(1800, 3400).log().def(2600).unit("Hz").smoothing(0).group("Instrument");
     mute = b.add("body.mute").name("Mute").toggle().def(0).group("Instrument");
-    resonance = b.add("body.resonance").name("Body Resonance").range(0, 1).def(1).smoothing(0).group("Instrument");
+    resonance = b.add("body.resonance").modulatable().name("Body Resonance").range(0, 1).def(1).smoothing(0).group("Instrument");
     output = b.add("out.mode").name("Output").choices({"Library Mic", "Library Mic (Smooth)", "Pickup", "Modelled"}).def(3).group("Output");
-    width = b.add("out.width").name("Stereo Width").range(0, 1).def(1).smoothing(0).group("Output");
-    roomMix = b.add("room.mix").name("Room").range(0, 100).def(20).unit("%").group("Output");
+    width = b.add("out.width").modulatable().name("Stereo Width").range(0, 1).def(1).smoothing(0).group("Output");
+    roomMix = b.add("room.mix").modulatable().name("Room").range(0, 100).def(20).unit("%").group("Output");
     roomSpace = b.add("room.space").name("Space").choices({"Room", "Chamber", "Hall", "Cathedral", "Plate"}).def(2).group("Output");
     // Body character (KB §5.8): offsets from the measured violin, in dB.
-    a0 = b.add("body.a0").name("Air Resonance").range(-9, 9).def(0).unit("dB").smoothing(0).group("Body");
-    nasal = b.add("body.nasal").name("Nasality").range(-9, 9).def(0).unit("dB").smoothing(0).group("Body");
-    brilliance = b.add("body.brilliance").name("Brilliance").range(-9, 9).def(0).unit("dB").smoothing(0).group("Body");
-    softness = b.add("body.softness").name("Softness").range(-6, 12).def(0).unit("dB").smoothing(0).group("Body");
-    voice = b.add("body.voice").name("Voice").range(-10, 10).def(0).unit("%").smoothing(0).group("Body");
+    a0 = b.add("body.a0").modulatable().name("Air Resonance").range(-9, 9).def(0).unit("dB").smoothing(0).group("Body");
+    nasal = b.add("body.nasal").modulatable().name("Nasality").range(-9, 9).def(0).unit("dB").smoothing(0).group("Body");
+    brilliance = b.add("body.brilliance").modulatable().name("Brilliance").range(-9, 9).def(0).unit("dB").smoothing(0).group("Body");
+    softness = b.add("body.softness").modulatable().name("Softness").range(-6, 12).def(0).unit("dB").smoothing(0).group("Body");
+    voice = b.add("body.voice").modulatable().name("Voice").range(-10, 10).def(0).unit("%").smoothing(0).group("Body");
     // Player habits (instrument-research player_technique_and_responsiveness.md).
     intonStyle = b.add("finger.style").name("Intonation Style").range(0, 1).def(0.7).smoothing(0).group("Left Hand");
-    vibShape = b.add("vib.shape").name("Vibrato Shaping").range(0, 1).def(0.7).smoothing(0).group("Left Hand");
+    vibShape = b.add("vib.shape").modulatable().name("Vibrato Shaping").range(0, 1).def(0.7).smoothing(0).group("Left Hand");
     metric = b.add("bow.metric").name("Metric Emphasis").range(0, 1).def(0.5).smoothing(0).group("Bow");
-    portamento = b.add("finger.portamento").name("Portamento").range(0, 1).def(0.3).smoothing(0).group("Left Hand");
+    portamento = b.add("finger.portamento").modulatable().name("Portamento").range(0, 1).def(0.3).smoothing(0).group("Left Hand");
     slurRange = b.add("bow.slurRange").name("Slur Range").range(1, 24).integer().def(12).unit("st").group("Bow");
     // Phase 7a: where the mic pair is (Modelled output), in the player's frame.
-    micAngle = b.add("mic.angle").name("Mic Angle").range(-180, 180).def(0).unit("°").group("Output");
-    micElevation = b.add("mic.elevation").name("Mic Elevation").range(-30, 90).def(30).unit("°").group("Output");
+    micAngle = b.add("mic.angle").modulatable().name("Mic Angle").range(-180, 180).def(0).unit("°").group("Output");
+    micElevation = b.add("mic.elevation").modulatable().name("Mic Elevation").range(-30, 90).def(30).unit("°").group("Output");
     // Phase 7b: the pair's distance (far field from 0.4 m until the near field, 7c).
-    micDistance = b.add("mic.distance").name("Mic Distance").range(0.05, 10).log().def(1.5).unit("m").group("Output");
+    micDistance = b.add("mic.distance").modulatable().name("Mic Distance").range(0.05, 10).log().def(1.5).unit("m").group("Output");
     // A player habit (the Philharmonia recordings): bowed notes grow into their level.
-    attackSwell = b.add("bow.swell").name("Attack Swell").range(0, 1).def(0.75).smoothing(0).group("Bow");
+    attackSwell = b.add("bow.swell").modulatable().name("Attack Swell").range(0, 1).def(0.75).smoothing(0).group("Bow");
     // A player habit: notes that would be open strings are stopped on the
     // string below, so they can take vibrato.
     avoidOpen = b.add("finger.avoidOpen").name("Avoid Open Strings").choices({"Off", "On"}).def(1).group("Left Hand");
     // Phase 8.2: a wolf eliminator on the cello's main body mode (KB §5.4).
-    wolf = b.add("body.wolf").name("Wolf Eliminator").range(0, 1).def(0).smoothing(0).group("Instrument");
+    wolf = b.add("body.wolf").modulatable().name("Wolf Eliminator").range(0, 1).def(0).smoothing(0).group("Instrument");
     // The recorded onsets (cello): a real bow's catch and scratch at each stroke.
-    bowCatch = b.add("bow.catch").name("Bow Catch").range(0, 2).def(1).smoothing(0).group("Bow");
+    bowCatch = b.add("bow.catch").modulatable().name("Bow Catch").range(0, 2).def(1).smoothing(0).group("Bow");
     // The held tone's bow noise (cello): the measured part the friction's own noise lacks.
-    bowNoise = b.add("bow.hairNoise").name("Bow Noise").range(0, 2).def(1).smoothing(0).group("Bow");
+    bowNoise = b.add("bow.hairNoise").modulatable().name("Bow Noise").range(0, 2).def(1).smoothing(0).group("Bow");
     // Phase 9 (M5): who plays this voice (docs/MODEL.md "Players"). Player 1
     // is the reference player, today's sound; 2-8 are other players of the
     // same instrument, each with their own random choices and habits, a
@@ -205,13 +229,13 @@ struct StringModel : Synth {
     vibVariation = b.add("player.vibrato").name("Vibrato Variation").range(0, 100).def(50).unit("%").smoothing(0).group("Player");
     habitVariation = b.add("player.habits").name("Habit Variation").range(0, 100).def(50).unit("%").smoothing(0).group("Player");
     // How freely the strings ring after the bow lifts (docs/MODEL.md "Release").
-    releaseRing = b.add("bow.releaseRing").name("Release Ring").range(0, 100).def(100).unit("%").smoothing(0).group("Bow");
+    releaseRing = b.add("bow.releaseRing").modulatable().name("Release Ring").range(0, 100).def(100).unit("%").smoothing(0).group("Bow");
     // The held tone's slow life: bow and fingers drift (docs/MODEL.md "Tone wander").
-    wander = b.add("bow.wander").name("Tone Wander").range(0, 100).def(50).unit("%").smoothing(0).group("Bow");
+    wander = b.add("bow.wander").modulatable().name("Tone Wander").range(0, 100).def(50).unit("%").smoothing(0).group("Bow");
     // Each finger's own slow pitch drift (docs/MODEL.md "Tone wander").
-    pitchWander = b.add("finger.wander").name("Pitch Wander").range(0, 100).def(50).unit("%").smoothing(0).group("Left Hand");
+    pitchWander = b.add("finger.wander").modulatable().name("Pitch Wander").range(0, 100).def(50).unit("%").smoothing(0).group("Left Hand");
     // Each string's own colour, fitted per string (docs/MODEL.md "String colour").
-    stringColour = b.add("body.stringColour").name("String Colour").range(0, 100).def(100).unit("%").smoothing(0).group("Body");
+    stringColour = b.add("body.stringColour").modulatable().name("String Colour").range(0, 100).def(100).unit("%").smoothing(0).group("Body");
     // Which recordings the violin's body is fitted to (docs/MODEL.md "Body fit").
     bodyFit = b.add("body.fit").name("Body Fit").choices({"VSCO", "Good-sounds"}).def(0).group("Body");
     // Polyphony (docs/MODEL.md "Poly"): Solo is one player (slurs, double
@@ -223,11 +247,11 @@ struct StringModel : Synth {
     polyLoad = b.add("chord.polyLoad").name("Poly Load").choices({"Full", "Light"}).def(0).group("Bow");
     // Toward the bridge (Contact Point > 0): 0 ordinario (Helmholtz: louder, the same colour), 1 glassy
     // (multiple slipping: the fundamental down, a score's "sul pont."); pont doc §1, §4 (Phase 12.2).
-    pontStyle = b.add("bow.pontStyle").name("Ponticello Style").range(0, 1).def(1).smoothing(0).group("Bow");
+    pontStyle = b.add("bow.pontStyle").modulatable().name("Ponticello Style").range(0, 1).def(1).smoothing(0).group("Bow");
     // Bow Tilt (Phase 12.5; pont doc §1.3): 0 flat hair (a wide ribbon, the force spread: fuller, a
     // little darker, crisper bounce) .. 1 tilted toward the fingerboard (~45 degrees: a narrow ribbon on
     // its edge, brighter near the bridge, softer bounce). 0.5 is the bow before Phase 12.5.
-    tilt = b.add("bow.tilt").name("Bow Tilt").range(0, 1).def(0.5).smoothing(0).group("Bow");
+    tilt = b.add("bow.tilt").modulatable().name("Bow Tilt").range(0, 1).def(0.5).smoothing(0).group("Bow");
   }
 
   // The key check (checkKeys): the engine tells the page when a rule about
@@ -249,13 +273,38 @@ struct StringModel : Synth {
     for (int i = 0; i < kFindings; ++i) diag_[i] = b.diag(kFindingNames[i]);
   }
 
-  std::unique_ptr<Voice> makeVoice() override { return std::make_unique<SilentVoice>(); }
+  std::unique_ptr<Voice> makeVoice() override { return std::make_unique<SilentVoice>(*this); }
+
+  // Version 2: the mod wheel reaches Dynamics through a matrix route instead
+  // of a fixed mapping (CC 11 keeps its own). A sound saved before gets the
+  // route: the wheel at rest leaves Dynamics where the sound has it, and at the
+  // top takes it to full.
+  void migratePatch(int from, PatchData& p) override {
+    if (from >= 2) return;
+    const double amt = std::clamp(1.0 - p.param("bow.dynamics", 0.55), 0.0, 1.0);
+    Json route = Json::object();
+    route["src"] = "modwheel";
+    route["dst"] = "bow.dynamics";
+    route["amt"] = std::round(amt * 1e4) / 1e4;
+    Json routes = Json::array();
+    routes.push(route);
+    p.json()["mod"] = routes;
+  }
 
   void prepare(const PrepareInfo& info) override {
     sr_ = info.sampleRate;
     bendRange = info.param("bendRange");
     a4 = info.param("sk.a4");
     scale = info.param("sk.scale");
+    pitchOffset = info.param("sk.pitch");
+    voiceLevel = info.param("sk.level");
+    for (auto& h : noteMod_) h = NoteMod{};
+    rendered_ = live_ = 0;
+    for (int s = 0; s < kPoly; ++s) {
+      levelTo_[s] = levelNow_[s] = 1.f;
+      pitchTo_[s] = pitchNow_[s] = 0.f;
+    }
+    mixOff_ = 0.f;
     // Every instrument is prepared here, so the Instrument switch needs no
     // allocation: it fades one out and the other in (processGlobal).
     for (int k = 0; k < sm::kInstrumentCount; ++k) {
@@ -488,9 +537,15 @@ struct StringModel : Synth {
       const auto& t = transport_;
       p.setMeter(t.playing ? sm::metricStrength(e.beat - t.barStart, t.timeSigNum, t.timeSigDen) : -1.f);
       pc_.noteCents = noteError();
+      // The note starts with its own modulated settings, and at its own pitch
+      // offset unless the bow is already on a string.
+      playerControls(pc_, e.note, 0);
+      instrumentControls(e.note);
+      if (!p.bowing()) pc_.pitchMod = pitchNow_[0] = pitchTo_[0];
       p.noteOn(e.note, e.vel, pc_);
       noteGain(e.note, e.gain);
     } else if (e.isNoteOff()) {
+      playerControls(pc_, p.followingWithout(e.note), 0);  // back to a key still down: that note's settings
       p.noteOff(e.note, e.type == MidiEvent::Type::NoteOff && e.vel > 0.f ? e.vel : 64.f / 127.f, pc_);
       noteGain(e.note, -1.f);
     } else if (e.type == MidiEvent::Type::PitchBend) {
@@ -668,22 +723,14 @@ struct StringModel : Synth {
         slot_[0].oldOn = old_ >= 0;
       }
     }
-    pc_.dynamics = ctx.get(dynamics);
+    noteModulation(ctx);
+    const int lead = leadNote();
+    atAdd_ = ctx.get(atPressure) * pressureAt_;
     pc_.velSens = ctx.get(velSens);
-    pc_.pressure = std::clamp(ctx.get(pressure) + ctx.get(atPressure) * pressureAt_, -1.f, 1.f);
-    pc_.contact = ctx.get(contact);
-    pc_.pontStyle = ctx.get(pontStyle);
-    pc_.tilt = ctx.get(tilt);
-    pc_.bite = ctx.get(bite);
-    pc_.swell = ctx.get(attackSwell);
     pc_.avoidOpen = ctx.choice(avoidOpen) != 0;
     pc_.legato = ctx.on(legato);
     pc_.slurRange = ctx.get(slurRange);
-    pc_.bowChange = ctx.get(bowChange);
     pc_.releaseMode = ctx.choice(releaseMode);
-    pc_.releaseRing = ctx.get(releaseRing) * 0.01f;
-    pc_.wander = ctx.get(wander) * 0.01f;
-    pc_.pitchWander = ctx.get(pitchWander) * 0.01f;
     // String and Articulation as the instrument has them: a late Player takes
     // keyswitches in order among its waiting notes (handle()), so its view
     // follows the parameters only when no switch is waiting.
@@ -693,26 +740,23 @@ struct StringModel : Synth {
     }
     pc_.forcedString = strView_ - 1;
     pc_.articulation = articView_;
-    pc_.tremoloRate = ctx.get(tremRate);
-    pc_.intonStyle = ctx.get(intonStyle);
-    pc_.vibShape = ctx.get(vibShape);
+    intonStyle_ = ctx.get(intonStyle);
     pc_.metric = ctx.get(metric);
-    pc_.portamento = ctx.get(portamento);
     pc_.chordWindow = ctx.get(chordWindow);
     pc_.rollTime = ctx.get(rollTime);
-    pc_.vibDepth = ctx.get(vibDepth);
-    pc_.vibRate = ctx.get(vibRate);
-    pc_.vibDelay = ctx.get(vibDelay);
-    pc_.shiftTime = ctx.get(shiftTime);
     pc_.a4 = ctx.get(a4);
-    applyPlayer(ctx);
-    if (polyRun_) applyPlayers(ctx);
+    setPlayer(std::clamp(static_cast<int>(std::lround(ctx.get(player))), 1, 8));
+    tuningSpread_ = ctx.get(tuningSpread);
+    vibVary_ = 0.01f * ctx.get(vibVariation);
+    habitVary_ = 0.01f * ctx.get(habitVariation);
+    playerControls(pc_, polyRun_ ? slot_[0].last : lead, 0);
+    if (polyRun_)
+      for (int s = 1; s < kPoly; ++s) playerControls(polyPc_[s], slot_[s].last, s);
+    instrumentControls(lead);
     static constexpr sm::FrictionModel kModels[3] = {sm::FrictionModel::Thermal, sm::FrictionModel::Classic, sm::FrictionModel::Enhanced};
     ic_.friction = kModels[std::clamp(ctx.choice(friction), 0, 2)];
-    ic_.noise = ctx.get(noise);
     ic_.intonation = ctx.get(intonation);
     ic_.intonStyle = ctx.get(intonStyle);
-    ic_.stringColour = ctx.get(stringColour) * 0.01f;
     {
       // Body Fit: the newly chosen radiation starts from rest.
       const bool alt = ctx.get(bodyFit) >= 0.5f;
@@ -726,30 +770,21 @@ struct StringModel : Synth {
         }
       }
     }
-    ic_.coupling = ctx.get(coupling);
-    ic_.slideNoise = ctx.get(slideNoise);
-    ic_.wolf = ctx.get(wolf);
-    ic_.bowCatch = ctx.get(bowCatch);
-    ic_.bowNoise = ctx.get(bowNoise);
-    // Bridge Hill is the violin's hill frequency; other instruments scale
-    // it to their own (the cello's ~1.6 kHz at the default).
-    const float hillScale = body_[cur_].inst.def().hill.hz / 2600.f;
-    ic_.hillHz = ctx.get(hill) * hillScale;
     // The mute goes on over ~80 ms (it's put on by hand), on the samples'
     // own clock below.
     const float muteTarget = ctx.on(mute) ? 1.f : 0.f;
     sm::RadiationSettings rs;
-    rs.hillHz = ctx.get(hill) * hillScale;
-    rs.resonance = ctx.get(resonance);
-    rs.width = ctx.get(width);
-    rs.micAz = ctx.get(micAngle);
-    rs.micEl = ctx.get(micElevation);
-    rs.micDist = ctx.get(micDistance);
-    rs.a0 = ctx.get(a0);
-    rs.nasal = ctx.get(nasal);
-    rs.brilliance = ctx.get(brilliance);
-    rs.softness = ctx.get(softness);
-    rs.voice = 0.01f * ctx.get(voice);
+    rs.hillHz = ic_.hillHz;
+    rs.resonance = modulated(lead, kD_resonance);
+    rs.width = modulated(lead, kD_width);
+    rs.micAz = modulated(lead, kD_micAngle);
+    rs.micEl = modulated(lead, kD_micElevation);
+    rs.micDist = modulated(lead, kD_micDistance);
+    rs.a0 = modulated(lead, kD_a0);
+    rs.nasal = modulated(lead, kD_nasal);
+    rs.brilliance = modulated(lead, kD_brilliance);
+    rs.softness = modulated(lead, kD_softness);
+    rs.voice = 0.01f * modulated(lead, kD_voice);
     const int mode = ctx.choice(output);
     const float bendSt = ctx.get(bendRange);
     Body& cb = body_[cur_];
@@ -768,6 +803,8 @@ struct StringModel : Synth {
       }
       bendSmooth_ += (pitchBend_ - bendSmooth_) * 0.004f;
       pc_.bend = bendSmooth_ * bendSt;
+      pitchNow_[0] += (pitchTo_[0] - pitchNow_[0]) * 0.004f;
+      pc_.pitchMod = pitchNow_[0];
       if (radTick_ == 0) {
         muteSmooth_ += (muteTarget - muteSmooth_) * 0.18f;  // per 16 samples: ~80 ms at 48 kHz
         if (std::fabs(muteTarget - muteSmooth_) < 1e-3f) muteSmooth_ = muteTarget;
@@ -788,6 +825,8 @@ struct StringModel : Synth {
       asleep_ = false;
       gainNow_ += (gainTarget_ - gainNow_) * gainRate_;
       force *= gainNow_;
+      levelNow_[0] += (levelTo_[0] - levelNow_[0]) * gainRate_;
+      force *= levelNow_[0];
       if (cut_ >= 0) {
         // Stop all sound: a raised-cosine fade of the strings, then a reset.
         force *= 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(cut_) / static_cast<float>(cutLen_));
@@ -842,7 +881,16 @@ struct StringModel : Synth {
     // instead, and the voice's own reverb only rings out what it had.
     const BusInfo bus = ctx.bus();
     const bool shared = bus.shared;
-    const Ramp mix = ctx.ramp(roomMix);
+    // The lead note's own share of the Room's modulation goes on top of the
+    // ramp every voice sees.
+    const Ramp mixAll = ctx.ramp(roomMix);
+    const float mix0 = mixOff_;
+    mixOff_ = modulated(lead, kD_roomMix) - global_[kD_roomMix];
+    const struct {
+      const Ramp& r;
+      float a, d;
+      float at(int i) const { return a == 0.f && d == 0.f ? r.at(i) : std::clamp(r.at(i) + a + d * static_cast<float>(i + 1), 0.f, 100.f); }
+    } mix{mixAll, mix0, (mixOff_ - mix0) / static_cast<float>(std::max(1, io.frames))};
     const int n = std::min(io.frames, 32);
     const int space = shared ? std::clamp(bus.space, 0, 4) : ctx.choice(roomSpace);
     bool on = false;
@@ -918,17 +966,129 @@ struct StringModel : Synth {
   // Tuning Spread. Spread of onsets between players: tens of ms (Rasch 1979;
   // 49 ms SD in a string trio, Wing et al. 2014); performers differ mostly in
   // how strongly each habit is applied (player doc §4, KTH rules).
-  void applyPlayer(GlobalContext& ctx) {
-    setPlayer(std::clamp(static_cast<int>(std::lround(ctx.get(player))), 1, 8));
-    tuningSpread_ = ctx.get(tuningSpread);
-    if (player_ == 1) return;
-    const float vv = 0.01f * ctx.get(vibVariation), hv = 0.01f * ctx.get(habitVariation);
-    pc_.vibRate = std::max(0.5f, pc_.vibRate + 0.6f * vv * traits_[0]);              // ±0.6 Hz at 100%
-    pc_.vibDepth = pc_.vibDepth * std::max(0.f, 1.f + 0.3f * vv * traits_[1]);      // ±30%
-    pc_.intonStyle = std::clamp(pc_.intonStyle + 0.3f * hv * traits_[2], 0.f, 1.f);  // ±0.3 of each habit
-    pc_.vibShape = std::clamp(pc_.vibShape + 0.3f * hv * traits_[3], 0.f, 1.f);
-    pc_.portamento = std::clamp(pc_.portamento + 0.3f * hv * traits_[4], 0.f, 1.f);
+  void playerStyle(sm::PerformerControls& c, const float* t) const {
+    const float vv = vibVary_, hv = habitVary_;
+    c.vibRate = std::max(0.5f, c.vibRate + 0.6f * vv * t[0]);              // ±0.6 Hz at 100%
+    c.vibDepth = c.vibDepth * std::max(0.f, 1.f + 0.3f * vv * t[1]);      // ±30%
+    c.intonStyle = std::clamp(c.intonStyle + 0.3f * hv * t[2], 0.f, 1.f);  // ±0.3 of each habit
+    c.vibShape = std::clamp(c.vibShape + 0.3f * hv * t[3], 0.f, 1.f);
+    c.portamento = std::clamp(c.portamento + 0.3f * hv * t[4], 0.f, 1.f);
   }
+  float vibVary_ = 0.f, habitVary_ = 0.f, intonStyle_ = 0.7f, atAdd_ = 0.f;
+
+  // ---- Modulation (docs/MODEL.md "Modulation") ----
+  // The kit evaluates the matrix per voice (a note's velocity, its own LFO...)
+  // and globally (those counting as 0). The instrument plays in
+  // processGlobal, so each silent voice leaves its note's values here. Once
+  // a key is up its voice is gone, but the string may ring on: the note keeps
+  // what was its own (the difference from the global values as the voice ended),
+  // and global sources go on moving under it.
+  struct NoteMod {
+    float v[kDstCount] = {};    // as the note's voice has them, while live
+    float own[kDstCount] = {};  // v less the global value
+    bool live = false, any = false;
+  };
+  NoteMod noteMod_[128];
+  float global_[kDstCount] = {};
+  static constexpr int kMaxRendered = 64;
+  uint8_t renderedNotes_[kMaxRendered] = {}, liveNotes_[kMaxRendered] = {};
+  int rendered_ = 0, live_ = 0;
+  float levelTo_[4] = {1.f, 1.f, 1.f, 1.f}, levelNow_[4] = {1.f, 1.f, 1.f, 1.f};  // Voice Level, per player
+  float pitchTo_[4] = {}, pitchNow_[4] = {};                                       // Pitch Offset, semitones
+  float mixOff_ = 0.f;  // the lead note's own part of Room, %
+
+ public:
+  // From a silent voice's render: before processGlobal in the same block.
+  void noteValues(VoiceContext& ctx) {
+    const int n = ctx.key() & 127;
+    if (rendered_ >= kMaxRendered) return;
+    for (int k = 0; k < kDstCount; ++k) noteMod_[n].v[k] = ctx.get(this->*kDst[k].param);
+    renderedNotes_[rendered_++] = static_cast<uint8_t>(n);
+  }
+
+ private:
+  // Once per block: the global values, and which notes have a voice.
+  void noteModulation(GlobalContext& ctx) {
+    for (int k = 0; k < kDstCount; ++k) global_[k] = ctx.get(this->*kDst[k].param);
+    for (int i = 0; i < live_; ++i) noteMod_[liveNotes_[i]].live = false;
+    for (int i = 0; i < rendered_; ++i) {
+      NoteMod& m = noteMod_[renderedNotes_[i]];
+      m.live = true;
+      m.any = false;
+      for (int k = 0; k < kDstCount; ++k) {
+        m.own[k] = m.v[k] - global_[k];
+        m.any = m.any || m.own[k] != 0.f;
+      }
+      liveNotes_[i] = renderedNotes_[i];
+    }
+    live_ = rendered_;
+    rendered_ = 0;
+  }
+  // A destination as a note has it (-1: no note, the global value).
+  float modulated(int note, int k) const {
+    if (note < 0) return global_[k];
+    const NoteMod& m = noteMod_[note & 127];
+    if (m.live) return m.v[k];
+    return m.any ? std::clamp(global_[k] + m.own[k], kDst[k].lo, kDst[k].hi) : global_[k];
+  }
+  // The note that sets what the whole instrument shares (body, mics, room,
+  // noises): Solo's player's, or Poly's last pressed.
+  int leadNote() {
+    if (!polyRun_) return body_[cur_].inst.performer().following();
+    int best = 0;
+    for (int s = 1; s < kPoly; ++s)
+      if (slot_[s].last >= 0 && (slot_[best].last < 0 || slot_[s].pressT > slot_[best].pressT)) best = s;
+    return slot_[best].last;
+  }
+  // What a player (s: 0, or Poly's 1..3) plays its note with: the settings as
+  // the note modulates them, then the player's own style. Everything else in
+  // the controls is the voice's (pc_).
+  void playerControls(sm::PerformerControls& c, int note, int s) {
+    if (s > 0) {
+      const float cents = c.noteCents, bend = c.bend, pitch = c.pitchMod;
+      c = pc_;
+      c.noteCents = cents;
+      c.bend = bend;
+      c.pitchMod = pitch;
+    }
+    c.dynamics = modulated(note, kD_dynamics);
+    c.pressure = std::clamp(modulated(note, kD_pressure) + atAdd_, -1.f, 1.f);
+    c.contact = modulated(note, kD_contact);
+    c.pontStyle = modulated(note, kD_pontStyle);
+    c.tilt = modulated(note, kD_tilt);
+    c.bite = modulated(note, kD_bite);
+    c.swell = modulated(note, kD_attackSwell);
+    c.bowChange = modulated(note, kD_bowChange);
+    c.releaseRing = modulated(note, kD_releaseRing) * 0.01f;
+    c.wander = modulated(note, kD_wander) * 0.01f;
+    c.pitchWander = modulated(note, kD_pitchWander) * 0.01f;
+    c.tremoloRate = modulated(note, kD_tremRate);
+    c.vibDepth = modulated(note, kD_vibDepth);
+    c.vibRate = modulated(note, kD_vibRate);
+    c.vibDelay = modulated(note, kD_vibDelay);
+    c.vibShape = modulated(note, kD_vibShape);
+    c.shiftTime = modulated(note, kD_shiftTime);
+    c.portamento = modulated(note, kD_portamento);
+    c.intonStyle = intonStyle_;
+    if (player_ != 1) playerStyle(c, traits_);
+    if (s > 0) playerStyle(c, slot_[s].traits);
+    pitchTo_[s] = modulated(note, kD_pitchOffset);
+    levelTo_[s] = modulated(note, kD_voiceLevel);
+  }
+  // What the instrument's players share, as the lead note has it.
+  void instrumentControls(int note) {
+    ic_.noise = modulated(note, kD_noise);
+    ic_.stringColour = modulated(note, kD_stringColour) * 0.01f;
+    ic_.coupling = modulated(note, kD_coupling);
+    ic_.slideNoise = modulated(note, kD_slideNoise);
+    ic_.wolf = modulated(note, kD_wolf);
+    ic_.bowCatch = modulated(note, kD_bowCatch);
+    ic_.bowNoise = modulated(note, kD_bowNoise);
+    // Bridge Hill is the violin's hill frequency; other instruments scale
+    // it to their own (the cello's ~1.6 kHz at the default).
+    ic_.hillHz = modulated(note, kD_hill) * (body_[cur_].inst.def().hill.hz / 2600.f);
+  }
+
   // A new Player number: its generators and traits (fixed by the number).
   void setPlayer(int pl) {
     if (pl != player_) {
@@ -1078,24 +1238,6 @@ struct StringModel : Synth {
   }
   bool ready(int s) const { return s == 0 || (!extra_[s - 1].pending && extra_[s - 1].switchFade < 0); }
 
-  // Players 1..3: the voice's controls, then each one's own style, as a
-  // Player's (applyPlayer) but for every voice, Player 1 too: the variety
-  // is the point of more players. Vibrato and Habit Variation scale it.
-  void applyPlayers(GlobalContext& ctx) {
-    const float vv = 0.01f * ctx.get(vibVariation), hv = 0.01f * ctx.get(habitVariation);
-    for (int s = 1; s < kPoly; ++s) {
-      sm::PerformerControls& c = polyPc_[s];
-      const float cents = c.noteCents;
-      c = pc_;
-      c.noteCents = cents;
-      const float* t = slot_[s].traits;
-      c.vibRate = std::max(0.5f, c.vibRate + 0.6f * vv * t[0]);
-      c.vibDepth = c.vibDepth * std::max(0.f, 1.f + 0.3f * vv * t[1]);
-      c.intonStyle = std::clamp(c.intonStyle + 0.3f * hv * t[2], 0.f, 1.f);
-      c.vibShape = std::clamp(c.vibShape + 0.3f * hv * t[3], 0.f, 1.f);
-      c.portamento = std::clamp(c.portamento + 0.3f * hv * t[4], 0.f, 1.f);
-    }
-  }
   // A player's tuning error for its next note, cents: as a Player's
   // (noteError), from its own stream.
   float slotNoteError(int s) {
@@ -1144,8 +1286,11 @@ struct StringModel : Synth {
       }
       const auto& tr = transport_;
       p.setMeter(tr.playing ? sm::metricStrength(e.beat - tr.barStart, tr.timeSigNum, tr.timeSigDen) : -1.f);
-      if (s == 0) pc_.noteCents = noteError();
-      else polyPc_[s].noteCents = slotNoteError(s);
+      sm::PerformerControls& c = s == 0 ? pc_ : polyPc_[s];
+      c.noteCents = s == 0 ? noteError() : slotNoteError(s);
+      playerControls(c, n, s);  // the note starts with its own modulated settings
+      instrumentControls(n);
+      if (!p.bowing()) c.pitchMod = pitchNow_[s] = pitchTo_[s];
       p.noteOn(n, e.vel, pcOf(s));
       // Poly Load, from this note: Light plays an extra player through player
       // 0's radiation, its own ringing out what it had (kSwitchTail).
@@ -1193,7 +1338,12 @@ struct StringModel : Synth {
       }
       bendSmooth_ += (pitchBend_ - bendSmooth_) * 0.004f;
       pc_.bend = bendSmooth_ * bendSt;
-      for (int s = 1; s < kPoly; ++s) polyPc_[s].bend = pc_.bend;
+      for (int s = 0; s < kPoly; ++s) {
+        pitchNow_[s] += (pitchTo_[s] - pitchNow_[s]) * 0.004f;
+        sm::PerformerControls& c = s == 0 ? pc_ : polyPc_[s];
+        c.bend = pc_.bend;
+        c.pitchMod = pitchNow_[s];
+      }
       // Poly Load Light (latched per player at its note-on): the sharing
       // players and player 0 play through player 0's radiation, once.
       bool sharing = false, sharerAwake = false;
@@ -1233,6 +1383,8 @@ struct StringModel : Synth {
           any = true;
           st.gainNow += (st.gain - st.gainNow) * gainRate_;
           f *= st.gainNow * cutGain;
+          levelNow_[s] += (levelTo_[s] - levelNow_[s]) * gainRate_;
+          f *= levelNow_[s];
           if (st.fade >= 0) f *= 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(st.fade) / static_cast<float>(decayFadeLen_));
           if (x && x->switchFade >= 0)
             f *= 0.5f + 0.5f * std::cos(3.14159265f * static_cast<float>(x->switchFade) / static_cast<float>(fadeLen_));
@@ -1351,11 +1503,12 @@ struct StringModel : Synth {
       Slot& st = slot_[s];
       const bool released = st.key < 0 && !inst(s).performer().bowing() && cut_ < 0;
       const bool quiet = st.peak < kSleepLevel && released;
+      // (Voice Level's dips, a tremolo's, aren't the note dying away.)
       // Released and died away: kDecayedDb under its note's peak for
       // kDecayedFor, it fades out (kDecayedFade) and sleeps, long before
       // kSleepLevel (seconds sooner on the cello's open strings).
 #ifndef SM_NO_SLEEP
-      const bool decayed = released && !st.asleep && st.notePeak > 0.f && st.peak < st.notePeak * kDecayedRatio;
+      const bool decayed = released && !st.asleep && st.notePeak > 0.f && st.peak < st.notePeak * kDecayedRatio * std::min(1.f, levelNow_[s]);
       st.below = decayed ? st.below + frames : 0;
       if (st.fade < 0 && st.below >= static_cast<int>(kDecayedFor * sr_)) st.fade = 0;
 #endif
@@ -1615,5 +1768,52 @@ struct StringModel : Synth {
   int sinceReport_ = 1 << 30;        // samples since the last keys.check message
   int repressed_ = -1;               // a key pressed again while down, to report (-1: none)
 };
+
+const StringModel::DstInfo StringModel::kDst[StringModel::kDstCount] = {
+      {&StringModel::dynamics, 0.f, 1.f},
+      {&StringModel::pressure, -1.f, 1.f},
+      {&StringModel::contact, -1.f, 1.f},
+      {&StringModel::pontStyle, 0.f, 1.f},
+      {&StringModel::tilt, 0.f, 1.f},
+      {&StringModel::bite, 0.f, 1.f},
+      {&StringModel::attackSwell, 0.f, 1.f},
+      {&StringModel::bowChange, 0.008f, 0.2f},
+      {&StringModel::releaseRing, 0.f, 100.f},
+      {&StringModel::wander, 0.f, 100.f},
+      {&StringModel::tremRate, 6.f, 18.f},
+      {&StringModel::vibDepth, 0.f, 60.f},
+      {&StringModel::vibRate, 3.f, 9.f},
+      {&StringModel::vibDelay, 0.f, 1.f},
+      {&StringModel::vibShape, 0.f, 1.f},
+      {&StringModel::shiftTime, 0.f, 0.3f},
+      {&StringModel::portamento, 0.f, 1.f},
+      {&StringModel::pitchWander, 0.f, 100.f},
+      {&StringModel::noise, 0.f, 0.5f},
+      {&StringModel::bowCatch, 0.f, 2.f},
+      {&StringModel::bowNoise, 0.f, 2.f},
+      {&StringModel::slideNoise, 0.f, 1.f},
+      {&StringModel::coupling, 0.f, 2.f},
+      {&StringModel::wolf, 0.f, 1.f},
+      {&StringModel::hill, 1800.f, 3400.f},
+      {&StringModel::resonance, 0.f, 1.f},
+      {&StringModel::a0, -9.f, 9.f},
+      {&StringModel::nasal, -9.f, 9.f},
+      {&StringModel::brilliance, -9.f, 9.f},
+      {&StringModel::softness, -6.f, 12.f},
+      {&StringModel::voice, -10.f, 10.f},
+      {&StringModel::stringColour, 0.f, 100.f},
+      {&StringModel::width, 0.f, 1.f},
+      {&StringModel::micAngle, -180.f, 180.f},
+      {&StringModel::micElevation, -30.f, 90.f},
+      {&StringModel::micDistance, 0.05f, 10.f},
+      {&StringModel::roomMix, 0.f, 100.f},
+      {&StringModel::pitchOffset, -12.f, 12.f},
+      {&StringModel::voiceLevel, 0.f, 1.f},
+};
+
+void SilentVoice::render(VoiceContext& ctx, Buffer&) {
+  synth.noteValues(ctx);
+  last = held;
+}
 
 SK_SYNTH(StringModel)

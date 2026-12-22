@@ -177,6 +177,12 @@ remain (PLAN.md "Open questions").
 | 13.2–13.3 | #101 | Attacks from rest against the robot (`mdw_guettler.py`, `mdw_attack.py`): the model's attacks are too easy. No change to the sound |
 | 13.2b | #103 | 12.4 made the attacks too easy (the knobs against both measures); by ear, today's, the old and a compromise friction alike but for the cello's open C, where today's won: 12.4 kept, the string left as it is. No change to the sound |
 
+### Modulation (21 December)
+
+| PR | What |
+|---|---|
+| #104 | The kit's mod matrix (12 routes, 3 LFOs, 2 shapes), with per-note sources handed from the silent voices to the instrument; the mod wheel becomes a route. Bit-identical without routes |
+
 ## Phase notes
 
 The findings and decisions behind the bigger phases. The current behaviour is

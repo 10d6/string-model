@@ -61,6 +61,10 @@ struct PerformerControls {
   float vibDelay = 0.1f;      // s
   float shiftTime = 0.04f;    // s
   float bend = 0.f;           // semitones
+  // Semitones on top, from the mod matrix (Pitch Offset). Apart from the
+  // bend, which counts as a finger on an open string: an LFO here crosses 0
+  // twice a cycle, and an open string's allowances must not switch with it.
+  float pitchMod = 0.f;
   float a4 = 440.f;
   float changeFloor = 0.2f;   // force at zero bow speed during a reversal, x target [T]
   float autoChangeVary = 1.f;  // 0..1: automatic bow changes vary (turn point, time, force) [T]
@@ -537,7 +541,7 @@ class Performer {
     for (int s = 0; s < 4; ++s) {
       const bool lead = bowed_[s] && (bowing_ || s == str_);
       float n = currentFinger(s);
-      if (lead && note_ >= 0) n += c.bend;
+      if (lead && note_ >= 0) n += c.bend + c.pitchMod;
       const bool stopped = stopped_[s] || (lead && std::fabs(c.bend) > 0.01f);
       // Open strings are tuned a little sharp at rest (InstrumentDef): the bow
       // pulls them down. Plucked, there is no bow, so they sound at pitch.
@@ -666,6 +670,15 @@ class Performer {
     return bad;
   }
   int sounding() const { return note_; }    // the note last played (the top of a chord), -1 before any
+  // The key this player is following: the last one pressed of those down, else
+  // the note last played (a chord waiting for its window is already followed).
+  int following() const { return nHeld_ > 0 ? held_[nHeld_ - 1] : note_; }
+  // The same once `note` is let go (the note itself if no other key is down).
+  int followingWithout(int note) const {
+    for (int i = nHeld_ - 1; i >= 0; --i)
+      if (held_[i] != note) return held_[i];
+    return note;
+  }
   bool bowing() const { return bowing_; }
   bool bowedString(int s) const { return bowed_[s]; }
   float bowPosition() const { return bowPos_; }

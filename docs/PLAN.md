@@ -41,7 +41,9 @@ decision came from is in HISTORY.md.
   a violin preset; presets are whole instruments.
 
 **Playing from a keyboard**
-- Velocity sets the attack and per-note dynamics; the mod wheel / CC 11 the
+- The mod wheel's job is a route in the mod matrix, not a fixed mapping:
+  Dynamics in every preset, free to change (21 December 2026).
+- Velocity sets the attack and per-note dynamics; CC 11 the
   dynamics; aftertouch the bow pressure; CC 74 the contact point (tasto ↔
   ponticello); pitch bend moves the finger; overlapping keys slur.
 - **Keys at sounding pitch** for every instrument (MIDI from a score is at
@@ -95,6 +97,8 @@ decision came from is in HISTORY.md.
 - Players are set by hand (the kit won't tell a part its index): Player 1 is
   the sound before, others are seeded by their number.
 - A small section is three violins (Players 1–3).
+- Factory multis carry no body, mic or room modulation yet (its cost adds up
+  over the voices).
 
 **Data**: what may be fitted, measured or shipped, per recording set, is in
 EVALUATION.md "The recordings". In short: fit only to recordings free of
@@ -205,6 +209,10 @@ are in HISTORY.md "Tried and not kept".
 **Output**
 - The floor reflection (8.5): minor for a standing violinist, and the VSCO
   calibration already holds the recordings' own floor.
+
+**Modulation**
+- Presets that use the matrix (a drift toward the bridge, velocity → Attack Bite).
+- A cheaper moving body and mic (+40–65% today): update the modes less often.
 
 **Platform**
 - Bit-identical browser and native builds: own `pow`/`exp`/`sin` in
