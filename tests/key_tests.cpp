@@ -993,6 +993,49 @@ TEST(router_fuzz) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Sounding: the notes on their way to the instrument, the arpeggiator's too
+TEST(sounding_follows_a_key) {
+  Sounding s;
+  CHECK(!s.off(60, false));  // never started
+  s.on(60, false);
+  CHECK(s.down(60) && s.voices() == 1);
+  s.on(60, false);  // a key pressed again (Keys' Repress): still one note
+  CHECK(s.voices() == 1);
+  CHECK(s.off(60, false));
+  CHECK(!s.down(60) && s.voices() == 0);
+}
+
+// Gate over 100%: a repeated note starts before the last one's note-off.
+TEST(sounding_counts_overlapping_arpeggiator_notes) {
+  Sounding s;
+  s.on(60, true);
+  for (int k = 0; k < 5; ++k) {
+    s.on(60, true);
+    CHECK(s.voices() == 2);
+    CHECK(!s.off(60, true));  // the earlier one's: the new note plays on
+    CHECK(s.down(60));
+  }
+  CHECK(s.off(60, true));
+  CHECK(!s.off(60, true));
+  CHECK(s.voices() == 0);
+}
+
+// The sequencer: a key and a lane's note on one pitch end apart.
+TEST(sounding_a_key_and_an_arpeggiator_note_share_a_pitch) {
+  Sounding s;
+  s.on(60, false);
+  s.on(60, true);
+  CHECK(!s.off(60, false));
+  CHECK(s.down(60));
+  CHECK(s.off(60, true));
+  s.on(61, true);
+  CHECK(!s.off(61, false));  // a key's note-off doesn't end the arpeggiator's note
+  s.clear();
+  CHECK(s.voices() == 0 && !s.down(61));
+  CHECK(!s.off(-1, true) && !s.down(128));
+}
+
 int main() {
   RUN(keys_plain_press_and_release);
   RUN(keys_unknown_release_is_ignored);
@@ -1036,6 +1079,9 @@ int main() {
   RUN(chord_pizzicato_strum);
   RUN(chord_harmonics_become_arco);
   RUN(router_fuzz);
+  RUN(sounding_follows_a_key);
+  RUN(sounding_counts_overlapping_arpeggiator_notes);
+  RUN(sounding_a_key_and_an_arpeggiator_note_share_a_pitch);
   std::printf("%d of %d checks failed\n", failures, checks);
   return failures ? 1 : 0;
 }

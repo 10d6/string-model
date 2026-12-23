@@ -4,8 +4,9 @@
 // The whole instrument (strings, bow, gesture layer) is one object in the
 // synth, run in processGlobal: the strings will share a bridge (sympathetic
 // ringing, wolf notes), which per-note voices can't do sample by sample.
-// processEvents hands the notes and controllers to the instrument; the kit's
-// voices are silent placeholders that only track the keys. See docs/MODEL.md
+// processEvents routes the keys; the notes, the kit's arpeggiator's among
+// them, reach the instrument from ctx.events() in processGlobal; the kit's
+// voices are silent placeholders that only track them. See docs/MODEL.md
 // and, for how a key event is routed, model/Keys.h and docs/MODEL.md "Keys".
 #include <memory>
 #if !defined(__wasi__)
@@ -136,6 +137,8 @@ struct StringModel : Synth {
   Param polyLoad;
   Param pontStyle;
   Param tilt;
+  Param keyLevel, seqLevel;       // the sequencer's levels (hear())
+  Param arpOn;                    // the kit's arpeggiator / sequencer (0 Off, 1 Arp, 2 Sequencer)
   Param pitchOffset, voiceLevel;  // the mod matrix's own (sk.pitch, sk.level)
 
   // The mod matrix's destinations (docs/MODEL.md "Modulation"), with their
@@ -156,6 +159,11 @@ struct StringModel : Synth {
   static const DstInfo kDst[kDstCount];
 
   void defineParams(ParamBuilder& b) override {
+    // The arpeggiator's phrase ends as the last key comes up: the kit's 50 ms
+    // tail is a fade, which only its voices hear, and a step inside it would
+    // play one more note at full strength. Notes most of a step long.
+    b.kitDefault("arp.phraseRelease", 0.002);
+    b.kitDefault("arp.gate", 85);
     instrument = b.add("instrument").name("Instrument").choices({"Violin", "Cello", "Viola", "Double Bass"}).group("Instrument");
     artic = b.add("artic").name("Articulation").choices({"Arco", "Martelé", "Spiccato", "Tremolo", "Pizzicato", "Harmonics", "Sautillé"}).def(0).group("Instrument");
     tremRate = b.add("artic.tremRate").modulatable().name("Tremolo Rate").range(6, 18).def(12.2).unit("/s").smoothing(0).group("Bow");
@@ -298,6 +306,9 @@ struct StringModel : Synth {
     scale = info.param("sk.scale");
     pitchOffset = info.param("sk.pitch");
     voiceLevel = info.param("sk.level");
+    arpOn = info.param("arp.on");
+    keyLevel = info.param("arp.keyLevel");
+    seqLevel = info.param("arp.seqLevel");
     for (auto& h : noteMod_) h = NoteMod{};
     rendered_ = live_ = 0;
     for (int s = 0; s < kPoly; ++s) {
@@ -376,6 +387,10 @@ struct StringModel : Synth {
     blockPos_ = 0;
     clock_ = 0;
     keys_.clear();
+    sounding_.clear();
+    pedal_ = false;
+    arpType_ = 0;
+    for (int n = 0; n < 128; ++n) pedalled_[n] = false, keyArp_[n] = 0;
     cutLen_ = std::max(1, static_cast<int>(kCutFade * sr_));
     cut_ = -1;
     checkBad_ = 0;
@@ -389,19 +404,17 @@ struct StringModel : Synth {
     gainRate_ = 1.f - std::exp(-1.f / (0.003f * static_cast<float>(sr_)));
   }
 
-  // Every incoming event is routed here: notes through Keys (model/Keys.h),
-  // which decides whether the instrument, the silent voices, both or neither
-  // hear it; everything the instrument needs goes on queue_, which
-  // processGlobal plays at each event's own sample.
+  // Every incoming key is routed here, through Keys (model/Keys.h), which
+  // decides whether it's a keyswitch, a note or nothing. What passes goes on
+  // to the kit's arpeggiator and sequencer (off, they change nothing) and
+  // from there to the silent voices and, by ctx.events() in processGlobal
+  // (hear()), to the instrument: both hear the same notes.
   void processEvents(EventContext& ctx) override {
-    // The queue keeps each event's due time in samples since prepare (due_),
-    // so a Player's late notes (below) can wait past this host block; an
-    // undelayed event is due at its own sample, as before.
     blockPos_ = 0;
     const int pl = std::clamp(static_cast<int>(std::lround(ctx.get(player))), 1, 8);
     setPlayer(pl);
-    const float spreadMs = ctx.get(timingSpread);
-    const bool late = pl > 1 && spreadMs > 0.f;
+    spreadMs_ = ctx.get(timingSpread);
+    late_ = pl > 1 && spreadMs_ > 0.f;
     // Keyswitches: the keys the kit marks (synth.json "keyswitches", C0-B0, the
     // keys as played: Transpose and Scale leave them alone; API.md §4).
     const bool keyswitchesOn = ctx.on(keyswitches);
@@ -410,6 +423,11 @@ struct StringModel : Synth {
     // the same, but not reported: it's the Scale, not a lost release.
     const bool snapping = ctx.choice(scale) != 0;
     transport_ = ctx.transport();
+    const int arpNow = ctx.choice(arpOn);
+    if (arpNow != arpType_) {
+      pedalUp(ctx, 0);  // keys only the pedal held don't carry over
+      arpType_ = arpNow;
+    }
     for (auto& e : ctx.in()) {
       if (e.isNoteOn() || e.isNoteOff()) {
         const double t = static_cast<double>(clock_ + e.sample) / sr_;
@@ -421,25 +439,27 @@ struct StringModel : Synth {
           // F0 Arco, F#0 Martelé, G0 Spiccato, G#0 Tremolo, A0 Pizzicato, A#0 Harmonics, B0 Sautillé.
           // A late Player's instrument takes the switch in its place among its
           // late notes (a marker), so a note pressed before it plays as pressed.
+          // The marker goes the notes' way, to keep its place among them.
           if (e.isNoteOn()) {
             const int k = e.note - sm::Keys::kKeyswitchLow;
             if (k < 5) ctx.setParam(stringSel, static_cast<float>(k));
             else ctx.setParam(artic, static_cast<float>(k - 5));
-            if (late || markers_ > 0) {
-              MidiEvent m = e;
-              m.note = k;
-              enqueue(m, std::max(clock_ + e.sample, lastDue_), k < 5 ? kKindString : kKindArtic);
+            if (late_ || markers_ > 0) {
+              ctx.out(marker(k, e.sample));
               ++markers_;
             }
           }
           continue;
         }
         if (route == sm::Keys::Route::Ignore) continue;
+        const int n = e.note & 127;
         if (route == sm::Keys::Route::Repress) {
           // A key pressed again while down: its release never arrived (or two
           // sources overlap). The voices let go of the earlier press, so the
-          // page shows one; the instrument restrikes; the key check reports it.
+          // page shows one; the instrument restrikes (hear() skips this
+          // note-off, by its tag); the key check reports it.
           MidiEvent off = NoteOff{e.note, replaced};
+          off.tag = kRepressTag;
           off.sample = e.sample;
           ctx.out(off);
           if (!snapping) {
@@ -447,42 +467,124 @@ struct StringModel : Synth {
             ctx.diag(diag_[kFindRepress], e.note, keys_.downCount(), e.channel);
           }
         }
-        // A late Player's note starts (and ends) its delay after the key;
-        // the voices follow the key at once. Nothing overtakes: each event is
-        // due no earlier than the one queued before it.
-        int64_t delay = 0;
         if (e.isNoteOn()) {
-          delay = late ? lateness(spreadMs) : 0;
-          noteDelay_[e.note & 127] = delay;
+          // A key the pedal held for the arpeggiator, pressed again: its
+          // waiting note-off goes once the new press is in, so the phrase
+          // carries on. The sequencer's key sounds itself: it ends first.
+          const bool waiting = pedalled_[n];
+          pedalled_[n] = false;
+          MidiEvent off = pedalOff_[n];
+          off.sample = e.sample;
+          if (waiting && arpType_ != 1) ctx.out(off);
+          ctx.out(e);
+          if (waiting && arpType_ == 1) ctx.out(off);
+          keyArp_[n] = static_cast<uint8_t>(arpType_);
+        } else if (pedal_ && arpType_ != 0 && keyArp_[n] == arpType_) {
+          pedalled_[n] = true;  // the pedal holds it (below)
+          pedalOff_[n] = e;
         } else {
-          delay = noteDelay_[e.note & 127];
+          ctx.out(e);
         }
-        enqueue(e, std::max(clock_ + e.sample + delay, lastDue_));
-        ctx.out(e);  // the silent voices follow the keys
         continue;
       }
       // The instrument has no pedals: keep them from the silent voices too, or
-      // the page would show keys held that the instrument has let go.
-      if (e.isCC(64) || e.isCC(66)) continue;
+      // the page would show keys held that the instrument has let go. The
+      // sustain pedal does hold the arpeggiator's and sequencer's keys, as in
+      // the kit (API.md §4b): their note-offs wait here until it comes up.
+      if (e.isCC(64)) {
+        const bool down = e.value >= 0.5f;
+        if (pedal_ && !down) pedalUp(ctx, e.sample);
+        pedal_ = down;
+        continue;
+      }
+      if (e.isCC(66)) continue;
       if (e.isCC(120) || e.isCC(123)) {
         keys_.clear();  // the kit lets its voices go too
-        dropLateNotes();  // and a late Player's waiting notes go with them
+        for (bool& p : pedalled_) p = false;
       }
-      enqueue(e, std::max(clock_ + e.sample, lastDue_));
       ctx.out(e);
     }
+  }
+
+  // The sustain pedal comes up (or the arpeggiator changes): the keys it held go.
+  void pedalUp(EventContext& ctx, int sample) {
+    for (int n = 0; n < 128; ++n)
+      if (pedalled_[n]) {
+        pedalled_[n] = false;
+        MidiEvent off = pedalOff_[n];
+        off.sample = sample;
+        ctx.out(off);
+      }
+  }
+
+  // A late Player's keyswitch on its way to the queue: pressure on no note,
+  // which no voice hears. k: 0-4 String, 5-11 Articulation.
+  static constexpr uint32_t kSwitchTag = 0x534d4b53, kRepressTag = 0x534d5250;
+  static MidiEvent marker(int k, int sample) {
+    MidiEvent m;
+    m.type = MidiEvent::Type::PolyPressure;
+    m.note = -1;
+    m.tag = kSwitchTag;
+    m.cc = k;
+    m.sample = sample;
+    return m;
+  }
+
+  // The events the voices were just given (API.md §4a), at this block's first
+  // sample: they go on queue_, which processGlobal plays at each one's own time.
+  // The queue keeps due times in samples since prepare (due_), so a Player's
+  // late notes can wait past this block; an undelayed event is due now.
+  void hear(const MidiEvent& e) {
+    if (e.type == MidiEvent::Type::PolyPressure && e.tag == kSwitchTag) {
+      MidiEvent m = e;
+      m.note = e.cc;
+      if (!enqueue(m, std::max(clock_, lastDue_), e.cc < 5 ? kKindString : kKindArtic)) --markers_;
+      return;
+    }
+    if (e.isNoteOn() || e.isNoteOff()) {
+      const int n = e.note & 127;
+      // A late Player's note starts (and ends) its delay after the key or the
+      // step; the voices follow at once. Nothing overtakes: each event is due
+      // no earlier than the one queued before it.
+      if (e.isNoteOn()) {
+        // The arpeggiator, turned off, hands back the keys still down. One
+        // that isn't (only the pedal held it) doesn't sound.
+        if (!e.input && !e.arp && !keys_.down(n)) return;
+        sounding_.on(n, e.arp);
+        noteDelay_[n] = late_ ? lateness(spreadMs_) : 0;
+        if (arpType_ == 2) {
+          // The sequencer's Key and Seq Level, which the kit gives its voices:
+          // here the note's level, as a zone's gain is (noteGain).
+          const float db = seqDb_[e.arp ? 1 : 0];
+          MidiEvent g = e;
+          g.gain *= db <= -60.f ? 0.f : std::pow(10.f, 0.05f * db);
+          enqueue(g, std::max(clock_ + noteDelay_[n], lastDue_));
+          return;
+        }
+      } else {
+        if (e.tag == kRepressTag) return;  // the earlier press of a Repress: the instrument restrikes
+        if (!sounding_.off(n, e.arp)) return;
+      }
+      enqueue(e, std::max(clock_ + noteDelay_[n], lastDue_));
+      return;
+    }
+    if (e.isCC(120) || e.isCC(123)) {
+      sounding_.clear();
+      dropLateNotes();  // a late Player's waiting notes go too
+    }
+    enqueue(e, std::max(clock_, lastDue_));
   }
 
   // Queue an event for the instrument, in sample order (stable: events at the
   // same sample keep their order). Full (512 events in one host block, which
   // shouldn't happen): a note-off takes the place of the latest event that
   // isn't one, so no key is left down; anything else is dropped.
-  void enqueue(const MidiEvent& e, int64_t due, uint8_t kind = kKindMidi) {
+  bool enqueue(const MidiEvent& e, int64_t due, uint8_t kind = kKindMidi) {
     int at = queued_;
     if (queued_ == kQueue) {
-      if (!(kind == kKindMidi && e.isNoteOff())) return;
+      if (!(kind == kKindMidi && e.isNoteOff())) return false;
       for (at = queued_ - 1; at >= 0 && kind_[at] == kKindMidi && queue_[at].isNoteOff(); --at) {}
-      if (at < 0) return;
+      if (at < 0) return false;
       if (kind_[at] != kKindMidi) --markers_;
       for (int k = at; k + 1 < queued_; ++k) move(k + 1, k);
       at = --queued_;
@@ -496,6 +598,7 @@ struct StringModel : Synth {
     kind_[at] = kind;
     ++queued_;
     lastDue_ = std::max(lastDue_, due);
+    return true;
   }
   void move(int from, int to) {
     queue_[to] = queue_[from];
@@ -601,7 +704,7 @@ struct StringModel : Synth {
   // slur, a rolled chord, a ringing string all differ).
   // - the performer's own (Performer::audit): the bow on at most two
   //   strings, never with no key down, on notes that are keys down;
-  // - the two listeners agree: every key the instrument holds is down
+  // - the two listeners agree: every note the instrument holds is sounding
   //   (Keys::strayHeld, once every queued event has been played), and the
   //   page shows no more voices than presses
   //   routed to it, for more than kExtraVoicesFor (the voices follow each
@@ -625,15 +728,15 @@ struct StringModel : Synth {
       int n = -1;
       auditBad[s] = p.audit(n);
       if (auditBad[s] != 0) bad |= auditBad[s], note = n;
-      // Keys hears an event at the start of the host block, the performer at
-      // its own sample (queue_): compare them only once the queue has caught up.
-      const int st = queued_ == 0 ? keys_.strayHeld(p) : -1;
+      // sounding_ has a late Player's notes before the performer does
+      // (queue_): compare them only once the queue has caught up.
+      const int st = queued_ == 0 ? sounding_.strayHeld(p) : -1;
       if (st >= 0 && stray < 0) stray = st, strayAt = s;
     }
     if (stray >= 0) bad |= kCheckStray, note = stray;
     if (repressed_ >= 0) bad |= kCheckRepress, note = repressed_;
     const int shown = ctx.activeVoices();
-    extraVoices_ = shown > keys_.voices() ? extraVoices_ + frames : 0;
+    extraVoices_ = shown > sounding_.voices() ? extraVoices_ + frames : 0;
     if (extraVoices_ > static_cast<int>(kExtraVoicesFor * sr_)) bad |= kCheckExtraVoices;
     sinceReport_ += frames;
     // Each new finding into the kit's report (the repress was logged where it
@@ -666,6 +769,9 @@ struct StringModel : Synth {
   }
 
   void processGlobal(GlobalContext& ctx, Buffer& io) override {
+    seqDb_[0] = ctx.get(keyLevel);
+    seqDb_[1] = ctx.get(seqLevel);
+    for (const auto& e : ctx.events()) hear(e);
     // The instrument's inputs have no kit smoothing (smoothing(0)): they step
     // at the controller's own sample, the same for any host block size, and
     // the performer smooths them on its own fixed clock. Bowing is chaotic
@@ -1532,7 +1638,7 @@ struct StringModel : Synth {
     for (int i = 0; i < io.frames; ++i) peak = std::max(peak, std::max(std::fabs(io.left[i]), std::fabs(io.right[i])));
     bool all = true;
     for (const Slot& st : slot_) all = all && st.asleep && !st.oldOn && st.radTail == 0;
-    const bool quiet = all && peak < kSleepLevel && keys_.downCount() == 0 && old_ < 0 && cut_ < 0 && queued_ == 0;
+    const bool quiet = all && peak < kSleepLevel && keys_.downCount() == 0 && sounding_.voices() == 0 && old_ < 0 && cut_ < 0 && queued_ == 0;
     quiet_ = quiet ? quiet_ + io.frames : 0;
 #ifndef SM_NO_SLEEP
     if (quiet_ >= static_cast<int>(kSleepAfter * sr_)) asleep_ = true;
@@ -1546,7 +1652,17 @@ struct StringModel : Synth {
   static constexpr uint8_t kKindMidi = 0, kKindString = 1, kKindArtic = 2;
   int64_t lastDue_ = 0;
   int64_t noteDelay_[128] = {};
-  int markers_ = 0;
+  int markers_ = 0;  // keyswitch markers on their way or queued
+  bool late_ = false;
+  float spreadMs_ = 0.f;
+  // The arpeggiator: the notes sounding, and the keys the pedal holds for it.
+  sm::Sounding sounding_;
+  int arpType_ = 0;
+  float seqDb_[2] = {};         // Key Level, Seq Level
+  bool pedal_ = false;
+  bool pedalled_[128] = {};     // up, its note-off waiting for the pedal
+  MidiEvent pedalOff_[128];
+  uint8_t keyArp_[128] = {};    // arp.on as each key was pressed
   int strView_ = 0, articView_ = 0;
 
   // A radiation as prepared (its modes built and calibrated: a quarter of a
@@ -1641,7 +1757,7 @@ struct StringModel : Synth {
   void sleepCheck(const Buffer& io) {
     float peak = 0.f;
     for (int i = 0; i < io.frames; ++i) peak = std::max(peak, std::max(std::fabs(io.left[i]), std::fabs(io.right[i])));
-    const bool quiet = peak < kSleepLevel && keys_.downCount() == 0 && old_ < 0 && cut_ < 0 && queued_ == 0 &&
+    const bool quiet = peak < kSleepLevel && keys_.downCount() == 0 && sounding_.voices() == 0 && old_ < 0 && cut_ < 0 && queued_ == 0 &&
                        !body_[cur_].inst.performer().bowing();
     quiet_ = quiet ? quiet_ + io.frames : 0;
 #ifndef SM_NO_SLEEP

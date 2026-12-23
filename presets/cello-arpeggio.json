@@ -1,0 +1,47 @@
+{
+  "synthkit": 1,
+  "synth": "string-model",
+  "patchVersion": 2,
+  "name": "Cello Arpeggio",
+  "category": "Cello",
+  "zone": {
+    "key": [36, 88]
+  },
+  "mod": [
+    {
+      "src": "modwheel",
+      "dst": "bow.dynamics",
+      "amt": 0.4
+    }
+  ],
+  "params": {
+    "instrument": 1,
+    "bow.dynamics": 0.6,
+    "bow.bite": 0.4,
+    "bow.slurRange": 24,
+    "vib.depth": 6,
+    "arp.on": 1,
+    "arp.mode": 7,
+    "arp.rate": 9,
+    "arp.gate": 108
+  },
+  "custom": {
+    "sk.arp": {
+      "patterns": [
+        {
+          "steps": 8,
+          "notes": [
+            [0, 0, 1, 115],
+            [1, 1, 1, 88],
+            [2, 2, 1, 96],
+            [3, 1, 1, 80],
+            [4, 2, 1, 92],
+            [5, 1, 1, 80],
+            [6, 2, 1, 92],
+            [7, 1, 1, 80]
+          ]
+        }
+      ]
+    }
+  }
+}

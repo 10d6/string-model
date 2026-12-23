@@ -1,0 +1,25 @@
+{
+  "patch": "arpeggio-detache",
+  "params": {
+    "room.mix": 0
+  },
+  "transport": {
+    "bpm": 120,
+    "playing": true
+  },
+  "length": 5,
+  "events": [
+    { "t": 0, "on": 55, "vel": 96 },
+    { "t": 0, "on": 62, "vel": 96 },
+    { "t": 0, "on": 71, "vel": 96 },
+    { "t": 3, "off": 55 },
+    { "t": 3, "off": 62 },
+    { "t": 3, "off": 71 }
+  ],
+  "expect": {
+    "soundBy": 0.1,
+    "levelAt": [ { "t": 1.2, "above": -45, "window": 0.12 }, { "t": 2.8, "above": -45, "window": 0.12 }
+    ],
+    "silentAfter": 4.8
+  }
+}

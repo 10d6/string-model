@@ -1,0 +1,27 @@
+{
+  "patch": "init",
+  "params": {
+    "room.mix": 0,
+    "arp.on": 2,
+    "arp.rate": 6,
+    "arp.gate": 80,
+    "chord.poly": 1
+  },
+  "transport": {
+    "bpm": 120,
+    "playing": true
+  },
+  "length": 6,
+  "events": [
+    { "t": 0, "on": 62, "vel": 96 },
+    { "t": 0, "on": 66, "vel": 96 },
+    { "t": 3, "off": 62 },
+    { "t": 3, "off": 66 }
+  ],
+  "expect": {
+    "soundBy": 0.1,
+    "levelAt": [ { "t": 2.5, "above": -40, "window": 0.12 }
+    ],
+    "silentAfter": 5.8
+  }
+}

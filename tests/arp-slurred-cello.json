@@ -1,0 +1,30 @@
+{
+  "patch": "cello-arpeggio",
+  "params": {
+    "room.mix": 0
+  },
+  "transport": {
+    "bpm": 120,
+    "playing": true
+  },
+  "length": 7,
+  "events": [
+    { "t": 0, "on": 48, "vel": 96 },
+    { "t": 0, "on": 55, "vel": 96 },
+    { "t": 0, "on": 64, "vel": 96 },
+    { "t": 2, "off": 48 },
+    { "t": 2, "off": 55 },
+    { "t": 2, "off": 64 },
+    { "t": 2, "on": 43, "vel": 96 },
+    { "t": 2, "on": 50, "vel": 96 },
+    { "t": 2, "on": 59, "vel": 96 },
+    { "t": 4, "off": 43 },
+    { "t": 4, "off": 50 },
+    { "t": 4, "off": 59 }
+  ],
+  "expect": {
+    "soundBy": 0.1,
+    "levelAt": [ { "t": 1.8, "above": -45, "window": 0.12 }, { "t": 3.8, "above": -45, "window": 0.12 }
+    ]
+  }
+}

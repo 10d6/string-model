@@ -59,6 +59,7 @@ What's been done and learned: [docs/HISTORY.md](docs/HISTORY.md).
 | String Colour, Body Fit (Body) | each string's own colour, fitted to recordings; the violin's body fitted to VSCO or to Good-sounds |
 | Tone Wander, Release Ring, Bow Catch (Bow) | a held note's slow life; how freely the strings ring after the bow lifts; the recorded catch at each stroke (cello, viola) |
 | Ponticello Style, Bow Tilt (Bow) | near the bridge: ordinario (louder, same colour) ↔ glassy (the fundamental collapses); the hair flat ↔ tilted |
+| Arp / Sequencer | plays the keys you hold as an arpeggio, or gives each key its own pattern. Gate up to 100%: a bow stroke per note; over 100%: slurred. The sustain pedal holds it. Presets: *Arpeggio, Détaché*, *Bariolage*, *Cello Arpeggio*, and pizzicato ones for viola and bass |
 | Player (Player) | in a multi, which player of a section this voice is: Player 1 is the plain instrument, others vary timing, tuning, vibrato and habits |
 
 ## Playing it

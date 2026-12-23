@@ -325,6 +325,47 @@ without routes sounds as it did before (185 renders bit-identical).
 - Checked by `tools/mod_check.py` (CI): every source and destination, Solo and
   Poly.
 
+### The arpeggiator
+
+The kit's arpeggiator and step sequencer (API.md §4b; `features.arp`, the
+Arp / Sequencer panels), off by default. They run after `processEvents`, so
+an instrument fed from there would hold the chord while the arpeggio reached
+only the silent voices. Every note therefore reaches the instrument from
+`ctx.events()` in `processGlobal` (`hear()`; synthkit #83): what the voices
+were just given, played or arpeggiated. With it off, renders are bit for bit
+what they were before; with it on, an arpeggio is bit for bit the same notes
+played by hand (`tools/arp_check.py`).
+
+- **Bowing**: Gate up to 100% makes every note a stroke of its own; over 100%
+  the notes overlap and slur, as overlapping keys do. How far over doesn't
+  matter: an overlap is an overlap. `Slur Range` (12 semitones) takes a new
+  bow on wider leaps, so the slurred presets set it to 24. By default Gate
+  is 85% (`kitDefault`).
+- **Notes and keys differ** (`Sounding`, `model/Keys.h`): with Gate over 100% a
+  repeated note starts before the last one's note-off, so the arpeggiator's
+  notes are counted per pitch and the pitch ends with its last. Uncounted, a
+  repeated note at Gate 110% lost 16 dB. The key check, sleep and the voice
+  count go by what sounds, not by the keys.
+- **The sustain pedal** holds the keys for the arpeggiator and sequencer, as in
+  the kit. The pedal itself stays hidden from the kit's voices, so the
+  note-offs wait in `processEvents` until it comes up, All notes off, or the
+  type changes. Only keys pressed since the arpeggiator came on are held.
+- **The phrase ends with the keys**: the kit's phrase release (50 ms by default)
+  is a fade of its voices, which make no sound here; a step inside it played
+  one more note at full strength. Its default is 2 ms. The note and phrase
+  envelope panels are left out for the same reason; `arp.env`, `arp.phrase` and
+  `arp.step` work as mod sources (the phrase to Voice Level is a fade).
+- **The sequencer**'s Key and Seq Level are each note's level (`noteGain`), set
+  as it starts. In Solo one player has the key and the pattern, so they slur
+  or double-stop, at the louder one's level; Poly keeps them apart.
+- **A late Player** is late on the arpeggiator's steps too. Its keyswitch
+  markers travel with the notes, to keep their place.
+- **Fast rates**: at 120 bpm, 1/16 (125 ms) speaks on every instrument; at 1/32
+  (62 ms) bowed notes often haven't settled.
+- Presets: *Arpeggio, Détaché*; *Bariolage*; *Cello Arpeggio*; *Viola Arpeggio,
+  Pizzicato*; *Double Bass, Pizzicato Ostinato*. `arp_check.py --presets` measures how
+  evenly their notes speak.
+
 ### Sleep
 
 A silent instrument stops costing CPU, so an idle voice of a multi is
@@ -486,7 +527,8 @@ arithmetic (`stepMerged`).
 ### Keys: how a note starts and stops
 
 Every key event takes one path (`src/Synth.cpp` `processEvents`,
-`model/Keys.h`), so the instrument and the kit's silent voices (the page's
+`model/Keys.h`), then through the kit's arpeggiator (above; off, it changes
+nothing) to the voices and the instrument alike (`hear()`), so the instrument and the kit's silent voices (the page's
 lit keys and voice count) always agree on which keys are down. A note sticks
 when one of them hears a key go down and never hears it come up; it stops
 early when it hears a key come up that another press still holds.
@@ -503,7 +545,7 @@ early when it hears a key come up that another press still holds.
 | The release of a key pressed as a keyswitch | nothing, even if `Keyswitches` was turned off meanwhile | nothing |
 | The release of a key pressed as a note | `noteOff`, even if `Keyswitches` was turned on meanwhile | released |
 | Note-on with velocity 0 | a note-off (key-up velocity 64) | |
-| Sustain (CC64), sostenuto (CC66) | ignored: a violin has no pedal | kept from them too, so a voice is held exactly while its key is down |
+| Sustain (CC64), sostenuto (CC66) | ignored: a violin has no pedal (sustain holds the arpeggiator's keys, above) | kept from them too, so a voice is held exactly while its key is down |
 | All notes off (CC123) | `allNotesOff`: the bow lifts, the strings ring out | released; every key forgotten, so their late releases go nowhere |
 | Stop all sound (CC120) | `allNotesOff`, the strings fade over 5 ms, then the instrument is reset; the body and room ring out their short tails. A note in those 5 ms plays | as CC123 |
 | The `Instrument` switch | the old instrument's `allNotesOff`; it fades and rings out (below). Keys still down don't sound on the new one; their releases are ignored | unchanged |
@@ -543,8 +585,8 @@ rules hold however the keys are played, and are checked:
 | The bow is on at most two strings, and on as many as the note or chord being bowed | `Performer::audit` |
 | The bow is never on with no key down (a "stop" release rests on the string up to ~0.2 s, never more than 2 s) | `Performer::audit` |
 | The note, or every chord note, being bowed is a key down; no key is held twice | `Performer::audit` |
-| Every key the instrument holds is really down (once the queue has caught up: Keys hears an event at the start of a host block, the performer at its sample) | `Keys::strayHeld` |
-| The page shows no more voices than presses routed to it (for longer than 0.25 s) | `checkKeys` (`ctx.activeVoices()`) |
+| Every note the instrument holds is sounding: its key down, or the arpeggiator playing it (once the queue has caught up: a late Player's notes wait there) | `Sounding::strayHeld` |
+| The page shows no more voices than notes given to it (for longer than 0.25 s) | `checkKeys` (`ctx.activeVoices()`) |
 | A key isn't pressed while it's down: if it is, its release never arrived (reported; handled by the re-press above). Not reported while the voice strip's Scale is on: two keys snapped onto one note retrigger it on purpose (API.md §4) | `Keys` (`Repress`), `checkKeys` |
 
 `key_tests` and `performer_fuzz` check the performer's rules every
