@@ -290,7 +290,8 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
 - **Speed** (docs/MODEL.md "Speed"): the body's and bridge's mode banks use
   `F4` (`model/Simd.h`) so they vectorise on every compiler; keep each sum's
   order when touching them, and check a speed change is bit-identical
-  (`--check` renders' hashes against `main`). Open strings merge their
+  (`--check` renders' hashes against `main`). The one exception is `dot`
+  (the decimator, the mic patterns; #107): output only, never in the strings' loop. Open strings merge their
   segments (docs/MODEL.md "Open strings"; their junctions hold still while
   open): for bit-identical A/B of a string change, build both with
   `-DSM_NO_MERGE=ON` (as `-DSM_NO_SLEEP=ON`);

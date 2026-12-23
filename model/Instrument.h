@@ -17,6 +17,7 @@
 #include "BowedString.h"
 #include "Bridge.h"
 #include "Performer.h"
+#include "Simd.h"
 #include "defs/Instruments.h"
 
 namespace sm {
@@ -72,11 +73,8 @@ class Decimator {
       buf_[static_cast<std::size_t>(pos_)] = buf_[static_cast<std::size_t>(pos_ + taps)] = x[k];
       pos_ = (pos_ + 1) % taps;
     }
-    // buf_[pos_ .. pos_+taps) is oldest..newest
-    float acc = 0.f;
-    const float* b = &buf_[static_cast<std::size_t>(pos_)];
-    for (int i = 0; i < taps; ++i) acc += h_[static_cast<std::size_t>(taps - 1 - i)] * b[i];
-    return acc;
+    // buf_[pos_ .. pos_+taps) is oldest..newest; h_ is symmetric, so no reversal
+    return dot(h_.data(), &buf_[static_cast<std::size_t>(pos_)], taps);
   }
   void reset() { std::fill(buf_.begin(), buf_.end(), 0.f); }
 
@@ -672,57 +670,61 @@ class Instrument {
   // String Colour: each string's force through its own peaking filters before
   // they are summed for the output (the bridge hears them plain), only the
   // bands with a correction (InstrumentDef::stringColourDb) [fitted].
-  struct Peak {
-    float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, s1 = 0, s2 = 0;
-    float process(float x) {
-      const float y = b0 * x + s1;
-      s1 = b1 * x - a1 * y + s2;
-      s2 = b2 * x - a2 * y;
+  // The four strings side by side: slot k of every string is one Peak4 (a lane
+  // per string; a string with fewer bands passes through the rest).
+  struct Peak4 {
+    float b0[4] = {1, 1, 1, 1}, b1[4]{}, b2[4]{}, a1[4]{}, a2[4]{}, s1[4]{}, s2[4]{};
+    F4 process(F4 x) {
+      const F4 y = F4::load(b0) * x + F4::load(s1);
+      (F4::load(b1) * x - F4::load(a1) * y + F4::load(s2)).store(s1);
+      (F4::load(b2) * x - F4::load(a2) * y).store(s2);
       return y;
+    }
+    void pass(int s) {  // string s straight through, at rest
+      b0[s] = 1.f;
+      b1[s] = b2[s] = a1[s] = a2[s] = s1[s] = s2[s] = 0.f;
     }
   };
   static constexpr float kColourHz[7] = {125.f, 250.f, 500.f, 1000.f, 2000.f, 4000.f, 8000.f};
-  Peak colour_[4][7];
-  int colourN_[4] = {0, 0, 0, 0};
+  Peak4 colour_[7];
+  int colourN_ = 0;  // slots in use: the most bands any string has
   bool colourOn_ = false;
   float colourAmt_ = -1.f;
   void setColour(float amt) {
     const bool was = colourOn_;
     colourAmt_ = amt;
-    colourOn_ = false;
+    colourN_ = 0;
     for (int s = 0; s < 4; ++s) {
       int n = 0;
       for (int b = 0; b < 7; ++b) {
         const double db = amt * def_->stringColourDb[s][b];
         if (db == 0.0 || kColourHz[b] > 0.45f * fs_) continue;
         // RBJ peaking, an octave wide (Q 1.41); keep the state if the band stays
-        Peak& p = colour_[s][n++];
+        Peak4& p = colour_[n++];
         const double A = std::pow(10.0, db / 40.0), w = 2 * 3.141592653589793 * kColourHz[b] / fs_;
         const double al = std::sin(w) / (2 * 1.41), a0 = 1 + al / A;
-        p.b0 = static_cast<float>((1 + al * A) / a0);
-        p.b1 = static_cast<float>(-2 * std::cos(w) / a0);
-        p.b2 = static_cast<float>((1 - al * A) / a0);
-        p.a1 = p.b1;
-        p.a2 = static_cast<float>((1 - al / A) / a0);
+        p.b0[s] = static_cast<float>((1 + al * A) / a0);
+        p.b1[s] = static_cast<float>(-2 * std::cos(w) / a0);
+        p.b2[s] = static_cast<float>((1 - al * A) / a0);
+        p.a1[s] = p.b1[s];
+        p.a2[s] = static_cast<float>((1 - al / A) / a0);
       }
-      for (int k = n; k < 7; ++k) colour_[s][k] = Peak{};
-      colourN_[s] = n;
-      colourOn_ = colourOn_ || n > 0;
+      for (int k = n; k < 7; ++k) colour_[k].pass(s);
+      colourN_ = std::max(colourN_, n);
     }
+    colourOn_ = colourN_ > 0;
     if (!was) resetColour();  // switching on: from rest
   }
   void resetColour() {
-    for (auto& row : colour_)
-      for (auto& p : row) p.s1 = p.s2 = 0.f;
+    for (Peak4& p : colour_)
+      for (int s = 0; s < 4; ++s) p.s1[s] = p.s2[s] = 0.f;
   }
   // The output's force: each string's own (Fs, before the level weights) coloured.
   float coloured(const float* Fs) {
+    F4 x = F4::load(Fs);
+    for (int k = 0; k < colourN_; ++k) x = colour_[k].process(x);
     float sum = 0.f;
-    for (int s = 0; s < 4; ++s) {
-      float x = Fs[s];
-      for (int k = 0; k < colourN_[s]; ++k) x = colour_[s][k].process(x);
-      sum += (lvlOn_ ? lvl_[s] : 1.f) * x;
-    }
+    for (int s = 0; s < 4; ++s) sum += (lvlOn_ ? lvl_[s] : 1.f) * x[s];
     return sum;
   }
   float pluckV_[4]{};

@@ -66,4 +66,21 @@ struct F4 {
 };
 #endif
 
+// Sum of a[i] * b[i], eight running sums at a time. Not the bits of a loop that
+// adds one product after another (rounding differs, ~1e-7 of the terms): only
+// for the output's path, never inside the string's loop, where bowing would
+// amplify the difference (docs/MODEL.md "Speed").
+inline float dot(const float* a, const float* b, int n) {
+  F4 p = F4::zero(), q = F4::zero();
+  int i = 0;
+  for (; i + 8 <= n; i += 8) {
+    p = p + F4::load(a + i) * F4::load(b + i);
+    q = q + F4::load(a + i + 4) * F4::load(b + i + 4);
+  }
+  p = p + q;
+  float s = (p[0] + p[1]) + (p[2] + p[3]);
+  for (; i < n; ++i) s += a[i] * b[i];
+  return s;
+}
+
 }  // namespace sm
