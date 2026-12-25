@@ -464,6 +464,26 @@ the strings ~35% (delay reads half of it), the bridge and the body ~9%
 each, friction ~5%. With its own room on, a single instrument spends about
 a quarter more in the kit's convolution reverb.
 
+**The output's path** (2026-12-22, #107). Three loops between the bridge and
+the mic, none of which feeds the strings:
+
+- the decimator (49 taps at 48 kHz) and the mic patterns' dot products
+  (`Radiation::pattern`) added one product after another, so each addition
+  waited for the last. `dot` (`model/Simd.h`) keeps eight running sums. **Not
+  bit-identical**: the rounding differs, typically 96 dB under the signal and
+  at worst 70 dB (the bass; peak difference -79 dBFS). The calibration calls
+  `pattern` too, so `data/RadiationCalib.h` was regenerated (no mode moved
+  more than 0.00003 dB).
+- String Colour filters the four strings side by side (`Peak4`, a lane per
+  string): bit-identical.
+
+Native CPU, best of 11: held note -10%, cello -15%, bass -14%, viola -8%,
+pizzicato -7%, Poly chorale -7%, trio -5%, a busy mod matrix (the mic moving
+all the time) -21%. The browser gains less, 1-6%.
+
+`dot` is for the output only: in the strings' loop the rounding would feed
+back, and bowing is chaotic.
+
 ### Open strings: the segments merged
 
 (2026-12-13, #83.)

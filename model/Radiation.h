@@ -645,9 +645,7 @@ class Radiation {
   float pattern(const Mode& m, const float d[3], const float* y) const {
     if (m.blend <= 0.f) return 1.f;
     const int n = (m.order + 1) * (m.order + 1);
-    float s = 0.f;
-    const float* c = coef_.data() + m.coef;
-    for (int i = 0; i < n; ++i) s += c[i] * y[i];
+    const float s = dot(coef_.data() + m.coef, y, n);
     if (shape_.smoothShare == 0.f) return (1.f - m.blend) + m.blend * s * envelope(m.hz, d) * m.envNorm;
     // Smooth share: the envelope alone carries part of the power (the
     // random part has unit mean power and averages to zero, so the shares'
