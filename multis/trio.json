@@ -5,13 +5,25 @@
   "name": "String Trio",
   "parts": [
     {
-      "preset": "init"
+      "preset": "init",
+      "params": {
+        "chord.poly": 1,
+        "chord.polyLoad": 1
+      }
     },
     {
-      "preset": "viola"
+      "preset": "viola",
+      "params": {
+        "chord.poly": 1,
+        "chord.polyLoad": 1
+      }
     },
     {
-      "preset": "cello"
+      "preset": "cello",
+      "params": {
+        "chord.poly": 1,
+        "chord.polyLoad": 1
+      }
     }
   ],
   "zones": [

@@ -24,7 +24,7 @@ import argparse, json, os, re, subprocess, sys, tempfile
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import iowa
-from evalkit import INSTRUMENTS, OPEN_STRINGS
+from evalkit import REFERENCE, INSTRUMENTS, OPEN_STRINGS
 from scipy.io import wavfile
 from scipy.signal import stft
 
@@ -88,7 +88,7 @@ def partial_qs(x, sr, f0, nmax=16, low=False):
 def render(R, note, sr, extra=None):
     with tempfile.TemporaryDirectory() as tmp:
         sp, wp = os.path.join(tmp, "s.json"), os.path.join(tmp, "s.wav")
-        json.dump({"patch": "init", "length": 3.5, "params": {"artic": 4, "room.mix": 0, "out.width": 0, **(extra or {})},
+        json.dump({"patch": REFERENCE, "length": 3.5, "params": {"artic": 4, "room.mix": 0, "out.width": 0, **(extra or {})},
                    "events": [{"t": 0.1, "on": note, "vel": 90}, {"t": 3.0, "off": note}]}, open(sp, "w"))
         subprocess.run([R, sp, "--out", wp, "--sr", str(sr)], check=True, capture_output=True)
         return load(wp)

@@ -72,6 +72,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import earmodel as E  # noqa: E402
 
+# The settings the reference numbers were measured at (evalkit.REFERENCE), not the synth's defaults.
+REFERENCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tests", "patches", "reference.json")
+
 SR = 44100
 LEAD = 0.2
 MAXLEN = 3.0
@@ -114,7 +117,7 @@ def load(path):
 def render(tool, inst, note, vel, held, params, tmp):
     sp = os.path.join(tmp, "n.json")
     wp = os.path.join(tmp, "n.wav")
-    json.dump({"patch": "init", "length": LEAD + held + 1.2,
+    json.dump({"patch": REFERENCE, "length": LEAD + held + 1.2,
                "params": {"instrument": INSTRUMENT[inst], "room.mix": 20, **params},
                "events": [{"t": LEAD, "on": note, "vel": vel}, {"t": LEAD + held, "off": note}]}, open(sp, "w"))
     subprocess.run([tool, sp, "--out", wp, "--sr", str(SR)], check=True, capture_output=True)

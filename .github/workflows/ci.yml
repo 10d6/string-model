@@ -84,31 +84,35 @@ jobs:
         run: |
           cmake -S . -B build-strict -G Ninja -DCMAKE_BUILD_TYPE=Release -DSM_KEYCHECK_STRICT=ON
           cmake --build build-strict --target stringmodel_render
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 40 --tail 5
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 instrument=1
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 --mode overlap instrument=1
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 instrument=2
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 --mode overlap instrument=2
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 instrument=3
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 --mode overlap instrument=3
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 40 --tail 5 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 instrument=1 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 --mode overlap instrument=1 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 instrument=2 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 --mode overlap instrument=2 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 instrument=3 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 --mode overlap instrument=3 --patch "$PWD/tests/patches/reference.json"
           # Multis (API.md §5b): a split and a layer, each voice with its own key check.
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --multi multis/duo.json room.mix=0
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --mode overlap --multi multis/octaves.json room.mix=0
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --multi multis/trio.json room.mix=0
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --multi multis/duo.json room.mix=0 bow.legato=1 chord.poly=0
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --mode overlap --multi multis/octaves.json room.mix=0 bow.legato=1 chord.poly=0
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --multi multis/trio.json room.mix=0 bow.legato=1 chord.poly=0
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 8 --tail 8 --multi multis/tape-violins.json room.mix=0
+          # As they ship: the defaults, and the multis in Poly Light.
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 5 --mode overlap
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 10 --tail 8 --multi multis/duo.json room.mix=0
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 10 --tail 8 --mode overlap --multi multis/trio.json room.mix=0
           # A late Player (docs/MODEL.md "Players"): notes wait up to 50 ms in the queue.
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap player.number=3 player.timing=50
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap player.number=3 player.timing=50 --patch "$PWD/tests/patches/reference.json"
           # The kit's counter-voice (sk.counter, API.md §4 "Counter"): each key plays a line
           # chosen note by note, below the keys here (often under the violin's G), in a scale.
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap --patch "$PWD/tests/patches/scale-major.json" sk.counter=2
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 sk.counter=1 instrument=1
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 sk.counter=1 instrument=1 --patch "$PWD/tests/patches/reference.json"
           # Polyphony Poly (docs/MODEL.md "Poly"): each key its own player, the oldest taken when all four are busy.
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap chord.poly=1
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 chord.poly=1 instrument=1
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 8 --multi multis/duo.json room.mix=0 chord.poly=1
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 5 --mode overlap chord.poly=1 chord.polyLoad=1
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 8 chord.poly=1 chord.polyLoad=1 instrument=1
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap chord.poly=1 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 chord.poly=1 instrument=1 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 8 --multi multis/duo.json room.mix=0 chord.poly=1 bow.legato=1
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 5 --mode overlap chord.poly=1 chord.polyLoad=1 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 8 chord.poly=1 chord.polyLoad=1 instrument=1 --patch "$PWD/tests/patches/reference.json"
           # Melody: a tune over the keys played as a bass, an octave up as the kit advises.
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap --patch "$PWD/tests/patches/scale-major.json" sk.counter=3 sk.transpose=12
           # Retuned scales (docs/MODEL.md "Scales"): a quarter tone, and a key for every one of 19 steps.
@@ -119,13 +123,13 @@ jobs:
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --patch "$PWD/tests/patches/mod-busy.json" chord.poly=1
           # The kit's arpeggiator and sequencer (docs/MODEL.md "The arpeggiator"), notes overlapping
           # on one pitch, with the pedal: Solo, Poly, a late Player, a multi. Not Latch: it plays on by design.
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 5 --mode overlap arp.on=1 arp.gate=150 arp.octaves=2
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 8 arp.on=1 arp.mode=6 arp.gate=130 instrument=1
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 5 --mode overlap arp.on=1 arp.gate=180 chord.poly=1
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 5 --mode overlap arp.on=2 arp.gate=130
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 5 --mode overlap arp.on=2 arp.gate=130 arp.keyOn=0
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 5 --mode overlap arp.on=1 arp.gate=120 player.number=3 player.timing=50
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 8 --tail 8 --mode overlap --multi multis/duo.json room.mix=0 arp.on=1 arp.gate=120
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 5 --mode overlap arp.on=1 arp.gate=150 arp.octaves=2 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 8 arp.on=1 arp.mode=6 arp.gate=130 instrument=1 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 5 --mode overlap arp.on=1 arp.gate=180 chord.poly=1 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 5 --mode overlap arp.on=2 arp.gate=130 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 5 --mode overlap arp.on=2 arp.gate=130 arp.keyOn=0 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 5 --mode overlap arp.on=1 arp.gate=120 player.number=3 player.timing=50 --patch "$PWD/tests/patches/reference.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 8 --tail 8 --mode overlap --multi multis/duo.json room.mix=0 arp.on=1 arp.gate=120 bow.legato=1 chord.poly=0
       - name: Upload renders
         if: always()
         uses: actions/upload-artifact@v6

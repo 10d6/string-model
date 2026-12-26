@@ -18,6 +18,9 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import butter, sosfiltfilt
 
+# The settings the reference numbers were measured at (evalkit.REFERENCE), not the synth's defaults.
+REFERENCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "patches", "reference.json")
+
 NAMES = "C Cs D Ds E F Fs G Gs A As B".split()
 NOTES = [28, 29, 31, 33, 35, 38, 40, 43, 45, 47, 50, 52, 55, 59, 62]
 
@@ -50,7 +53,7 @@ def synth(render, vel, tmp):
     scen = os.path.join(tmp, "crest.json")
     wav = os.path.join(tmp, "crest.wav")
     with open(scen, "w") as fh:
-        json.dump({"patch": "init", "length": t + 0.5, "events": ev,
+        json.dump({"patch": REFERENCE, "length": t + 0.5, "events": ev,
                    "params": {"instrument": 3, "room.mix": 0, "vib.depth": 19, "vib.rate": 5.2}}, fh)
     subprocess.run([render, scen, "--out", wav, "--sr", "48000"], check=True, capture_output=True)
     y, sr = sf.read(wav, always_2d=True)

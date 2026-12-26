@@ -7,6 +7,11 @@ the findings of each measuring PR. The lessons drawn from them are in
 from the repo root after `cmake --build build` (Release). Python tools take
 `RENDER=path/to/stringmodel_render` to measure another build.
 
+The numbers were measured at the settings that were the defaults until #111. The
+tools and the tests play those, from `tests/patches/reference.json`
+(`evalkit.REFERENCE`), not the synth's defaults, so changing a default moves no
+number here. "The defaults" below means that patch.
+
 ## The recordings
 
 Nothing recorded is ever committed: decode outside the repo (`~/data/...`).

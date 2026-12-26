@@ -7,7 +7,7 @@ fundamental 30+ dB down.   python3 tools/harmonics_tuning.py [--instrument bass]
 E2 A2 D3 G3, B2 E3 A3 D4, G#3 B3.)"""
 import sys
 import numpy as np
-from evalkit import render, mtof, cents, instrument_arg, INSTRUMENTS
+from evalkit import REFERENCE, render, mtof, cents, instrument_arg, INSTRUMENTS
 
 inst, _ = instrument_arg(sys.argv[1:])
 notes = {"bass": [40, 45, 50, 55, 47, 52, 57, 62, 56, 59]}.get(inst, [81, 86, 88, 93, 74, 83, 90, 95, 79, 85])
@@ -15,7 +15,7 @@ ev, t = [], 0
 for n in notes:
     ev += [{"t": round(t, 2), "on": n, "vel": 85}, {"t": round(t + 0.8, 2), "off": n}]
     t += 0.9
-sr, x = render({"patch": "init", "length": t + 1.5,
+sr, x = render({"patch": REFERENCE, "length": t + 1.5,
                 "params": {"room.mix": 0, "artic": 5, "vib.depth": 0, "finger.style": 0, "instrument": INSTRUMENTS[inst]}, "events": ev})
 out = []
 for i, n in enumerate(notes):

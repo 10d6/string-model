@@ -3,12 +3,16 @@ the 2nd-3rd partials of each note; and the shared partial's level std (dB) over 
 (small numbers), the shared partials sit in a fixed comb (docs/MODEL.md "Double stops are tuned
 by ear"). usage: python3 -I tools/double_stop_interval.py build/stringmodel_render [param=value ...]"""
 import sys, json, subprocess, tempfile, numpy as np, soundfile as sf
+import os
+
+# The settings the reference numbers were measured at (evalkit.REFERENCE), not the synth's defaults.
+REFERENCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "patches", "reference.json")
 R = sys.argv[1]
 extra = {k: float(v) for k, v in (a.split("=") for a in sys.argv[2:])}
 CASES = [(0, 62, 66, (5, 4)), (0, 62, 69, (3, 2)), (1, 50, 54, (5, 4)), (1, 50, 57, (3, 2))]
 for inst, lo, hi, (nl, nh) in CASES:
     with tempfile.TemporaryDirectory() as t:
-        sc = {"patch": "init", "length": 5, "params": {"instrument": inst, "room.mix": 0, "vib.depth": 0, **extra},
+        sc = {"patch": REFERENCE, "length": 5, "params": {"instrument": inst, "room.mix": 0, "vib.depth": 0, **extra},
               "events": [{"t": 0, "on": lo, "vel": 80}, {"t": 0, "on": hi, "vel": 80}, {"t": 4.8, "off": lo}, {"t": 4.8, "off": hi}]}
         json.dump(sc, open(t + "/s.json", "w")); subprocess.run([R, t + "/s.json", "--out", t + "/s.wav"], check=True, capture_output=True)
         y, sr = sf.read(t + "/s.wav"); y = y.mean(1)

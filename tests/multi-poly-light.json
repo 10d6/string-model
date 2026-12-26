@@ -5,30 +5,137 @@
   "synth": "string-model",
   "name": "Duo, Poly Light linked",
   "parts": [
-   { "preset": "init" },
-   { "preset": "cello" }
+   {
+    "preset": "init",
+    "params": {
+     "bow.legato": 1,
+     "vib.delay": 0.1,
+     "bow.hairNoise": 1,
+     "finger.wander": 50,
+     "bow.swell": 0.75,
+     "body.fit": 0,
+     "bow.wander": 50,
+     "mic.distance": 1.5
+    }
+   },
+   {
+    "preset": "cello",
+    "params": {
+     "bow.legato": 1,
+     "vib.delay": 0.1,
+     "bow.hairNoise": 1,
+     "finger.wander": 50,
+     "bow.swell": 0.75,
+     "body.fit": 0,
+     "bow.wander": 50,
+     "mic.distance": 1.5
+    }
+   }
   ],
   "zones": [
-   { "part": 0, "key": [55, 103] },
-   { "part": 1, "key": [36, 54] }
+   {
+    "part": 0,
+    "key": [
+     55,
+     103
+    ]
+   },
+   {
+    "part": 1,
+    "key": [
+     36,
+     54
+    ]
+   }
   ],
-  "links": { "on": true, "params": { "chord.poly": "Poly", "chord.polyLoad": "Light" } }
+  "links": {
+   "on": true,
+   "params": {
+    "chord.poly": "Poly",
+    "chord.polyLoad": "Light"
+   }
+  }
  },
  "length": 8,
- "params": { "room.mix": 0 },
+ "params": {
+  "room.mix": 0
+ },
  "events": [
-  { "t": 0.2, "on": 43, "vel": 90 }, { "t": 0.2, "on": 50, "vel": 90 },
-  { "t": 0.2, "on": 67, "vel": 90 }, { "t": 0.2, "on": 71, "vel": 90 },
-  { "t": 3.0, "off": 43 }, { "t": 3.0, "off": 50 },
-  { "t": 3.0, "off": 67 }, { "t": 3.0, "off": 71 },
-  { "t": 3.5, "on": 48, "vel": 90 }, { "t": 3.5, "on": 72, "vel": 90 }, { "t": 3.5, "on": 76, "vel": 90 },
-  { "t": 5.5, "off": 48 }, { "t": 5.5, "off": 72 }, { "t": 5.5, "off": 76 }
+  {
+   "t": 0.2,
+   "on": 43,
+   "vel": 90
+  },
+  {
+   "t": 0.2,
+   "on": 50,
+   "vel": 90
+  },
+  {
+   "t": 0.2,
+   "on": 67,
+   "vel": 90
+  },
+  {
+   "t": 0.2,
+   "on": 71,
+   "vel": 90
+  },
+  {
+   "t": 3.0,
+   "off": 43
+  },
+  {
+   "t": 3.0,
+   "off": 50
+  },
+  {
+   "t": 3.0,
+   "off": 67
+  },
+  {
+   "t": 3.0,
+   "off": 71
+  },
+  {
+   "t": 3.5,
+   "on": 48,
+   "vel": 90
+  },
+  {
+   "t": 3.5,
+   "on": 72,
+   "vel": 90
+  },
+  {
+   "t": 3.5,
+   "on": 76,
+   "vel": 90
+  },
+  {
+   "t": 5.5,
+   "off": 48
+  },
+  {
+   "t": 5.5,
+   "off": 72
+  },
+  {
+   "t": 5.5,
+   "off": 76
+  }
  ],
  "expect": {
   "soundBy": 0.3,
   "levelAt": [
-   { "t": 2.0, "above": -30 },
-   { "t": 4.5, "above": -30 }
+   {
+    "t": 2.0,
+    "above": -30
+   },
+   {
+    "t": 4.5,
+    "above": -30
+   }
   ],
   "silentAfter": 7.9
  }

@@ -10,6 +10,9 @@ Recordings labelled at another pitch than they sound are skipped. -v per note.
     python3 tools/harmonic_timbre.py --data <phil wav> [render] [-v]"""
 import glob, json, os, re, subprocess, sys, tempfile, numpy as np
 from scipy.io import wavfile
+
+# The settings the reference numbers were measured at (evalkit.REFERENCE), not the synth's defaults.
+REFERENCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "patches", "reference.json")
 D=os.path.expanduser("~/data/phil/wav")
 if "--data" in sys.argv: i=sys.argv.index("--data"); D=sys.argv[i+1]; del sys.argv[i:i+2]; R=[a for a in sys.argv[1:] if not a.startswith("-")][0] if [a for a in sys.argv[1:] if not a.startswith("-")] else "build/stringmodel_render"
 NM={"C":0,"D":2,"E":4,"F":5,"G":7,"A":9,"B":11}
@@ -30,7 +33,7 @@ def spec(sr,x,f0,t0=None):
     return fpk, [v-h[0] for v in h[1:]], 10*np.log10(max(tot-harm,1e-30)/harm)
 def render(n,art):
     with tempfile.TemporaryDirectory() as t:
-        json.dump({"patch":"init","length":1.5,"params":{"room.mix":0,"artic":art,"vib.depth":0},"events":[{"t":0,"on":n,"vel":80},{"t":1.2,"off":n}]},open(t+"/s.json","w"))
+        json.dump({"patch": REFERENCE,"length":1.5,"params":{"room.mix":0,"artic":art,"vib.depth":0},"events":[{"t":0,"on":n,"vel":80},{"t":1.2,"off":n}]},open(t+"/s.json","w"))
         subprocess.run([R,t+"/s.json","--out",t+"/s.wav"],check=True,capture_output=True); return load(t+"/s.wav")
 rows=[]; diffs=[]
 for p in sorted(glob.glob(D+"/*_1_mezzo-forte_*-harmonic.wav")):

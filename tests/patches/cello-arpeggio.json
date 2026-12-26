@@ -1,0 +1,97 @@
+{
+  "synthkit": 1,
+  "synth": "string-model",
+  "patchVersion": 2,
+  "name": "Cello Arpeggio (test)",
+  "zone": {
+    "key": [
+      36,
+      88
+    ]
+  },
+  "mod": [
+    {
+      "src": "modwheel",
+      "dst": "bow.dynamics",
+      "amt": 0.4
+    }
+  ],
+  "params": {
+    "bow.legato": 1,
+    "vib.delay": 0.1,
+    "bow.hairNoise": 1,
+    "finger.wander": 50,
+    "bow.swell": 0.75,
+    "body.fit": 0,
+    "bow.wander": 50,
+    "mic.distance": 1.5,
+    "instrument": 1,
+    "bow.dynamics": 0.6,
+    "bow.bite": 0.4,
+    "bow.slurRange": 24,
+    "vib.depth": 6,
+    "arp.on": 1,
+    "arp.mode": 7,
+    "arp.rate": 9,
+    "arp.gate": 108
+  },
+  "custom": {
+    "sk.arp": {
+      "patterns": [
+        {
+          "steps": 8,
+          "notes": [
+            [
+              0,
+              0,
+              1,
+              115
+            ],
+            [
+              1,
+              1,
+              1,
+              88
+            ],
+            [
+              2,
+              2,
+              1,
+              96
+            ],
+            [
+              3,
+              1,
+              1,
+              80
+            ],
+            [
+              4,
+              2,
+              1,
+              92
+            ],
+            [
+              5,
+              1,
+              1,
+              80
+            ],
+            [
+              6,
+              2,
+              1,
+              92
+            ],
+            [
+              7,
+              1,
+              1,
+              80
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

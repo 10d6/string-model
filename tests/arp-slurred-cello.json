@@ -1,5 +1,5 @@
 {
-  "patch": "cello-arpeggio",
+  "patch": "tests/patches/cello-arpeggio.json",
   "params": {
     "room.mix": 0
   },
