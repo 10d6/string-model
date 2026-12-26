@@ -93,8 +93,8 @@ voice on their channel (§4).
 - **Linked controls** (API.md §5b "Linked controls", `synth.json` `links`):
   one knob for a control in every voice, on the multi's Link bar.
   Articulation, Attack Swell, Dynamics, Vibrato Delay, Legato Slurs,
-  Contact Point (sul tasto to sul ponticello), Polyphony, Poly Load and
-  Ponticello Style, all
+  Contact Point (sul tasto to sul ponticello), Polyphony, Poly Load,
+  Ponticello Style, Bow Tilt, Intonation and Intonation Style, all
   on the bar when Link is first turned on. Linking is absolute: turning it on gives every voice the
   selected voice's values, so a pizzicato bass and a bowed violin both take
   the selected one's articulation until a voice is unlinked (its dot on the
