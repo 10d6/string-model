@@ -355,6 +355,13 @@ played by hand (`tools/arp_check.py`).
   one more note at full strength. Its default is 2 ms. The note and phrase
   envelope panels are left out for the same reason; `arp.env`, `arp.phrase` and
   `arp.step` work as mod sources (the phrase to Voice Level is a fade).
+- **Key Sound** (the sequencer's `arp.keyOn`) off: the held key isn't bowed at
+  all, so the player has only the sequence. Switched while a key is held, the
+  note ends or starts as if let go or pressed (`muteKeys`).
+- **Automation curves** reach the instrument as the matrix does, through the
+  silent voices. One in the bend wheel's place moves no event, so the voice's
+  `ctx.bend()` is compared with where the wheel has been in the last 50 ms:
+  outside that, it's the curve's, for that note (`bendCurve`).
 - **The sequencer**'s Key and Seq Level are each note's level (`noteGain`), set
   as it starts. In Solo one player has the key and the pattern, so they slur
   or double-stop, at the louder one's level; Poly keeps them apart.
@@ -365,6 +372,44 @@ played by hand (`tools/arp_check.py`).
 - Presets: *Arpeggio, Détaché*; *Bariolage*; *Cello Arpeggio*; *Viola Arpeggio,
   Pizzicato*; *Double Bass, Pizzicato Ostinato*. `arp_check.py --presets` measures how
   evenly their notes speak.
+
+### Scales
+
+The kit's scales (API.md §4c) say which keys play and how high each sounds.
+A scale at the piano's pitches (Major, Dorian, …) only picks keys: the
+instrument plays them as ever, bit for bit. In a **retuned** one (Bayati, just
+intonation, 19 equal steps) the player aims at the scale's own pitch:
+
+- **The pitch travels with the note** (`MidiEvent::pitch`, to
+  `Performer::noteOn`): strings, fingers, shifts, slur distances, vibrato by
+  register and the swell all go by how high a note is, never by its key. The
+  key only says which note it is (its release, its modulation).
+- **Nothing shades it**: Intonation Style (the Pythagorean leaning, pure
+  double stops) and the double-stop ear stand aside; each finger still
+  corrects the bow's flattening by ear, to the scale's pitch. Vibrato, Pitch
+  and Tone Wander, and a Player's own Tuning stay: they are set by hand.
+- **The open strings keep their own tuning** (the owner's choice, 25 December
+  2026), and so does their sympathetic ringing. One plays a scale's note only
+  if it's there already, within 2.5 cents (`kOpenTol`) of where it's tuned;
+  otherwise the note is fingered on the string below. So Bayati's E half-flat
+  is on the A string, and at the default Style (G -2.7, D -1.4 cents) a D is
+  fingered on the G string. A note less than 0.35 semitones above a nut is
+  fingered below too. The lowest string has none below it: it plays its own
+  note open, and anything else stopped at the exact pitch.
+- **Harmonics**: a natural one only where the open string's partial is in tune
+  with the scale; else artificial, its stop set for the exact pitch.
+- **How it knows** a scale is retuned: a note says only its own pitch, and the
+  root's is the piano's. `processEvents` sends twelve events on keys no voice
+  can have, whose pitches show the octave (`kProbeTag`; SYNTHKIT-PROPOSALS S15).
+- **Two keys on one note** (Lock Keys to Scale) look like a key pressed again
+  while down. The key check's widget leaves those reports out when the
+  selected voice has a locked scale of its own; under a multi's locked scale
+  they still show, and they are always in the diagnostics report.
+- **Keyswitches keep C0-B0.** With more than 12 keys to the octave the low notes
+  move up the keyboard, into them: in 19 equal steps from C the cello's lowest two
+  notes and the bass's below about C#2 are on those keys. Turn Keyswitches
+  off (or transpose) to reach them.
+- Checked by `tools/scale_check.py` (CI); numbers in EVALUATION.md "Scales".
 
 ### Sleep
 
@@ -607,7 +652,7 @@ rules hold however the keys are played, and are checked:
 | The note, or every chord note, being bowed is a key down; no key is held twice | `Performer::audit` |
 | Every note the instrument holds is sounding: its key down, or the arpeggiator playing it (once the queue has caught up: a late Player's notes wait there) | `Sounding::strayHeld` |
 | The page shows no more voices than notes given to it (for longer than 0.25 s) | `checkKeys` (`ctx.activeVoices()`) |
-| A key isn't pressed while it's down: if it is, its release never arrived (reported; handled by the re-press above). Not reported while the voice strip's Scale is on: two keys snapped onto one note retrigger it on purpose (API.md §4) | `Keys` (`Repress`), `checkKeys` |
+| A key isn't pressed while it's down: if it is, its release never arrived (reported; handled by the re-press above). Two keys a locked scale puts on one note look the same; the page's widget leaves those out ("Scales") | `Keys` (`Repress`), `checkKeys` |
 
 `key_tests` and `performer_fuzz` check the performer's rules every
 millisecond, and `key_tests`' router fuzz checks all but the last on random
@@ -2894,6 +2939,7 @@ python3 tools/partial_q.py --instrument cello --iowa <Iowa pizz wav dir> [--dyn 
 python3 tools/iowa.py <Iowa wav> ...                                 # the notes found in Iowa MIS files
 ./build/bowing_lab <metric> [bpm num den] < events                   # bow direction per note, mid-note rebows
   instrument_lab env also: LAB_FRICTION=0|1|2, LAB_BOWWIDTH=<m>, LAB_AVARY
+python3 tools/scale_check.py [-v]                                     # every note of a retuned scale at the scale's pitch (CI)
 python3 tools/open_strings.py | harmonics_tuning.py | intonation_check.py | vibrato_extent.py
 python3 tools/pizz_decay.py <VSCO Pizz dir>                          # two-stage decay vs recordings
 python3 tools/note_pitch.py <scenario> [wav]                         # pitch per note, peak below

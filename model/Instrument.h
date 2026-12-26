@@ -636,7 +636,8 @@ class Instrument {
       // ratio: pure by Intonation Style), as a player listens for the beat
       // to stop. The leader: an open string (it can't move), else the lower
       // note; it keeps its own target (player doc §3.2) [T].
-      const int p = leaderFor(s);
+      // (In a retuned scale each finger keeps to the scale's own pitch instead.)
+      const int p = target_[s].exact ? -1 : leaderFor(s);
       if (p >= 0) {
         // The interval the player means, toward pure: a sustained double stop
         // is tuned until it stops beating (Style 0.5 and up: pure; 0: as

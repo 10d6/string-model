@@ -1,0 +1,17 @@
+{
+ "synthkit": 1,
+ "synth": "string-model",
+ "patchVersion": 2,
+ "name": "Bayati on D (test)",
+ "params": {},
+ "custom": {
+  "sk.scale": {
+   "slots": [
+    {
+     "root": 2,
+     "scale": "Bayati"
+    }
+   ]
+  }
+ }
+}

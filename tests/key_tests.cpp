@@ -994,6 +994,75 @@ TEST(router_fuzz) {
 }
 
 // ---------------------------------------------------------------------------
+// Scales (docs/MODEL.md "Scales"): where a retuned scale puts a key decides
+// the string and the finger; the open strings stay where they are.
+TEST(scale_quarter_tone_is_fingered_below_the_open_string) {
+  Rig r(0);
+  r.pc.avoidOpen = false;
+  r.p().noteOn(76, 0.7f, r.pc);
+  r.run(0.3f);
+  CHECK(r.p().currentString() == 3);  // no scale: the open E
+  r.p().noteOff(76, 0.5f, r.pc);
+  r.run(0.3f);
+  r.p().noteOn(76, 0.7f, r.pc, 75.5f, true);
+  r.run(0.3f);
+  CHECK(r.p().currentString() == 2);
+  CHECK(r.p().fingerNote(2) == 75.5f);
+  CHECK(r.p().fingerNote(3) == 76.f);  // the E string itself hasn't moved
+  r.p().noteOff(76, 0.5f, r.pc);
+  r.run(0.3f);
+  r.p().noteOn(69, 0.7f, r.pc, 69.f, true);  // in tune with the open A: it can play it
+  r.run(0.3f);
+  CHECK(r.p().currentString() == 2);
+  r.p().noteOff(69, 0.5f, r.pc);
+}
+
+TEST(scale_exact_pitch_without_intonation_style) {
+  Rig r(0);
+  r.pc.intonStyle = 1.f;
+  r.p().noteOn(66, 0.7f, r.pc);
+  r.run(0.2f);
+  CHECK(r.p().fingerNote(r.p().currentString()) != 66.f);  // no scale: shaded
+  r.p().noteOff(66, 0.5f, r.pc);
+  r.run(0.3f);
+  r.p().noteOn(66, 0.7f, r.pc, 66.f, true);
+  r.run(0.2f);
+  CHECK(r.p().fingerNote(r.p().currentString()) == 66.f);
+  // A double stop too.
+  r.p().noteOn(74, 0.7f, r.pc, 73.4f, true);
+  r.p().noteOff(66, 0.5f, r.pc);
+  r.p().noteOff(74, 0.5f, r.pc);
+  r.run(0.3f);
+  r.p().noteOn(64, 0.7f, r.pc, 63.5f, true);
+  r.p().noteOn(71, 0.7f, r.pc, 70.6f, true);
+  r.run(0.2f);
+  CHECK(r.p().chordSize() == 2);
+  CHECK(r.p().fingerNote(1) == 63.5f && r.p().fingerNote(2) == 70.6f);
+}
+
+TEST(scale_back_to_a_held_key_keeps_its_pitch) {
+  for (int i = 0; i < kInstrumentCount; ++i) {
+    Rig r(i);
+    const int n = instrumentDef(i).strings[1].openNote + 4;
+    r.p().noteOn(n, 0.7f, r.pc, static_cast<float>(n) - 0.5f, true);
+    r.run(0.3f);
+    r.p().noteOn(n + 1, 0.7f, r.pc, static_cast<float>(n) + 0.7f, true);
+    r.run(0.3f);
+    r.p().noteOff(n + 1, 0.5f, r.pc);
+    r.run(0.3f);
+    CHECK(r.p().fingerNote(r.p().currentString()) == static_cast<float>(n) - 0.5f);
+    r.p().noteOff(n, 0.5f, r.pc);
+    CHECK(r.p().heldCount() == 0);
+    // Pressed again with no scale, it's the piano's again.
+    r.pc.intonStyle = 0.f;
+    r.run(0.3f);
+    r.p().noteOn(n, 0.7f, r.pc);
+    r.run(0.1f);
+    CHECK(r.p().fingerNote(r.p().currentString()) == static_cast<float>(n));
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Sounding: the notes on their way to the instrument, the arpeggiator's too
 TEST(sounding_follows_a_key) {
   Sounding s;
@@ -1079,6 +1148,9 @@ int main() {
   RUN(chord_pizzicato_strum);
   RUN(chord_harmonics_become_arco);
   RUN(router_fuzz);
+  RUN(scale_quarter_tone_is_fingered_below_the_open_string);
+  RUN(scale_exact_pitch_without_intonation_style);
+  RUN(scale_back_to_a_held_key_keeps_its_pitch);
   RUN(sounding_follows_a_key);
   RUN(sounding_counts_overlapping_arpeggiator_notes);
   RUN(sounding_a_key_and_an_arpeggiator_note_share_a_pitch);

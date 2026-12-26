@@ -91,6 +91,7 @@ python3 tools/harmonics_tuning.py                  # natural/artificial harmonic
 python3 tools/harmonic_timbre.py --data ~/data/phil/wav   # harmonics' timbre vs the Philharmonia (harmonic vs arco, partials 2-6)
 python3 tools/mod_check.py                         # the mod matrix: every source and destination, Solo and Poly (CI; 45 s)
 python3 tools/arp_check.py                         # the arpeggiator: every step on every instrument, bit for bit the notes played by hand (CI; 1 min); --presets: how evenly the arpeggio presets speak
+python3 tools/scale_check.py [-v]                  # retuned scales: every note at the scale's own pitch, every instrument; Key Sound, bend curves (CI; 30 s)
 python3 tools/portamento_glide.py                  # Portamento: glide times on slow slurred leaps
 python3 tools/brightness_spread.py --vsco "<VSCO>/Strings/Solo Violin/Arco Vib" [render ...]   # f - p colour vs the recordings
 python3 tools/force_brightness.py                  # the string alone (string_lab): brightness vs bow force
@@ -216,8 +217,8 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   only if `main()` has its `RUN(...)` line.
 - Keyswitches are the kit's (`synth.json` `keyswitches`, API.md §4): check
   `e.keyswitch`, never the note number (the voice strip's Transpose and Scale
-  move other keys before `processEvents`). A re-press under a Scale isn't
-  reported (two keys snapped onto one note retrigger it).
+  move other keys before `processEvents`). Two keys a locked scale puts on one
+  note look like a re-press: the page's widget leaves those out.
 - **Phase 9 (multis)** is done (docs/HISTORY.md "Phase 9" has the measured
   costs: each part is a whole instrument, so idle parts sleep). The factory
   multis are Duo, Octaves, String Trio and Tape Violins (docs/MODEL.md "Voices").
@@ -268,6 +269,13 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   `tools/arp_check.py` and the strict stress with `arp.on=1 arp.gate=150` and
   `arp.on=2` (CI does). A kit control that acts on voices does nothing here
   unless the synth applies it.
+- **Scales** (docs/MODEL.md "Scales"): in the performer a key only names a note; how
+  high it is comes from `pitchOf(note)`, never from the number (string choice, slur
+  distances, chords, harmonics). `exact(note)` (a retuned scale) means no
+  shading of its pitch. The open strings stay in their own tuning (the owner's
+  choice). After changing any of it, run `tools/scale_check.py`, `key_tests` and the
+  stress with `--patch tests/patches/scale-*.json` (CI does); piano-tuned
+  renders stay bit-identical.
 - **Sleep** (docs/MODEL.md "Sleep"): a silent instrument (under −110 dBFS
   for 0.5 s, no key, no bow) runs only its performer until a string is
   touched. Renders' silent tails and notes after a long silence therefore

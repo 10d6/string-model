@@ -7,9 +7,9 @@ Model moves its submodule in its own PR (String Model's Phase 9, the
 multis, is in its `docs/HISTORY.md`).
 
 Most of it is done; the sections below are kept as the record of what was
-asked and why. **Open: S8, S12 and S14.**
+asked and why. **Open: S8, S12 and S15.**
 
-## Status (checked against synthkit 1e080f5, December 2026)
+## Status (checked against synthkit ed690ad, December 2026)
 
 | | | |
 |---|---|---|
@@ -26,7 +26,8 @@ asked and why. **Open: S8, S12 and S14.**
 | S11 widget `ctx.onMessage` options | done | #53 |
 | S12 the bus's defaults in API.md | open (doc) | API.md §5b still lists `BusSettings` without defaults |
 | S13 the browser test's first chord | done | synthkit #57: the test allows 1.5 s |
-| S14 the sequencer's Latch turned off | open (bug) | its latched lanes play on |
+| S14 the sequencer's Latch turned off | done | synthkit #85 |
+| S15 the scale, as a synth sees it | open | String Model works around it (`kProbeTag`, `bendCurve`) |
 
 ## Background: String Model
 
@@ -321,6 +322,23 @@ never stop, short of Stop all sound or turning the sequencer off. The
 arpeggiator does stop (`Arp::unlatch`); `Seq` has no counterpart. The same in
 `examples/basic`. **Wanted:** when Latch goes off, release every lane whose key
 isn't down or held by the pedal.
+
+## S15. What a synth that sounds in `processGlobal` can learn about scales and bend curves
+
+**Found with the scales (synthkit #84) and automation (#88).** Three things such a
+synth needs and the contract doesn't give:
+
+1. **Whether the scale is a retuned one.** `MidiEvent::pitch` says where one note
+   goes, but the root of Bayati is at the piano's pitch, so it can't tell a
+   player to stop shading its intonation. String Model sends twelve events on keys
+   -13..-2 and reads their pitches (key -1 doesn't work: it's `pitchNote`'s "not
+   set"). **Wanted:** in both contexts, say, `ctx.scalePitch(key)` and `ctx.retuned()`.
+2. **Whether two keys were locked onto one note** or one was pressed again: both
+   are a second note-on for a note that's down. The old `sk.scale` parameter
+   told. **Wanted:** a mark on the event, or `ctx.scaleLocked()`.
+3. **A curve in the bend wheel's place** moves no event; only `VoiceContext::bend()`
+   has it, mixed with the wheel. String Model compares the two. **Wanted:**
+   `GlobalContext::bend(note)`, or a line in API.md §4b on how to read it.
 
 ## Already done in the kit (no action)
 

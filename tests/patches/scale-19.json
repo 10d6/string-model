@@ -1,0 +1,17 @@
+{
+ "synthkit": 1,
+ "synth": "string-model",
+ "patchVersion": 2,
+ "name": "19 Equal Steps (test)",
+ "params": {},
+ "custom": {
+  "sk.scale": {
+   "slots": [
+    {
+     "root": 0,
+     "scale": "19 equal steps"
+    }
+   ]
+  }
+ }
+}

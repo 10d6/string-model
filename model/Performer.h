@@ -116,6 +116,7 @@ enum Articulation { kArco = 0, kMartele, kSpiccato, kTremolo, kPizzicato, kHarmo
 
 struct StringTarget {
   float hz = 440.f;        // sounding pitch incl. vibrato and bend
+  bool exact = false;      // stopped at a retuned scale's own pitch: no pure intervals by ear (docs/MODEL.md "Scales")
   float noteHz = 440.f;    // without vibrato (sets bridge-side length)
   bool stopped = false;
   float force = 0.f;       // N
@@ -227,7 +228,11 @@ class Performer {
   void setMeter(float strength) { meter_ = strength; }
 
   // Keys ---------------------------------------------------------------
-  void noteOn(int note, float vel, const PerformerControls& c) {
+  // A key is known by its number; where a scale puts it is `pitch` (a
+  // fractional MIDI note; docs/MODEL.md "Scales"). With `exact` the scale is a
+  // retuned one and the player aims at that pitch as it is.
+  void noteOn(int note, float vel, const PerformerControls& c) { noteOn(note, vel, c, static_cast<float>(note), false); }
+  void noteOn(int note, float vel, const PerformerControls& c, float pitch, bool exact) {
     // A key already held, pressed again within 30 ms: the same key arriving
     // twice (a keyboard seen as two MIDI inputs, or a doubled MIDI route; a
     // real key can't go down twice without coming up). Ignore it: in
@@ -235,13 +240,17 @@ class Performer {
     // a doubled attack, and its zero gap read as a very fast passage.
     for (int i = 0; i < nHeld_; ++i)
       if (held_[i] == note && now_ - press_[i] < kDoubleOn) return;
+    if (note >= 0 && note < 128) {
+      scaleOff_[note] = exact ? pitch - static_cast<float>(note) : 0.f;
+      exact_[note] = exact;
+    }
     prime(c);
     // Sautillé follows the playing tempo: the time between key presses.
     const float gap = now_ - lastOn_;
     lastOn_ = now_;
     if (gap > 0.04f && gap < 0.3f) noteGap_ += 0.5f * (gap - noteGap_);
-    hearKey(note);
-    shapeVibrato(note, gap, c);
+    hearKey(static_cast<int>(std::lround(pitchOf(note))));
+    shapeVibrato(pitchOf(note), gap, c);
     gapRaw_ = gap;
     // Metric emphasis: a light lift on the downbeat and beats, lighter
     // subdivisions (+15% / -4% velocity at the default) [T].
@@ -273,7 +282,7 @@ class Performer {
     // harmonics slur like arco.
     const bool canSlur = c.articulation == kArco || c.articulation == kTremolo || c.articulation == kHarmonics;
     // Wider leaps than the slur range take a new bow.
-    const bool close = note_ >= 0 && std::abs(note - note_) <= static_cast<int>(std::lround(c.slurRange));
+    const bool close = note_ >= 0 && leap(note, note_) <= static_cast<int>(std::lround(c.slurRange));
     const bool slur = bowing_ && c.legato && close && !wasStopping && canSlur && art_ == c.articulation;
     if (!slur) art_ = c.articulation;
     play(note, vel, slur, c);
@@ -327,7 +336,7 @@ class Performer {
     // new bow. A plucked note isn't re-sounded (the string just rings).
     if (art_ == kPizzicato) return;
     const int back = held_[nHeld_ - 1];
-    play(back, vel_[nHeld_ - 1], c.legato && std::abs(back - note_) <= static_cast<int>(std::lround(c.slurRange)), c);
+    play(back, vel_[nHeld_ - 1], c.legato && leap(back, note_) <= static_cast<int>(std::lround(c.slurRange)), c);
   }
 
   void allNotesOff() {
@@ -591,6 +600,7 @@ class Performer {
       out[s].wanderCents = wc;
       out[s].hz = noteHz * std::pow(2.f, vib / 1200.f);
       out[s].stopped = stopped;
+      out[s].exact = stopped_[s] && fingerExact_[s];
       out[s].force = force_[s] * gjMul_[s];
       out[s].damp = (bowed_[s] || s == str_) ? damp_ : 0.f;
       out[s].ringLoss = ringMask_[s] ? ringA_ : 0.f;
@@ -742,6 +752,36 @@ class Performer {
  private:
   static constexpr int kMaxHeld = 16;
 
+  // Scales (docs/MODEL.md "Scales") --------------------------------------
+  // Where a key sounds, as a fractional MIDI note: the key itself, unless a
+  // retuned scale put it elsewhere as it was pressed.
+  float pitchOf(int note) const {
+    return note >= 0 && note < 128 ? static_cast<float>(note) + scaleOff_[note] : static_cast<float>(note);
+  }
+  bool exact(int note) const { return note >= 0 && note < 128 && exact_[note]; }
+  // Semitones between two keys as they sound, rounded.
+  int leap(int a, int b) const { return static_cast<int>(std::lround(std::fabs(pitchOf(a) - pitchOf(b)))); }
+  // The open strings stay in their own tuning whatever the scale, so an
+  // open string plays a scale's note only if it's there already, within
+  // kOpenTol; where no string below could finger it (the lowest string, or a
+  // chosen one), also the note it is named for.
+  static constexpr float kOpenTol = 0.025f;
+  static constexpr float kNut = 0.35f;  // semitones: no finger stops a string nearer its nut than this [T]
+  bool openWithin(int s, float pitch, float tol, const PerformerControls& c) const {
+    return std::fabs(pitch - static_cast<float>(def_->strings[s].openNote) - 0.01f * c.intonStyle * openPureCents(s)) <= tol;
+  }
+  // Does string s, open, play this key?
+  bool playsOpen(int s, int note, const PerformerControls& c) const {
+    return exact(note) ? openWithin(s, pitchOf(note), kOpenTol, c) || std::fabs(pitchOf(note) - static_cast<float>(def_->strings[s].openNote)) <= kOpenTol
+                       : note == def_->strings[s].openNote;
+  }
+  // Can string s take this key at the scale's pitch, open or stopped?
+  bool takes(int s, int note, const PerformerControls& c) const {
+    const int open = def_->strings[s].openNote;
+    if (!exact(note)) return open <= note;
+    return pitchOf(note) >= static_cast<float>(open) + kNut || openWithin(s, pitchOf(note), kOpenTol, c);
+  }
+
   // The smoothed controls start at their first values (no glide from defaults).
   void prime(const PerformerControls& c) {
     if (primed_) return;
@@ -839,7 +879,7 @@ class Performer {
         vel = std::max(vel, vel_[i]);
       }
     if (n < 2) return false;
-    std::sort(notes, notes + n);
+    std::sort(notes, notes + n, [this](int a, int b) { return pitchOf(a) < pitchOf(b); });
     for (int i = 1; i < n; ++i)
       if (notes[i] == notes[i - 1]) return false;
     // The whole chord if it fits on adjacent strings, else its top notes.
@@ -850,8 +890,10 @@ class Performer {
         int lo = 99, hi = -99;
         bool ok = true;
         for (int j = 0; j < n && ok; ++j) {
-          const int pos = notes[j] - def_->strings[s0 + j].openNote;
+          const int pos = static_cast<int>(std::lround(pitchOf(notes[j]) - static_cast<float>(def_->strings[s0 + j].openNote)));
           if (pos < 0 || pos > 14) ok = false;
+          // (A retuned note near a string's nut: that string can't, unless it's the lowest.)
+          if (s0 + j > 0 && !takes(s0 + j, notes[j], c)) ok = false;
           lo = std::min(lo, pos);
           hi = std::max(hi, pos);
         }
@@ -874,8 +916,9 @@ class Performer {
       const int s = best + j;
       chordStr_[j] = s;
       chordNote_[j] = notes[j];
-      placeFinger(s, static_cast<float>(notes[j]));
-      stopped_[s] = notes[j] != def_->strings[s].openNote;
+      stopped_[s] = !playsOpen(s, notes[j], c);
+      fingerExact_[s] = exact(notes[j]);
+      placeFinger(s, stopped_[s] ? pitchOf(notes[j]) : static_cast<float>(def_->strings[s].openNote));
     }
     tuneChord(n, c);
     note_ = notes[n - 1];
@@ -920,7 +963,12 @@ class Performer {
     const int forced = c.forcedString;
     if (forced >= 0 && forced < 4) {
       const int open = def_->strings[forced].openNote;
-      if (note >= open && note <= open + 24) return forced;
+      if (exact(note)) {
+        const float up = pitchOf(note) - static_cast<float>(open);
+        if ((up >= 0.f || playsOpen(forced, note, c)) && up <= 24.5f) return forced;
+      } else if (note >= open && note <= open + 24) {
+        return forced;
+      }
     }
     const bool slow = gapRaw_ >= 0.25f;
     if (slur) {
@@ -928,21 +976,23 @@ class Performer {
       // Portamento (player doc §3.3): a player who slides keeps a slow,
       // slurred leap of a third or more on the string and shifts, from a
       // stopped note, up to an octave above the open string [T].
-      if (c.portamento > 0.f && gapRaw_ >= 0.3f && note_ > open && std::abs(note - note_) >= 3 && note > open &&
-          note <= open + 12)
+      const int at = static_cast<int>(std::lround(pitchOf(note)));  // (the key itself, but in a retuned scale)
+      const bool isOpen = playsOpen(str_, note, c), fits = takes(str_, note, c);
+      if (c.portamento > 0.f && gapRaw_ >= 0.3f && pitchOf(note_) > static_cast<float>(open) && leap(note, note_) >= 3 && fits && !isOpen &&
+          at <= open + 12)
         return str_;
       // Otherwise stay on the current string up to the next string's open note
       // (and the note isn't its open string we'd rather stop on the string below).
-      if (note >= open && note <= open + def_->hand.stayReach && !(note == open && str_ > 0 && wantsStopped(slow, c)))
+      if (fits && at <= open + def_->hand.stayReach && !(isOpen && str_ > 0 && wantsStopped(slow, c)))
         return str_;
     }
     int s = 0;
     for (int i = 0; i < 4; ++i)
-      if (def_->strings[i].openNote <= note) s = i;
+      if (takes(i, note, c)) s = i;
     // An open string can't take vibrato: unless the playing is fast, a player
     // stops the note with the fourth finger on the string below (player doc
     // §3.1; Avoid Open Strings, #24) [T].
-    if (s > 0 && note == def_->strings[s].openNote && wantsStopped(slow, c)) --s;
+    if (s > 0 && playsOpen(s, note, c) && wantsStopped(slow, c)) --s;
     return s;
   }
   bool wantsStopped(bool slow, const PerformerControls& c) const {
@@ -951,24 +1001,28 @@ class Performer {
 
   void play(int note, float vel, bool slur, const PerformerControls& c) {
     int s = chooseString(note, slur, c);
-    const float prevNote = note_ >= 0 ? static_cast<float>(note_) : static_cast<float>(note);
+    const float prevNote = pitchOf(note_ >= 0 ? note_ : note);
     vel_now_ = vel;
     note_ = note;
-    float n = static_cast<float>(std::max(note, def_->strings[0].openNote - 7));
+    float n = std::max(pitchOf(note), static_cast<float>(def_->strings[0].openNote - 7));
+    bool open = playsOpen(s, note, c);
     // Harmonics: play the note as a natural or artificial harmonic; the
     // finger stops the fundamental and a light touch picks the partial.
     for (float& q : touchQ_) q = 0.f;
     if (art_ == kHarmonics) {
-      int hs, stop;
-      float q;
-      if (findHarmonic(note, c.forcedString, hs, stop, q)) {
+      int hs;
+      float q, stop;
+      bool natural;
+      if (findHarmonic(note, c, hs, stop, q, natural)) {
         s = hs;
-        n = static_cast<float>(stop);
+        n = stop;
+        open = natural;
         touchQ_[s] = q;
       }
     }
-    const bool open = static_cast<int>(n) == def_->strings[s].openNote;
-    if (!open) n += 0.01f * c.intonStyle * (melodicCents(note) + leadingToneLift(note));  // the sounding note's tuning
+    if (open) n = static_cast<float>(def_->strings[s].openNote);
+    fingerExact_[s] = exact(note);
+    if (!open && !exact(note)) n += 0.01f * c.intonStyle * (melodicCents(note) + leadingToneLift(note));  // the sounding note's tuning
     if (!open && c.noteCents != 0.f) n += 0.01f * c.noteCents;                             // this player's error
     // Finger (KB §11.2, player doc §3.3). Slurred on a sounding string:
     // within the hand's reach (or to/from the open string) a finger lands or
@@ -1092,7 +1146,7 @@ class Performer {
       swellT_ = swellLength(dyn_);
       // Above a register (InstrumentDef::swellTPerOct; the viola's high notes).
       if ((def_->swellTPerOct != 0.f || def_->swellDbPerOct != 0.f) && note_ >= 0) {
-        const float oct = std::max(0.f, (static_cast<float>(note_) - def_->swellPitchRef) / 12.f);
+        const float oct = std::max(0.f, (pitchOf(note_) - def_->swellPitchRef) / 12.f);
         const float lo = def_->swellPitchMin, hi = def_->swellPitchMax;
         swellT_ *= std::clamp(std::exp2(def_->swellTPerOct * oct), lo, hi);
         swellDb_ *= std::clamp(std::exp2(def_->swellDbPerOct * oct), lo, hi);
@@ -1256,6 +1310,10 @@ class Performer {
     for (int j = 0; j < n; ++j) {
       const int s = chordStr_[j];
       if (!stopped_[s]) continue;
+      if (exact(chordNote_[j])) {  // at the scale's pitch, not pure against the others
+        placeFinger(s, pitchOf(chordNote_[j]) + 0.01f * c.noteCents);
+        continue;
+      }
       const int iv = chordNote_[j] - chordNote_[ref];
       const float cents = refCents + (iv >= 0 ? justCents(iv) : -justCents(-iv));
       // The player's error moves the whole chord: its intervals stay pure.
@@ -1268,8 +1326,8 @@ class Performer {
   // Vibrato by context (player doc §3.1): wider higher up; narrow in fast
   // passages (the time since the last key: under ~0.12 s, ~30%), opening up
   // over half a second if the note is held [T].
-  void shapeVibrato(int note, float gap, const PerformerControls& c) {
-    vibReg_ = std::clamp(1.f + 0.25f * static_cast<float>(note - def_->hand.vibRefNote) / 12.f, 0.8f, 1.35f);
+  void shapeVibrato(float note, float gap, const PerformerControls& c) {
+    vibReg_ = std::clamp(1.f + 0.25f * (note - static_cast<float>(def_->hand.vibRefNote)) / 12.f, 0.8f, 1.35f);
     vibFast_ = std::clamp((0.28f - gap) / 0.16f, 0.f, 1.f);
     keyAge_ = 0.f;
     // Faster on metrically weak notes (Timmers & Desain, KB ref 65): ±4%.
@@ -1428,9 +1486,11 @@ class Performer {
     const int s = chooseString(note, false, c);
     vel_now_ = vel;
     note_ = note;
-    float n = static_cast<float>(std::max(note, def_->strings[0].openNote - 7));
-    stopped_[s] = note != def_->strings[s].openNote;
-    if (stopped_[s]) n += 0.01f * c.intonStyle * melodicCents(note);
+    float n = std::max(pitchOf(note), static_cast<float>(def_->strings[0].openNote - 7));
+    stopped_[s] = !playsOpen(s, note, c);
+    fingerExact_[s] = exact(note);
+    if (!stopped_[s]) n = static_cast<float>(def_->strings[s].openNote);
+    if (stopped_[s] && !exact(note)) n += 0.01f * c.intonStyle * melodicCents(note);
     if (stopped_[s] && c.noteCents != 0.f) n += 0.01f * c.noteCents;
     placeFinger(s, n);
     for (float& q : touchQ_) q = 0.f;
@@ -1462,7 +1522,11 @@ class Performer {
   // partial, touched at 1/2, 1/3, 1/4) if there is one, else artificial
   // (a stopped note two octaves, a twelfth or an octave below, touched at
   // 1/4, 1/3 or 1/2 of the stopped length), lowest position first.
-  bool findHarmonic(int note, int forced, int& s, int& stop, float& q) const {
+  // In a retuned scale a natural harmonic must be in tune with it (the open
+  // strings aren't moved); an artificial one's stop is set to the exact pitch.
+  bool findHarmonic(int note, const PerformerControls& c, int& s, float& stop, float& q, bool& natural) const {
+    const int forced = c.forcedString;
+    static constexpr float kPartial[3] = {12.f, 19.01955f, 24.f};
     static constexpr int kInterval[3] = {12, 19, 24};
     static constexpr float kQ[3] = {0.5f, 1.f / 3.f, 0.25f};
     int bestCost = 1 << 20;
@@ -1470,12 +1534,16 @@ class Performer {
       if (forced >= 0 && str != forced) continue;
       const int open = def_->strings[str].openNote;
       for (int k = 0; k < 3; ++k) {
-        const int st = note - kInterval[k];
-        const int pos = st - open;
+        const float st = exact(note) ? pitchOf(note) - kPartial[k] : static_cast<float>(note - kInterval[k]);
+        int pos = static_cast<int>(std::lround(st - static_cast<float>(open)));
+        const bool nat = exact(note) ? openWithin(str, st, kOpenTol, c) : pos == 0;
+        if (exact(note) && !nat && st < static_cast<float>(open) + kNut) continue;
+        if (nat) pos = 0;
+        else pos = std::max(pos, exact(note) ? 1 : pos);
         if (pos < 0 || pos > 12) continue;
         // Natural first (cost by partial), then artificial, two-octave first.
         const int cost = pos == 0 ? k : 100 + pos * 4 + (2 - k);
-        if (cost < bestCost) bestCost = cost, s = str, stop = st, q = kQ[k];
+        if (cost < bestCost) bestCost = cost, s = str, stop = nat ? static_cast<float>(open) : st, q = kQ[k], natural = nat;
       }
     }
     return bestCost < (1 << 20);
@@ -1867,6 +1935,8 @@ class Performer {
   static constexpr float kTouchR = 4.f;  // a light touch: R = 4 Z (KB: 1-10 Z) [T]
   bool bowed_[4]{};
   bool stopped_[4]{};
+  float scaleOff_[128]{};   // each key's pitch less its number, semitones, as it was last pressed (retuned scales)
+  bool exact_[128]{}, fingerExact_[4]{};  // pressed in a retuned scale; the note each string is fingered for was
   // The stopping finger: a shift slides from -> via (shiftT_), then a finger
   // lands or lifts via -> to (dropT_). A plain finger change has via = from.
   float fingerFrom_[4]{}, fingerVia_[4]{}, fingerTo_[4]{}, shiftT_[4]{1, 1, 1, 1}, shiftDur_[4]{0.03f, 0.03f, 0.03f, 0.03f};
