@@ -5,6 +5,7 @@
   "sections": [
     {
       "title": "Instrument",
+      "advanced": ["body.coupling"],
       "controls": [
         {
           "param": "instrument",
@@ -28,6 +29,7 @@
     },
     {
       "title": "Body",
+      "advanced": ["body.hill", "body.brilliance", "body.resonance", "body.stringColour"],
       "controls": [
         {
           "param": "out.mode",
@@ -89,6 +91,7 @@
     },
     {
       "title": "Bow",
+      "advanced": ["bow.atPressure", "bow.bite", "bow.change"],
       "wide": true,
       "controls": [
         {
@@ -162,6 +165,7 @@
     },
     {
       "title": "Chords",
+      "advanced": ["chord.roll"],
       "controls": [
         {
           "param": "chord.poly"
@@ -179,6 +183,7 @@
     },
     {
       "title": "Left Hand",
+      "advanced": ["finger.avoidOpen", "finger.noise", "string.select", "string.keys"],
       "controls": [
         {
           "param": "vib.depth"
