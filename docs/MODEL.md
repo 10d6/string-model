@@ -411,6 +411,28 @@ intonation, 19 equal steps) the player aims at the scale's own pitch:
   off (or transpose) to reach them.
 - Checked by `tools/scale_check.py` (CI); numbers in EVALUATION.md "Scales".
 
+### EQ
+
+Each instrument has its own EQ (the **EQ** panel, `eq.*`; the kit's `dsp::Eq`,
+API.md §8c: a high-pass, a low-pass, three bells). It belongs to the
+instrument: it sits between the body and the mics, so the mics and the room
+both hear it (the owner's choice, 26 December 2026). Off by default.
+
+- **Where it runs** (`instrumentEq`): the body is linear and nothing after it
+  reaches the strings, so an EQ on the bridge force and the same EQ on
+  everything that hears it are the same sound. It runs on the mics' two
+  channels and, for Modelled, on the room's feed, once for all of Poly's players
+  and an instrument ringing out after a switch. Against a build with the EQ
+  on the force itself: within -72 dB, with the room and a swaying mic.
+- **Every Output** has it. The strings don't feel it: bowing, wolf and
+  sympathetic ringing are the same notes with it on or off.
+- **In a multi** each voice has its own, also in what it sends to the shared room;
+  the FX tab's EQ is on the whole mix.
+- **Modulation**: every knob is a destination; as with the body and mics, the
+  last key pressed leads in Poly.
+- **Bypass FX** fades it out with the multi's effects; a voice's own Room stays.
+- Checked by `tools/eq_check.py` (CI) and `mod_check.py`.
+
 ### Sleep
 
 A silent instrument stops costing CPU, so an idle voice of a multi is

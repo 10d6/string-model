@@ -186,6 +186,7 @@ remain (PLAN.md "Open questions").
 | #106 | The kit's arpeggiator and sequencer, heard by the instrument through `ctx.events()` (synthkit #83; synthkit to 1e080f5, which also brings Record); five presets. Off, bit-identical |
 | #107 | Output stage speed: the decimator and mic patterns summed eight at a time, String Colour's four strings side by side; 5-21% less CPU natively. Output rounding differs (about -96 dB), the strings' motion doesn't |
 | #108 | Retuned scales at their exact pitch on every instrument, the open strings left in their own tuning (synthkit #84-#91; synthkit to ed690ad, which also brings automation curves and fixes the sequencer's Latch); the sequencer's Key Sound and curves on the bend wheel. With no retuned scale, bit-identical |
+| #109 | An EQ for each instrument, between its body and the mics (the kit's `dsp::Eq`): high-pass, low-pass, three bells, on every Output and in the room; off by default, bit-identical |
 
 ## Phase notes
 
