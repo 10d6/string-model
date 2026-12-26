@@ -92,6 +92,7 @@ python3 tools/harmonic_timbre.py --data ~/data/phil/wav   # harmonics' timbre vs
 python3 tools/mod_check.py                         # the mod matrix: every source and destination, Solo and Poly (CI; 45 s)
 python3 tools/arp_check.py                         # the arpeggiator: every step on every instrument, bit for bit the notes played by hand (CI; 1 min); --presets: how evenly the arpeggio presets speak
 python3 tools/scale_check.py [-v]                  # retuned scales: every note at the scale's own pitch, every instrument; Key Sound, bend curves (CI; 30 s)
+python3 tools/eq_check.py                          # the instrument's EQ: its curve on every Output, Solo, Poly and room; nothing when off or flat (CI; 10 s)
 python3 tools/portamento_glide.py                  # Portamento: glide times on slow slurred leaps
 python3 tools/brightness_spread.py --vsco "<VSCO>/Strings/Solo Violin/Arco Vib" [render ...]   # f - p colour vs the recordings
 python3 tools/force_brightness.py                  # the string alone (string_lab): brightness vs bow force
@@ -276,6 +277,9 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   choice). After changing any of it, run `tools/scale_check.py`, `key_tests` and the
   stress with `--patch tests/patches/scale-*.json` (CI does); piano-tuned
   renders stay bit-identical.
+- **EQ** (docs/MODEL.md "EQ"): belongs between the body and the mics; it runs on
+  the mics' output and the room's feed, which is the same sound. Anything new that
+  hears the body must go through it (`instrumentEq`); check with `tools/eq_check.py`.
 - **Sleep** (docs/MODEL.md "Sleep"): a silent instrument (under −110 dBFS
   for 0.5 s, no key, no bow) runs only its performer until a string is
   touched. Renders' silent tails and notes after a long silence therefore

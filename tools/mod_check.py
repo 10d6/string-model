@@ -91,7 +91,8 @@ OWN = """bow.dynamics bow.pressure bow.contact bow.pontStyle bow.tilt bow.bite b
 bow.releaseRing bow.wander artic.tremRate vib.depth vib.rate vib.delay vib.shape finger.shift finger.portamento
 finger.wander bow.noise bow.catch bow.hairNoise finger.noise body.coupling body.wolf body.hill body.resonance
 body.a0 body.nasal body.brilliance body.softness body.voice body.stringColour out.width mic.angle mic.elevation
-mic.distance room.mix sk.pitch sk.level""".split()
+mic.distance room.mix sk.pitch sk.level eq.hp eq.lp eq.low.freq eq.mid.freq eq.high.freq eq.low.gain eq.mid.gain
+eq.high.gain eq.low.q eq.mid.q eq.high.q""".split()
 for poly in (0, 1):
     # two overlapping stopped notes: a shift in Solo (a sixth on one string, slurred), two players in Poly
     ev = note(64, 0.1, 1.0, 100) + note(76, 0.7, 1.4, 60)
@@ -103,6 +104,7 @@ for poly in (0, 1):
         "finger.noise": {"string.select": 2, "bow.slurRange": 24, "finger.shift": 0.2},
         "finger.portamento": {"finger.portamento": 0.0, "string.select": 0},
     }
+    setup.update({d: {"eq.on": 1, "eq.low.gain": 9, "eq.mid.gain": -9, "eq.high.gain": 9} for d in OWN if d.startswith("eq.")})
     # Slides need one player; a slow, slurred leap for Portamento.
     solo_only = {"finger.shift", "finger.noise", "finger.portamento", "bow.change"}
     dead = []

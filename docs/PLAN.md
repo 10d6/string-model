@@ -50,6 +50,8 @@ decision came from is in HISTORY.md.
   sounding pitch). **Keyswitches at C0–B0** for every instrument (moved from
   C1–B1 in 11.1 for the bass): string C0–E0 (Auto, lowest … highest),
   articulation F0–B0. Keyswitches are the kit's (`synth.json`).
+- **The instrument's EQ sits before the mics** (26 December 2026), so the room hears it
+  too; off by default (MODEL.md "EQ").
 - **Retuned scales at their exact pitch** (25 December 2026): fingered notes go to
   the scale's own pitch, with no Intonation Style or pure double stops on top; the
   open strings stay in their own tuning for now, so a note they don't have is

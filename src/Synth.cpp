@@ -140,6 +140,8 @@ struct StringModel : Synth {
   Param keyLevel, seqLevel, seqKeyOn;  // the sequencer's levels, and whether its keys sound (hear())
   Param arpOn;                    // the kit's arpeggiator / sequencer (0 Off, 1 Arp, 2 Sequencer)
   Param pitchOffset, voiceLevel;  // the mod matrix's own (sk.pitch, sk.level)
+  Param eqOn, eqHp, eqHpSlope, eqLp, eqLpSlope;  // the instrument's EQ (instrumentEq)
+  Param eqFreqLow, eqFreqMid, eqFreqHigh, eqGainLow, eqGainMid, eqGainHigh, eqQLow, eqQMid, eqQHigh;
 
   // The mod matrix's destinations (docs/MODEL.md "Modulation"), with their
   // ranges as defineParams gives them. In the order of the enum.
@@ -150,6 +152,8 @@ struct StringModel : Synth {
     kD_slideNoise, kD_coupling, kD_wolf, kD_hill, kD_resonance, kD_a0, kD_nasal, kD_brilliance,
     kD_softness, kD_voice, kD_stringColour, kD_width, kD_micAngle, kD_micElevation, kD_micDistance,
     kD_roomMix, kD_pitchOffset, kD_voiceLevel,
+    kD_eqHp, kD_eqLp, kD_eqFreq, kD_eqGain = kD_eqFreq + dsp::kEqBands, kD_eqQ = kD_eqGain + dsp::kEqBands,
+    kD_eqLast = kD_eqQ + dsp::kEqBands - 1,  // (three each: low, mid, high)
     kDstCount
   };
   struct DstInfo {
@@ -260,6 +264,26 @@ struct StringModel : Synth {
     // little darker, crisper bounce) .. 1 tilted toward the fingerboard (~45 degrees: a narrow ribbon on
     // its edge, brighter near the bridge, softer bounce). 0.5 is the bow before Phase 12.5.
     tilt = b.add("bow.tilt").modulatable().name("Bow Tilt").range(0, 1).def(0.5).smoothing(0).group("Bow");
+    // The instrument's EQ (docs/MODEL.md "EQ"): between the body and the mics.
+    // The names are what the kit's eq control looks for (API.md §8c).
+    eqOn = b.add("eq.on").name("EQ On").toggle().def(0).group("EQ");
+    const std::vector<std::string> slopes(std::begin(dsp::kEqSlopeNames), std::end(dsp::kEqSlopeNames));
+    eqHp = b.add("eq.hp").modulatable().name("EQ High-pass").range(20, 5000).log().def(20).unit("Hz").smoothing(0).group("EQ");
+    eqHpSlope = b.add("eq.hp.slope").name("EQ High-pass Slope").choices(slopes).def(1).group("EQ");
+    eqLp = b.add("eq.lp").modulatable().name("EQ Low-pass").range(100, 20000).log().def(20000).unit("Hz").smoothing(0).group("EQ");
+    eqLpSlope = b.add("eq.lp.slope").name("EQ Low-pass Slope").choices(slopes).def(1).group("EQ");
+    static constexpr const char* kIds[dsp::kEqBands] = {"low", "mid", "high"};
+    static constexpr const char* kNames[dsp::kEqBands] = {"Low", "Mid", "High"};
+    static constexpr double kHz[dsp::kEqBands] = {250, 1200, 5000};
+    Param* const freqs[dsp::kEqBands] = {&eqFreqLow, &eqFreqMid, &eqFreqHigh};
+    Param* const gains[dsp::kEqBands] = {&eqGainLow, &eqGainMid, &eqGainHigh};
+    Param* const qs[dsp::kEqBands] = {&eqQLow, &eqQMid, &eqQHigh};
+    for (int k = 0; k < dsp::kEqBands; ++k) {
+      const std::string id = std::string("eq.") + kIds[k], name = std::string("EQ ") + kNames[k];
+      *freqs[k] = b.add(id + ".freq").modulatable().name(name + " Freq").range(20, 20000).log().def(kHz[k]).unit("Hz").smoothing(0).group("EQ");
+      *gains[k] = b.add(id + ".gain").modulatable().name(name + " Gain").range(-18, 18).def(0).unit("dB").smoothing(0).group("EQ");
+      *qs[k] = b.add(id + ".q").modulatable().name(name + " Q").range(0.3, 12).log().def(0.7).smoothing(0).group("EQ");
+    }
   }
 
   // The key check (checkKeys): the engine tells the page when a rule about
@@ -384,6 +408,10 @@ struct StringModel : Synth {
     tailLen_ = static_cast<int>(kSwitchTail * sr_);
     muteSmooth_ = 0.f;
     radTick_ = 0;
+    eqMics_.prepare(static_cast<float>(sr_));
+    eqRoom_.prepare(static_cast<float>(sr_));
+    eqFx_.prepare(static_cast<float>(sr_));
+    eqFx_.reset(false);
     reverb_.prepare(sr_, 1200);  // the kit builds the spaces once per process (API.md §8b)
     queued_ = 0;
     lastDue_ = 0;
@@ -1048,10 +1076,15 @@ struct StringModel : Synth {
     clock_ += io.frames;
     checkKeys(ctx, io.frames);
     if (polyRun_) polySlots(io.frames);
+    eqFx_.set(ctx.on(eqOn) && !ctx.fxBypassed());
     // Still asleep at the end of the sub-block: it was silent throughout, and
     // so is the room's tail (it fell asleep under kSleepLevel), so there's no
     // room or trim to run.
-    if (asleep_) return;
+    if (asleep_) {
+      eqFx_.skip(io.frames);
+      return;
+    }
+    instrumentEq(ctx, io, lead, mode);
 
     // Room. The Modelled output feeds it the violin's power response (the
     // radiation's room channels, KB §12.3e: what the room hears is the sound
@@ -1843,6 +1876,39 @@ struct StringModel : Synth {
   static constexpr double kDecayedFor = 0.05;    // s
   static constexpr double kDecayedFade = 0.02;   // s
   static constexpr double kSleepAfter = 0.5;   // s
+  // The instrument's EQ (docs/MODEL.md "EQ"): on what leaves the body, before
+  // the mics and the room. The body is linear and nothing after it reaches
+  // the strings, so filtering the force and filtering each thing that hears it
+  // are the same: here the mics' two channels and (Modelled) the room's two,
+  // once for every player. The Library Mic's and the Pickup's room hears what
+  // they play, which has been through it already.
+  void instrumentEq(GlobalContext& ctx, Buffer& io, int lead, int mode) {
+    if (eqFx_.stopped()) {
+      eqMics_.reset();
+      eqRoom_.reset();
+    }
+    if (!eqFx_.active()) return;
+    dsp::Eq::Settings st;
+    st.lowCutHz = modulated(lead, kD_eqHp);
+    st.lowCutSlope = ctx.choice(eqHpSlope);
+    st.highCutHz = modulated(lead, kD_eqLp);
+    st.highCutSlope = ctx.choice(eqLpSlope);
+    for (int k = 0; k < dsp::kEqBands; ++k)
+      st.band[k] = {modulated(lead, kD_eqFreq + k), modulated(lead, kD_eqGain + k), modulated(lead, kD_eqQ + k)};
+    const int n = std::min(io.frames, 32);
+    float g[32], dry[4][32];
+    float* const ch[4] = {io.left, io.right, feedL_, feedR_};
+    const int channels = mode == 3 ? 4 : 2;
+    for (int i = 0; i < n; ++i) g[i] = eqFx_.next();
+    for (int c = 0; c < channels; ++c) std::copy(ch[c], ch[c] + n, dry[c]);
+    eqMics_.process(st, io.left, io.right, n);
+    if (mode == 3) eqRoom_.process(st, feedL_, feedR_, n);
+    for (int c = 0; c < channels; ++c)
+      for (int i = 0; i < n; ++i) ch[c][i] = dry[c][i] + (ch[c][i] - dry[c][i]) * g[i];
+  }
+  dsp::Eq eqMics_, eqRoom_;
+  dsp::FxSwitch eqFx_;
+
   void sleepCheck(const Buffer& io) {
     float peak = 0.f;
     for (int i = 0; i < io.frames; ++i) peak = std::max(peak, std::max(std::fabs(io.left[i]), std::fabs(io.right[i])));
@@ -2022,6 +2088,17 @@ const StringModel::DstInfo StringModel::kDst[StringModel::kDstCount] = {
       {&StringModel::roomMix, 0.f, 100.f},
       {&StringModel::pitchOffset, -12.f, 12.f},
       {&StringModel::voiceLevel, 0.f, 1.f},
+      {&StringModel::eqHp, 20.f, 5000.f},
+      {&StringModel::eqLp, 100.f, 20000.f},
+      {&StringModel::eqFreqLow, 20.f, 20000.f},
+      {&StringModel::eqFreqMid, 20.f, 20000.f},
+      {&StringModel::eqFreqHigh, 20.f, 20000.f},
+      {&StringModel::eqGainLow, -18.f, 18.f},
+      {&StringModel::eqGainMid, -18.f, 18.f},
+      {&StringModel::eqGainHigh, -18.f, 18.f},
+      {&StringModel::eqQLow, 0.3f, 12.f},
+      {&StringModel::eqQMid, 0.3f, 12.f},
+      {&StringModel::eqQHigh, 0.3f, 12.f},
 };
 
 void SilentVoice::render(VoiceContext& ctx, Buffer&) {

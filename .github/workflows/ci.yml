@@ -66,6 +66,8 @@ jobs:
           /usr/bin/python3 tools/arp_check.py build/stringmodel_render
       - name: Scales reach the instrument at their own pitches (tools/scale_check.py)
         run: /usr/bin/python3 tools/scale_check.py build/stringmodel_render
+      - name: The instrument's EQ is its curve on every output (tools/eq_check.py)
+        run: /usr/bin/python3 tools/eq_check.py build/stringmodel_render
       - name: Key handling, random playing (all keys up -> the bow lifts; one key -> one note; single and doubled MIDI input; violin, cello, viola and bass)
         run: |
           ./build/performer_fuzz 5 && ./build/performer_fuzz 5 doubled

@@ -76,6 +76,18 @@
       ]
     },
     {
+      "title": "EQ",
+      "power": "eq.on",
+      "wide": true,
+      "info": "The instrument's own EQ, between its body and the mics: the mics and the room both hear it, as if the instrument itself were made that way. A high-pass, a low-pass and three bells, on every Output. It doesn't change how the strings play. In a multi each voice has its own; the FX tab's EQ is on the whole mix.",
+      "controls": [
+        {
+          "type": "eq",
+          "prefix": "eq."
+        }
+      ]
+    },
+    {
       "title": "Bow",
       "wide": true,
       "controls": [
