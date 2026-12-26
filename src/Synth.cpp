@@ -127,7 +127,7 @@ struct StringModel : Synth {
   Param micAngle, micElevation, micDistance;
   Param attackSwell;
   Param avoidOpen;
-  Param bendRange, a4, scale;
+  Param bendRange, a4;
   Param wolf;
   Param bowCatch;
   Param bowNoise;
@@ -137,7 +137,7 @@ struct StringModel : Synth {
   Param polyLoad;
   Param pontStyle;
   Param tilt;
-  Param keyLevel, seqLevel;       // the sequencer's levels (hear())
+  Param keyLevel, seqLevel, seqKeyOn;  // the sequencer's levels, and whether its keys sound (hear())
   Param arpOn;                    // the kit's arpeggiator / sequencer (0 Off, 1 Arp, 2 Sequencer)
   Param pitchOffset, voiceLevel;  // the mod matrix's own (sk.pitch, sk.level)
 
@@ -303,12 +303,19 @@ struct StringModel : Synth {
     sr_ = info.sampleRate;
     bendRange = info.param("bendRange");
     a4 = info.param("sk.a4");
-    scale = info.param("sk.scale");
     pitchOffset = info.param("sk.pitch");
     voiceLevel = info.param("sk.level");
     arpOn = info.param("arp.on");
     keyLevel = info.param("arp.keyLevel");
     seqLevel = info.param("arp.seqLevel");
+    seqKeyOn = info.param("arp.keyOn");
+    retuned_ = false;
+    keysMuted_ = false;
+    for (bool& m : muted_) m = false;
+    for (float& b : bendOwn_) b = 0.f;
+    for (int s = 0; s < kPoly; ++s) curveTo_[s] = curveNow_[s] = 0.f;
+    bendLo_ = bendHi_ = bendLast_ = 0.f;
+    bendStill_ = 0;
     for (auto& h : noteMod_) h = NoteMod{};
     rendered_ = live_ = 0;
     for (int s = 0; s < kPoly; ++s) {
@@ -418,16 +425,27 @@ struct StringModel : Synth {
     // Keyswitches: the keys the kit marks (synth.json "keyswitches", C0-B0, the
     // keys as played: Transpose and Scale leave them alone; API.md §4).
     const bool keyswitchesOn = ctx.on(keyswitches);
-    // With a Scale, two keys can land on one note: the kit retriggers it
-    // (API.md §4), which looks like a key pressed again while down. Handled
-    // the same, but not reported: it's the Scale, not a lost release.
-    const bool snapping = ctx.choice(scale) != 0;
     transport_ = ctx.transport();
     const int arpNow = ctx.choice(arpOn);
     if (arpNow != arpType_) {
       pedalUp(ctx, 0);  // keys only the pedal held don't carry over
       arpType_ = arpNow;
     }
+    // Is the scale a retuned one? A note says only its own pitch, and the
+    // scale's root is at the piano's; the kit doesn't tell (SYNTHKIT-PROPOSALS
+    // S15). But an event made here gets the scale's pitch for its note (API.md
+    // §4c), so twelve on keys no voice can have (-13..-2: -1 is the kit's "no
+    // pitch yet"), ahead of the notes, show the whole octave (hear()).
+    bool notes = arpNow != 0;
+    for (auto& e : ctx.in()) notes = notes || e.isNoteOn();
+    if (notes)
+      for (int k = kProbeLo; k <= kProbeHi; ++k) {
+        MidiEvent m;
+        m.type = MidiEvent::Type::PolyPressure;
+        m.note = k;
+        m.tag = kProbeTag;
+        ctx.out(m);
+      }
     for (auto& e : ctx.in()) {
       if (e.isNoteOn() || e.isNoteOff()) {
         const double t = static_cast<double>(clock_ + e.sample) / sr_;
@@ -462,10 +480,10 @@ struct StringModel : Synth {
           off.tag = kRepressTag;
           off.sample = e.sample;
           ctx.out(off);
-          if (!snapping) {
-            repressed_ = e.note;
-            ctx.diag(diag_[kFindRepress], e.note, keys_.downCount(), e.channel);
-          }
+          // (Two keys a scale locks onto one note look the same from here;
+          // the page leaves those out: ui/custom.js.)
+          repressed_ = e.note;
+          ctx.diag(diag_[kFindRepress], e.note, keys_.downCount(), e.channel);
         }
         if (e.isNoteOn()) {
           // A key the pedal held for the arpeggiator, pressed again: its
@@ -519,7 +537,8 @@ struct StringModel : Synth {
 
   // A late Player's keyswitch on its way to the queue: pressure on no note,
   // which no voice hears. k: 0-4 String, 5-11 Articulation.
-  static constexpr uint32_t kSwitchTag = 0x534d4b53, kRepressTag = 0x534d5250;
+  static constexpr uint32_t kSwitchTag = 0x534d4b53, kRepressTag = 0x534d5250, kProbeTag = 0x534d5043, kExactTag = 0x534d4558;
+  static constexpr int kProbeLo = -13, kProbeHi = -2;
   static MidiEvent marker(int k, int sample) {
     MidiEvent m;
     m.type = MidiEvent::Type::PolyPressure;
@@ -535,6 +554,12 @@ struct StringModel : Synth {
   // The queue keeps due times in samples since prepare (due_), so a Player's
   // late notes can wait past this block; an undelayed event is due now.
   void hear(const MidiEvent& e) {
+    if (e.type == MidiEvent::Type::PolyPressure && e.tag == kProbeTag) {  // the scale's pitch for a key (processEvents)
+      if (e.note == kProbeLo) probe_ = false;
+      probe_ = probe_ || std::fabs(e.pitch - e.note) > 1e-4;
+      if (e.note == kProbeHi) retuned_ = probe_;
+      return;
+    }
     if (e.type == MidiEvent::Type::PolyPressure && e.tag == kSwitchTag) {
       MidiEvent m = e;
       m.note = e.cc;
@@ -550,19 +575,21 @@ struct StringModel : Synth {
         // The arpeggiator, turned off, hands back the keys still down. One
         // that isn't (only the pedal held it) doesn't sound.
         if (!e.input && !e.arp && !keys_.down(n)) return;
-        sounding_.on(n, e.arp);
-        noteDelay_[n] = late_ ? lateness(spreadMs_) : 0;
-        if (arpType_ == 2) {
-          // The sequencer's Key and Seq Level, which the kit gives its voices:
-          // here the note's level, as a zone's gain is (noteGain).
-          const float db = seqDb_[e.arp ? 1 : 0];
-          MidiEvent g = e;
-          g.gain *= db <= -60.f ? 0.f : std::pow(10.f, 0.05f * db);
-          enqueue(g, std::max(clock_ + noteDelay_[n], lastDue_));
-          return;
+        MidiEvent g = e;
+        g.tag = retuned_ ? kExactTag : 0;
+        if (!e.arp) {
+          keyEvent_[n] = g;
+          muted_[n] = keysMuted_;
+          if (keysMuted_) return;  // the sequencer's held keys are switched off
         }
+        startNote(g);
+        return;
       } else {
         if (e.tag == kRepressTag) return;  // the earlier press of a Repress: the instrument restrikes
+        if (!e.arp && muted_[n]) {
+          muted_[n] = false;
+          return;
+        }
         if (!sounding_.off(n, e.arp)) return;
       }
       enqueue(e, std::max(clock_ + noteDelay_[n], lastDue_));
@@ -570,9 +597,51 @@ struct StringModel : Synth {
     }
     if (e.isCC(120) || e.isCC(123)) {
       sounding_.clear();
+      for (bool& m : muted_) m = false;
       dropLateNotes();  // a late Player's waiting notes go too
     }
+    if (e.type == MidiEvent::Type::PitchBend) {  // where the wheel has been (bendCurve)
+      bendLast_ = e.value;
+      bendLo_ = std::min(bendLo_, e.value);
+      bendHi_ = std::max(bendHi_, e.value);
+      bendStill_ = 0;
+    }
     enqueue(e, std::max(clock_, lastDue_));
+  }
+  // A note on its way to the instrument, a late Player's after its delay.
+  void startNote(MidiEvent e) {
+    const int n = e.note & 127;
+    sounding_.on(n, e.arp);
+    noteDelay_[n] = late_ ? lateness(spreadMs_) : 0;
+    if (arpType_ == 2) {
+      // The sequencer's Key and Seq Level, which the kit gives its voices:
+      // here the note's level, as a zone's gain is (noteGain).
+      const float db = seqDb_[e.arp ? 1 : 0];
+      e.gain *= db <= -60.f ? 0.f : std::pow(10.f, 0.05f * db);
+    }
+    enqueue(e, std::max(clock_ + noteDelay_[n], lastDue_));
+  }
+  // The sequencer's Key Sound switch (arp.keyOn), which the kit gives its
+  // voices as a fade. Here a key that is off isn't bowed at all, so the
+  // player has only the sequence; switched while keys are held, they end or
+  // start as if let go or pressed.
+  void muteKeys(bool mute) {
+    if (mute == keysMuted_) return;
+    keysMuted_ = mute;
+    for (int n = 0; n < 128; ++n) {
+      if (mute && sounding_.keyDown(n)) {
+        muted_[n] = true;
+        if (sounding_.off(n, false)) enqueue(NoteOff{n, keyEvent_[n].channel}, std::max(clock_ + noteDelay_[n], lastDue_));
+      } else if (!mute && muted_[n]) {
+        muted_[n] = false;
+        startNote(keyEvent_[n]);
+      }
+    }
+  }
+  int mutedKeys() const {
+    int k = 0;
+    for (bool m : muted_) k += m;
+    return k;
   }
 
   // Queue an event for the instrument, in sample order (stable: events at the
@@ -645,7 +714,8 @@ struct StringModel : Synth {
       playerControls(pc_, e.note, 0);
       instrumentControls(e.note);
       if (!p.bowing()) pc_.pitchMod = pitchNow_[0] = pitchTo_[0];
-      p.noteOn(e.note, e.vel, pc_);
+      if (!p.bowing()) curveNow_[0] = curveTo_[0];
+      p.noteOn(e.note, e.vel, pc_, static_cast<float>(e.pitch), e.tag == kExactTag);
       noteGain(e.note, e.gain);
     } else if (e.isNoteOff()) {
       playerControls(pc_, p.followingWithout(e.note), 0);  // back to a key still down: that note's settings
@@ -736,7 +806,7 @@ struct StringModel : Synth {
     if (stray >= 0) bad |= kCheckStray, note = stray;
     if (repressed_ >= 0) bad |= kCheckRepress, note = repressed_;
     const int shown = ctx.activeVoices();
-    extraVoices_ = shown > sounding_.voices() ? extraVoices_ + frames : 0;
+    extraVoices_ = shown > sounding_.voices() + mutedKeys() ? extraVoices_ + frames : 0;
     if (extraVoices_ > static_cast<int>(kExtraVoicesFor * sr_)) bad |= kCheckExtraVoices;
     sinceReport_ += frames;
     // Each new finding into the kit's report (the repress was logged where it
@@ -771,6 +841,7 @@ struct StringModel : Synth {
   void processGlobal(GlobalContext& ctx, Buffer& io) override {
     seqDb_[0] = ctx.get(keyLevel);
     seqDb_[1] = ctx.get(seqLevel);
+    muteKeys(arpType_ == 2 && !ctx.on(seqKeyOn));
     for (const auto& e : ctx.events()) hear(e);
     // The instrument's inputs have no kit smoothing (smoothing(0)): they step
     // at the controller's own sample, the same for any host block size, and
@@ -829,6 +900,8 @@ struct StringModel : Synth {
         slot_[0].oldOn = old_ >= 0;
       }
     }
+    bendStill_ += io.frames;
+    if (bendStill_ > static_cast<int>(kBendMemory * sr_)) bendLo_ = bendHi_ = bendLast_;
     noteModulation(ctx);
     const int lead = leadNote();
     atAdd_ = ctx.get(atPressure) * pressureAt_;
@@ -908,7 +981,8 @@ struct StringModel : Synth {
         ++qi;
       }
       bendSmooth_ += (pitchBend_ - bendSmooth_) * 0.004f;
-      pc_.bend = bendSmooth_ * bendSt;
+      curveNow_[0] += (curveTo_[0] - curveNow_[0]) * 0.004f;
+      pc_.bend = bendSmooth_ * bendSt + curveNow_[0] * bendSt;
       pitchNow_[0] += (pitchTo_[0] - pitchNow_[0]) * 0.004f;
       pc_.pitchMod = pitchNow_[0];
       if (radTick_ == 0) {
@@ -1109,6 +1183,7 @@ struct StringModel : Synth {
     const int n = ctx.key() & 127;
     if (rendered_ >= kMaxRendered) return;
     for (int k = 0; k < kDstCount; ++k) noteMod_[n].v[k] = ctx.get(this->*kDst[k].param);
+    bendSeen_[n] = ctx.bend();
     renderedNotes_[rendered_++] = static_cast<uint8_t>(n);
   }
 
@@ -1126,10 +1201,21 @@ struct StringModel : Synth {
         m.any = m.any || m.own[k] != 0.f;
       }
       liveNotes_[i] = renderedNotes_[i];
+      bendCurve(renderedNotes_[i]);
     }
     live_ = rendered_;
     rendered_ = 0;
   }
+  // An automation curve in the bend wheel's place (sk.bend, API.md §4b) moves
+  // no event: only the note's voice sees it, in ctx.bend(), which is otherwise
+  // the wheel, smoothed. So a bend the wheel hasn't been near lately
+  // (kBendMemory) is a curve's, and this note keeps the difference, also as it
+  // rings on after its voice.
+  void bendCurve(int n) {
+    const float b = bendSeen_[n];
+    bendOwn_[n] = b < bendLo_ - 1e-3f || b > bendHi_ + 1e-3f ? b - bendLast_ : 0.f;
+  }
+  static constexpr double kBendMemory = 0.05;  // s: the kit's smoothing (~4 ms) has settled well within it
   // A destination as a note has it (-1: no note, the global value).
   float modulated(int note, int k) const {
     if (note < 0) return global_[k];
@@ -1179,6 +1265,7 @@ struct StringModel : Synth {
     if (player_ != 1) playerStyle(c, traits_);
     if (s > 0) playerStyle(c, slot_[s].traits);
     pitchTo_[s] = modulated(note, kD_pitchOffset);
+    curveTo_[s] = note >= 0 ? bendOwn_[note & 127] : 0.f;
     levelTo_[s] = modulated(note, kD_voiceLevel);
   }
   // What the instrument's players share, as the lead note has it.
@@ -1397,7 +1484,8 @@ struct StringModel : Synth {
       playerControls(c, n, s);  // the note starts with its own modulated settings
       instrumentControls(n);
       if (!p.bowing()) c.pitchMod = pitchNow_[s] = pitchTo_[s];
-      p.noteOn(n, e.vel, pcOf(s));
+      if (!p.bowing()) curveNow_[s] = curveTo_[s];
+      p.noteOn(n, e.vel, pcOf(s), static_cast<float>(e.pitch), e.tag == kExactTag);
       // Poly Load, from this note: Light plays an extra player through player
       // 0's radiation, its own ringing out what it had (kSwitchTail).
       if (s > 0 && st.shareRad != polyLight_) {
@@ -1443,11 +1531,12 @@ struct StringModel : Synth {
         ++qi;
       }
       bendSmooth_ += (pitchBend_ - bendSmooth_) * 0.004f;
-      pc_.bend = bendSmooth_ * bendSt;
+      const float wheel = bendSmooth_ * bendSt;
       for (int s = 0; s < kPoly; ++s) {
         pitchNow_[s] += (pitchTo_[s] - pitchNow_[s]) * 0.004f;
+        curveNow_[s] += (curveTo_[s] - curveNow_[s]) * 0.004f;
         sm::PerformerControls& c = s == 0 ? pc_ : polyPc_[s];
-        c.bend = pc_.bend;
+        c.bend = wheel + curveNow_[s] * bendSt;
         c.pitchMod = pitchNow_[s];
       }
       // Poly Load Light (latched per player at its note-on): the sharing
@@ -1870,6 +1959,14 @@ struct StringModel : Synth {
   uint8_t kind_[kQueue] = {};
   Transport transport_{};
   int queued_ = 0, blockPos_ = 0;
+  bool retuned_ = false, probe_ = false;  // the scale moves notes off the piano's pitches (hear())
+  bool keysMuted_ = false, muted_[128] = {};  // the sequencer's Key Sound is off; keys held in silence by it
+  MidiEvent keyEvent_[128];                   // each key's note-on, to start it when Key Sound comes on
+  // The bend wheel's curves (bendCurve): the wheel's last value and where it
+  // has been lately, what each note's voice saw, and each note's own share.
+  float bendLast_ = 0.f, bendLo_ = 0.f, bendHi_ = 0.f, bendSeen_[128] = {}, bendOwn_[128] = {};
+  int bendStill_ = 0;
+  float curveTo_[4] = {}, curveNow_[4] = {};
   float pitchBend_ = 0.f, bendSmooth_ = 0.f, pressureAt_ = 0.f;
   float keyGain_[128];
   float gainTarget_ = 1.f, gainNow_ = 1.f, gainRate_ = 0.f;

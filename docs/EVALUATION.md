@@ -208,6 +208,27 @@ the violin wrap-up, #26). Perceptual scores before #67 are on the old scale
 | Bass fundamentals (11.6) | `python3 tools/fundamental_strength.py --instrument bass --data ~/data/phil-bass/wav` (0.3–0.8 s after onset) | synth − Philharmonia: E1 −29 → −10, F1 −21 → −7, F#1 +2, G1 +7.5, A1 +7, B1–C2 −13 / −11, D2 +10, B2–C3 +16 / +14, E3 +12 dB |
 
 
+## Scales (`tools/scale_check.py`, 25 December 2026)
+
+Every note against the scale's own pitch: vibrato and wander off, room off,
+velocity 80, about three octaves from the lowest string; rms error in cents
+(piano tuning at Intonation Style 0 for comparison):
+
+| | piano | Bayati on D | just C major |
+|---|---|---|---|
+| violin, bowed | 0.6 | 0.7 | 0.2 |
+| viola, bowed | 1.4 | 1.8 | 1.6 |
+| cello, bowed | 2.7 | 2.5 | 2.2 |
+| bass, bowed | 3.0 | 2.4 | 2.7 |
+| pizzicato, all four | 2.1-2.6 | 2.1-2.6 | 2.1-2.5 |
+
+So a retuned scale is as exact as piano tuning; what's left is the low strings'
+own spread. 19 equal steps, violin and viola, bowed: 1.0 and 0.9. At
+Intonation Style 1, which would move piano-tuned notes by up to 8 cents, the
+violin's worst bowed note is 1.4 cents off (the open A); double stops are within 2.5
+cents on the violin and 8 on the bass. Notes below 200 Hz are measured from
+their upper partials: the fundamental is weak and a ringing neighbour close.
+
 ## The perceptual distance (Philharmonia recordings)
 
 `tools/perceptual.py`, ported from 10d6/piano (`docs/TESTING.md` there): how far

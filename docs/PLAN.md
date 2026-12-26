@@ -50,6 +50,11 @@ decision came from is in HISTORY.md.
   sounding pitch). **Keyswitches at C0–B0** for every instrument (moved from
   C1–B1 in 11.1 for the bass): string C0–E0 (Auto, lowest … highest),
   articulation F0–B0. Keyswitches are the kit's (`synth.json`).
+- **Retuned scales at their exact pitch** (25 December 2026): fingered notes go to
+  the scale's own pitch, with no Intonation Style or pure double stops on top; the
+  open strings stay in their own tuning for now, so a note they don't have is
+  fingered on the string below (MODEL.md "Scales"). Old patches' Scale
+  settings aren't converted.
 - A playing transport gives the meter; without one, Metric Emphasis is off.
 - **Player habits on by default, at moderate settings**: Intonation Style
   0.7, Vibrato Shaping 0.7, Metric Emphasis 0.5, Portamento 0.3, Avoid Open
@@ -245,7 +250,7 @@ fourths (`stayReach`) and the dynamics law's soft end were.
 The kit work String Model asked for is in
 [SYNTHKIT-PROPOSALS.md](SYNTHKIT-PROPOSALS.md); still open there: S8 (the
 page's lit keys after a stuck note, cosmetic), S12 (the shared bus's
-defaults in API.md, a doc) and S14 (the sequencer's Latch, a bug).
+defaults in API.md, a doc) and S15 (what a synth can learn about the scale).
 
 ## How each change is checked
 

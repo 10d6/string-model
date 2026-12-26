@@ -174,6 +174,7 @@ class Sounding {
     for (int i = 0; i < 128; ++i) arp_[i] = key_[i] = 0;
   }
   bool down(int note) const { return valid(note) && arp_[note] + key_[note] > 0; }
+  bool keyDown(int note) const { return valid(note) && key_[note] > 0; }  // a played one, not the arpeggiator's
   // Notes the kit's voices hold: one each, overlapping or not.
   int voices() const {
     int n = 0;

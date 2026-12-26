@@ -64,6 +64,8 @@ jobs:
         run: |
           sudo apt-get install -y -q python3-scipy
           /usr/bin/python3 tools/arp_check.py build/stringmodel_render
+      - name: Scales reach the instrument at their own pitches (tools/scale_check.py)
+        run: /usr/bin/python3 tools/scale_check.py build/stringmodel_render
       - name: Key handling, random playing (all keys up -> the bow lifts; one key -> one note; single and doubled MIDI input; violin, cello, viola and bass)
         run: |
           ./build/performer_fuzz 5 && ./build/performer_fuzz 5 doubled
@@ -97,7 +99,7 @@ jobs:
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap player.number=3 player.timing=50
           # The kit's counter-voice (sk.counter, API.md §4 "Counter"): each key plays a line
           # chosen note by note, below the keys here (often under the violin's G), in a scale.
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap sk.counter=2 sk.scale=1
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap --patch "$PWD/tests/patches/scale-major.json" sk.counter=2
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 sk.counter=1 instrument=1
           # Polyphony Poly (docs/MODEL.md "Poly"): each key its own player, the oldest taken when all four are busy.
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap chord.poly=1
@@ -106,7 +108,10 @@ jobs:
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 5 --mode overlap chord.poly=1 chord.polyLoad=1
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 8 chord.poly=1 chord.polyLoad=1 instrument=1
           # Melody: a tune over the keys played as a bass, an octave up as the kit advises.
-          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap sk.counter=3 sk.transpose=12 sk.scale=1
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap --patch "$PWD/tests/patches/scale-major.json" sk.counter=3 sk.transpose=12
+          # Retuned scales (docs/MODEL.md "Scales"): a quarter tone, and a key for every one of 19 steps.
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap --patch "$PWD/tests/patches/scale-bayati.json"
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 8 --mode overlap --patch "$PWD/tests/patches/scale-19.json" instrument=1 chord.poly=1
           # Twelve mod routes at once (docs/MODEL.md "Modulation"), Solo and Poly.
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 8 --mode overlap --patch "$PWD/tests/patches/mod-busy.json"
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 8 --patch "$PWD/tests/patches/mod-busy.json" chord.poly=1
@@ -116,6 +121,7 @@ jobs:
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 8 arp.on=1 arp.mode=6 arp.gate=130 instrument=1
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 5 --mode overlap arp.on=1 arp.gate=180 chord.poly=1
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 5 --mode overlap arp.on=2 arp.gate=130
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 5 --mode overlap arp.on=2 arp.gate=130 arp.keyOn=0
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 5 --mode overlap arp.on=1 arp.gate=120 player.number=3 player.timing=50
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 8 --tail 8 --mode overlap --multi multis/duo.json room.mix=0 arp.on=1 arp.gate=120
       - name: Upload renders

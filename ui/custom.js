@@ -39,6 +39,13 @@ function saveAlerts(on) {
   } catch (e) {}
 }
 
+// The selected voice's own scale is on and keeps its keys in it (API.md §4c).
+function lockedToScale(ctx) {
+  const bank = ctx.custom("sk.scale");
+  const slot = bank && bank.slots && bank.slots[Math.round(ctx.get("sk.scaleSlot") || 0)];
+  return !!(slot && slot.scale) && ctx.get("sk.scaleLock") >= 0.5;
+}
+
 export function register(sk) {
   sk.widget("keyCheck", (el, ctx) => {
     let count = 0;
@@ -58,6 +65,9 @@ export function register(sk) {
     // Every voice's reports (API.md §9b): in a multi each voice is a whole
     // instrument with its own key check, and the report says which spoke.
     ctx.onMessage("keys.check", (code, note, keysDown, voicesShown, part) => {
+      // Keys locked to a scale: two can land on one note, which the engine
+      // can't tell from a key pressed again. Not a fault, so not a report.
+      if (code === 256 && lockedToScale(ctx)) return;
       count += 1;
       const what = RULES.filter(([bit]) => code & bit).map(([, text]) => text).join("; ");
       const at = note >= 0 ? ` (${noteName(note)})` : "";

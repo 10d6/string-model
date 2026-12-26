@@ -1,0 +1,17 @@
+{
+ "synthkit": 1,
+ "synth": "string-model",
+ "patchVersion": 2,
+ "name": "C Major (test)",
+ "params": {},
+ "custom": {
+  "sk.scale": {
+   "slots": [
+    {
+     "root": 0,
+     "scale": "Major"
+    }
+   ]
+  }
+ }
+}
