@@ -32,6 +32,9 @@ import glob, json, os, re, subprocess, sys, tempfile
 import numpy as np
 from scipy.io import wavfile
 
+# The settings the reference numbers were measured at (evalkit.REFERENCE), not the synth's defaults.
+REFERENCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "patches", "reference.json")
+
 # name=value: a parameter for every render (e.g. body.fit=1, Body Fit's second body)
 cli = {a.split("=", 1)[0]: float(a.split("=", 1)[1]) for a in sys.argv[1:] if "=" in a and not a.startswith("-")}
 argv = [a for a in sys.argv[1:] if a not in ("--iowa", "--goodsounds", "--bigcat", "--by-string") and not ("=" in a and not a.startswith("-"))]
@@ -130,7 +133,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for note, dyn, x, sr, t0, t1, extra in notes():
         f0 = 440 * 2 ** ((note - 69) / 12)
         real = harmonics(x, sr, f0, t0, t1)
-        scen = {"patch": "init", "length": 2.0, "params": {"out.mode": mode, "room.mix": 0, **extra, **cli},
+        scen = {"patch": REFERENCE, "length": 2.0, "params": {"out.mode": mode, "room.mix": 0, **extra, **cli},
                 "events": [{"t": 0, "on": note, "vel": {"p": 45, "mp": 60, "mf": 80, "f": 110}[dyn]}, {"t": 1.8, "off": note}]}
         sp = os.path.join(tmp, "s.json"); wp = os.path.join(tmp, "s.wav")
         json.dump(scen, open(sp, "w"))

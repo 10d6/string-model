@@ -108,8 +108,9 @@ voice on their channel (§4).
   "Players" below). For a section, set the copy's Player to another number.
 - Factory multis: `multis/duo.json` (cello up to F♯3, violin above) and
   `multis/octaves.json` (violin over a cello an octave down), both in the
-  shared room. Both are stressed in CI on the strict build.
-- **Tape Violins** (`multis/tape-violins.json`, preset `tape-violin`): a
+  shared room, and the String Trio. Their voices are in Poly, Poly Load Light (the
+  owner's choice); CI stresses them so and in Solo with slurs, on the strict build.
+- **Tape Violins** (`multis/tape-violins.json`; its sound is in the multi): a
   tape-replay keyboard's three violins in unison, made with the mod matrix. Players 1–3
   on the same keys, each in Poly (Light), a cello below G3. Per note, a shape on Voice
   Level stops the note after 8 s as the tape runs out; one slow LFO (0.6 Hz, wow) and a fast
@@ -271,7 +272,7 @@ different players of the same instrument (player doc §4.1; Phase 9 M5).
     ±*Tuning Spread* (triangular), plus a quarter of it the player's way
     (`PerformerControls::noteCents`). A chord moves as a whole, so its
     intervals stay pure. Open strings can't be retuned.
-- **Presets:** Violin II, Violin III and Cello II. *Add voice* with the same
+- *Add voice* with the same
   preset gives a copy until Player is changed: the kit doesn't tell a voice
   which part it is.
 - **Measured** (one passage, Players 1–4, defaults):
@@ -369,9 +370,8 @@ played by hand (`tools/arp_check.py`).
   markers travel with the notes, to keep their place.
 - **Fast rates**: at 120 bpm, 1/16 (125 ms) speaks on every instrument; at 1/32
   (62 ms) bowed notes often haven't settled.
-- Presets: *Arpeggio, Détaché*; *Bariolage*; *Cello Arpeggio*; *Viola Arpeggio,
-  Pizzicato*; *Double Bass, Pizzicato Ostinato*. `arp_check.py --presets` measures how
-  evenly their notes speak.
+- The arpeggio presets went in #111; two live on as `tests/patches/`.
+  `arp_check.py --presets` measures how evenly their notes speak.
 
 ### Scales
 
@@ -1301,7 +1301,7 @@ research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`
     mf-ff wanting a little more force; no cell without a window).
   - The wolf: none at Body Coupling 1 (F#2 held at velocities 55-115 on the A
     and D: no beating; `wolf_check.py --instrument bass --simple`, which now
-    takes `--param body.coupling=`, agrees). The "Double Bass, Wolfy" preset is
+    takes `--param body.coupling=`, agrees). The "Double Bass, Wolfy" preset (until #111) was
     Body Coupling 2: F#2 on the A string beats 2.7-3.0 dB at 2.6-4.4 Hz at
     every velocity, the D's at some; the Wolf Eliminator (on T1) removes it.
     With T1 at 0.02 (0.04 doubled) the lab found a 2.2 dB beat but played
@@ -2894,8 +2894,9 @@ HF loss in Phase 4). For the Library Mic (Smooth):
   - Boosting a mid region also lifts the band below 200 Hz by up to ~2 dB,
     through the modes' low tails, where the 230 Hz high-pass already cuts.
 
-  Four presets are labelled approximations, not claims about any
-  instrument (KB §5.8: ≥3–6 dB or ~6% steps to be audible). On a test
+  The two Cremonese presets are labelled approximations, not claims about any
+  instrument (Modern Soloist and Student Factory Violin went in #111; all are on
+  the VSCO body) (KB §5.8: ≥3–6 dB or ~6% steps to be audible). On a test
   phrase, against the default:
 
   | Preset | 200–350 Hz | 350–700 Hz | 0.8–1.5 kHz | 1.5–2.2 kHz | 2.2–3.5 kHz | 3.5–5 kHz | 5–10 kHz |

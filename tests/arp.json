@@ -1,5 +1,5 @@
 {
-  "patch": "arpeggio-detache",
+  "patch": "tests/patches/arpeggio-detache.json",
   "params": {
     "room.mix": 0
   },

@@ -26,7 +26,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SR = 48000
 fails = 0
 # Straight, steady notes, dry: what moves is the modulation.
-DRY = {"room.mix": 0, "vib.depth": 0, "bow.wander": 0, "finger.wander": 0, "bow.velSens": 0, "bow.swell": 0}
+REFERENCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests", "patches", "reference.json")  # (evalkit.REFERENCE)
+DRY = {**json.load(open(REFERENCE))["params"], "room.mix": 0, "vib.depth": 0, "bow.wander": 0, "finger.wander": 0, "bow.velSens": 0, "bow.swell": 0}
 
 
 def render(routes, events, length=2.0, params=None, multi=None):

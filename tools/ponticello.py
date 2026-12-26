@@ -26,7 +26,7 @@ import csv
 import os
 import sys
 import numpy as np
-from evalkit import render, pitch, cents, mtof, level_db
+from evalkit import REFERENCE, render, pitch, cents, mtof, level_db
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 args = sys.argv[1:]
@@ -100,7 +100,7 @@ def notes(ns, params, hold=3.0, gap=0.6):
         ev += [{"t": t, "on": n, "vel": 80}, {"t": t + hold, "off": n}]
         t += hold + gap
     base = {"room.mix": 0, "vib.depth": 0, "finger.style": 0, "finger.avoidOpen": 0, "bow.velSens": 0, **STYLE}
-    sr, x = render({"patch": "init", "length": t + 0.5, "params": {**base, **params}, "events": ev})
+    sr, x = render({"patch": REFERENCE, "length": t + 0.5, "params": {**base, **params}, "events": ev})
     return sr, [x[int(i * (hold + gap) * sr):int((i * (hold + gap) + hold) * sr)] for i in range(len(ns))]
 
 
@@ -173,7 +173,7 @@ def default():
             for n in NOTES:
                 ev += [{"t": t, "on": n, "vel": 80}, {"t": t + HOLD, "off": n}]
                 t += HOLD + GAP
-            sr, x = render({"patch": "init", "length": t + 0.5,
+            sr, x = render({"patch": REFERENCE, "length": t + 0.5,
                             "params": {"room.mix": 0, "vib.depth": 0, "finger.style": 0, "finger.avoidOpen": 0,
                                        "bow.dynamics": dyn, "bow.contact": c, "instrument": inst, **STYLE},
                             "events": ev})

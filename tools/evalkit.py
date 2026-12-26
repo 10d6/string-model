@@ -9,6 +9,11 @@ from scipy.io import wavfile
 
 RENDER = os.environ.get("RENDER", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "stringmodel_render"))
 
+# The settings the model and its reference numbers (docs/EVALUATION.md) were
+# measured at: the defaults until #111. The tools play this patch, not Init,
+# so a change of the synth's defaults doesn't move them.
+REFERENCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests", "patches", "reference.json")
+
 
 def render(scenario, out=None, renderer=None):
     """Render a scenario dict; returns (sr, mono float array)."""

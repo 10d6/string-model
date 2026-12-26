@@ -6,7 +6,7 @@ The synth's bow never runs out (an automatic bow change, as in the labs, would
 show as a 20 ms, +35 cent blip in any pitch track).
 python3 tools/vibrato_extent.py"""
 import numpy as np
-from evalkit import render, pitch_track, mtof
+from evalkit import REFERENCE, render, pitch_track, mtof
 
 
 def extent(x, sr, t0, t1, want):
@@ -22,7 +22,7 @@ for shape in (0, 0.7):
         ev += [{"t": round(t, 3), "on": n, "vel": 80}, {"t": round(t + 0.115, 3), "off": n}]
         t += 0.12
     ev += [{"t": round(t, 3), "on": 71, "vel": 80}, {"t": round(t + 1.5, 3), "off": 71}]
-    sr, x = render({"patch": "init", "length": t + 2, "params": {"room.mix": 0, "vib.shape": shape}, "events": ev})
+    sr, x = render({"patch": REFERENCE, "length": t + 2, "params": {"room.mix": 0, "vib.shape": shape}, "events": ev})
     print(f"shape {shape}: B4 0.5-1 s {extent(x, sr, 0.5, 1.0, b4):.0f}c, 2.2-2.9 s {extent(x, sr, 2.2, 2.9, b4):.0f}c; "
           f"B6 {extent(x, sr, 5.0, 6.0, b6):.0f}c; B4 after the run 0.2-0.5 s {extent(x, sr, t + 0.2, t + 0.5, b4):.0f}c, "
           f"0.7-1.3 s {extent(x, sr, t + 0.7, t + 1.3, b4):.0f}c")

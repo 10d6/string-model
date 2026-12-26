@@ -5,28 +5,534 @@
   "name": "Tape Violins",
   "parts": [
     {
-      "preset": "tape-violin"
-    },
-    {
-      "preset": "tape-violin",
-      "level": -1,
-      "params": {
-        "player.number": 2
+      "patch": {
+        "synthkit": 1,
+        "synth": "string-model",
+        "patchVersion": 2,
+        "name": "Tape Violin",
+        "category": "Violin",
+        "zone": {
+          "key": [
+            55,
+            103
+          ]
+        },
+        "params": {
+          "bow.legato": 1,
+          "vib.delay": 0,
+          "bow.hairNoise": 1.3,
+          "finger.wander": 50,
+          "bow.swell": 0.25,
+          "body.fit": 0,
+          "bow.wander": 50,
+          "mic.distance": 1.5,
+          "master": -3,
+          "chord.poly": 1,
+          "chord.polyLoad": 1,
+          "out.mode": 1,
+          "bow.dynamics": 0.6,
+          "bow.velSens": 0,
+          "bow.bite": 0.15,
+          "bow.release": 2,
+          "bow.metric": 0,
+          "finger.style": 0.3,
+          "vib.depth": 30,
+          "vib.shape": 0.2,
+          "player.timing": 12,
+          "player.tuning": 9,
+          "player.vibrato": 80,
+          "room.mix": 12,
+          "room.space": 0,
+          "sk.level": 0,
+          "lfo1.rate": 0.6,
+          "lfo1.depth": 0.22,
+          "lfo2.shape": 6,
+          "lfo2.rate": 9,
+          "lfo2.depth": 0.2,
+          "shape1.sync": 0,
+          "shape1.time": 8
+        },
+        "mod": [
+          {
+            "src": "modwheel",
+            "dst": "bow.dynamics",
+            "amt": 0.4
+          },
+          {
+            "src": "shape1",
+            "dst": "sk.level",
+            "amt": 0.9
+          },
+          {
+            "src": "lfo2",
+            "dst": "sk.level",
+            "amt": 0.3,
+            "via": "shape1"
+          },
+          {
+            "src": "lfo1",
+            "dst": "sk.pitch",
+            "amt": 0.01
+          },
+          {
+            "src": "lfo2",
+            "dst": "sk.pitch",
+            "amt": 0.01
+          },
+          {
+            "src": "random",
+            "dst": "bow.contact",
+            "amt": 0.08
+          }
+        ],
+        "shapes": [
+          {
+            "curves": [
+              {
+                "points": [
+                  [
+                    0,
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0.985,
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    1,
+                    0,
+                    0,
+                    0
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "curves": [
+              {
+                "points": [
+                  [
+                    0,
+                    1,
+                    -0.5,
+                    0
+                  ],
+                  [
+                    1,
+                    0,
+                    0,
+                    0
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
       }
     },
     {
-      "preset": "tape-violin",
-      "level": -1,
-      "params": {
-        "player.number": 3
-      }
+      "patch": {
+        "synthkit": 1,
+        "synth": "string-model",
+        "patchVersion": 2,
+        "name": "Tape Violin",
+        "category": "Violin",
+        "zone": {
+          "key": [
+            55,
+            103
+          ]
+        },
+        "params": {
+          "bow.legato": 1,
+          "vib.delay": 0,
+          "bow.hairNoise": 1.3,
+          "finger.wander": 50,
+          "bow.swell": 0.25,
+          "body.fit": 0,
+          "bow.wander": 50,
+          "mic.distance": 1.5,
+          "master": -3,
+          "chord.poly": 1,
+          "chord.polyLoad": 1,
+          "out.mode": 1,
+          "bow.dynamics": 0.6,
+          "bow.velSens": 0,
+          "bow.bite": 0.15,
+          "bow.release": 2,
+          "bow.metric": 0,
+          "finger.style": 0.3,
+          "vib.depth": 30,
+          "vib.shape": 0.2,
+          "player.timing": 12,
+          "player.tuning": 9,
+          "player.vibrato": 80,
+          "room.mix": 12,
+          "room.space": 0,
+          "sk.level": 0,
+          "lfo1.rate": 0.6,
+          "lfo1.depth": 0.22,
+          "lfo2.shape": 6,
+          "lfo2.rate": 9,
+          "lfo2.depth": 0.2,
+          "shape1.sync": 0,
+          "shape1.time": 8,
+          "player.number": 2
+        },
+        "mod": [
+          {
+            "src": "modwheel",
+            "dst": "bow.dynamics",
+            "amt": 0.4
+          },
+          {
+            "src": "shape1",
+            "dst": "sk.level",
+            "amt": 0.9
+          },
+          {
+            "src": "lfo2",
+            "dst": "sk.level",
+            "amt": 0.3,
+            "via": "shape1"
+          },
+          {
+            "src": "lfo1",
+            "dst": "sk.pitch",
+            "amt": 0.01
+          },
+          {
+            "src": "lfo2",
+            "dst": "sk.pitch",
+            "amt": 0.01
+          },
+          {
+            "src": "random",
+            "dst": "bow.contact",
+            "amt": 0.08
+          }
+        ],
+        "shapes": [
+          {
+            "curves": [
+              {
+                "points": [
+                  [
+                    0,
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0.985,
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    1,
+                    0,
+                    0,
+                    0
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "curves": [
+              {
+                "points": [
+                  [
+                    0,
+                    1,
+                    -0.5,
+                    0
+                  ],
+                  [
+                    1,
+                    0,
+                    0,
+                    0
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "level": -1
     },
     {
-      "preset": "tape-violin",
-      "level": 2,
-      "params": {
-        "instrument": 1
-      }
+      "patch": {
+        "synthkit": 1,
+        "synth": "string-model",
+        "patchVersion": 2,
+        "name": "Tape Violin",
+        "category": "Violin",
+        "zone": {
+          "key": [
+            55,
+            103
+          ]
+        },
+        "params": {
+          "bow.legato": 1,
+          "vib.delay": 0,
+          "bow.hairNoise": 1.3,
+          "finger.wander": 50,
+          "bow.swell": 0.25,
+          "body.fit": 0,
+          "bow.wander": 50,
+          "mic.distance": 1.5,
+          "master": -3,
+          "chord.poly": 1,
+          "chord.polyLoad": 1,
+          "out.mode": 1,
+          "bow.dynamics": 0.6,
+          "bow.velSens": 0,
+          "bow.bite": 0.15,
+          "bow.release": 2,
+          "bow.metric": 0,
+          "finger.style": 0.3,
+          "vib.depth": 30,
+          "vib.shape": 0.2,
+          "player.timing": 12,
+          "player.tuning": 9,
+          "player.vibrato": 80,
+          "room.mix": 12,
+          "room.space": 0,
+          "sk.level": 0,
+          "lfo1.rate": 0.6,
+          "lfo1.depth": 0.22,
+          "lfo2.shape": 6,
+          "lfo2.rate": 9,
+          "lfo2.depth": 0.2,
+          "shape1.sync": 0,
+          "shape1.time": 8,
+          "player.number": 3
+        },
+        "mod": [
+          {
+            "src": "modwheel",
+            "dst": "bow.dynamics",
+            "amt": 0.4
+          },
+          {
+            "src": "shape1",
+            "dst": "sk.level",
+            "amt": 0.9
+          },
+          {
+            "src": "lfo2",
+            "dst": "sk.level",
+            "amt": 0.3,
+            "via": "shape1"
+          },
+          {
+            "src": "lfo1",
+            "dst": "sk.pitch",
+            "amt": 0.01
+          },
+          {
+            "src": "lfo2",
+            "dst": "sk.pitch",
+            "amt": 0.01
+          },
+          {
+            "src": "random",
+            "dst": "bow.contact",
+            "amt": 0.08
+          }
+        ],
+        "shapes": [
+          {
+            "curves": [
+              {
+                "points": [
+                  [
+                    0,
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0.985,
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    1,
+                    0,
+                    0,
+                    0
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "curves": [
+              {
+                "points": [
+                  [
+                    0,
+                    1,
+                    -0.5,
+                    0
+                  ],
+                  [
+                    1,
+                    0,
+                    0,
+                    0
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "level": -1
+    },
+    {
+      "patch": {
+        "synthkit": 1,
+        "synth": "string-model",
+        "patchVersion": 2,
+        "name": "Tape Violin",
+        "category": "Violin",
+        "zone": {
+          "key": [
+            55,
+            103
+          ]
+        },
+        "params": {
+          "bow.legato": 1,
+          "vib.delay": 0,
+          "bow.hairNoise": 1.3,
+          "finger.wander": 50,
+          "bow.swell": 0.25,
+          "body.fit": 0,
+          "bow.wander": 50,
+          "mic.distance": 1.5,
+          "master": -3,
+          "chord.poly": 1,
+          "chord.polyLoad": 1,
+          "out.mode": 1,
+          "bow.dynamics": 0.6,
+          "bow.velSens": 0,
+          "bow.bite": 0.15,
+          "bow.release": 2,
+          "bow.metric": 0,
+          "finger.style": 0.3,
+          "vib.depth": 30,
+          "vib.shape": 0.2,
+          "player.timing": 12,
+          "player.tuning": 9,
+          "player.vibrato": 80,
+          "room.mix": 12,
+          "room.space": 0,
+          "sk.level": 0,
+          "lfo1.rate": 0.6,
+          "lfo1.depth": 0.22,
+          "lfo2.shape": 6,
+          "lfo2.rate": 9,
+          "lfo2.depth": 0.2,
+          "shape1.sync": 0,
+          "shape1.time": 8,
+          "instrument": 1
+        },
+        "mod": [
+          {
+            "src": "modwheel",
+            "dst": "bow.dynamics",
+            "amt": 0.4
+          },
+          {
+            "src": "shape1",
+            "dst": "sk.level",
+            "amt": 0.9
+          },
+          {
+            "src": "lfo2",
+            "dst": "sk.level",
+            "amt": 0.3,
+            "via": "shape1"
+          },
+          {
+            "src": "lfo1",
+            "dst": "sk.pitch",
+            "amt": 0.01
+          },
+          {
+            "src": "lfo2",
+            "dst": "sk.pitch",
+            "amt": 0.01
+          },
+          {
+            "src": "random",
+            "dst": "bow.contact",
+            "amt": 0.08
+          }
+        ],
+        "shapes": [
+          {
+            "curves": [
+              {
+                "points": [
+                  [
+                    0,
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0.985,
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    1,
+                    0,
+                    0,
+                    0
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "curves": [
+              {
+                "points": [
+                  [
+                    0,
+                    1,
+                    -0.5,
+                    0
+                  ],
+                  [
+                    1,
+                    0,
+                    0,
+                    0
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "level": 2
     }
   ],
   "zones": [

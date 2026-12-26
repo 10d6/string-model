@@ -1,7 +1,7 @@
 {
- "patch": "cello",
+ "patch": "tests/patches/reference.json",
  "length": 6.5,
- "params": {
+ "params": { "instrument": 1,
   "bow.releaseRing": 40
  },
  "events": [

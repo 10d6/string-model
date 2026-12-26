@@ -2,9 +2,20 @@
   "synthkit": 1,
   "synth": "string-model",
   "patchVersion": 2,
-  "name": "Init",
+  "name": "Violin Arco",
   "category": "Violin",
-  "zone": { "key": [55, 103] },
-  "mod": [{ "src": "modwheel", "dst": "bow.dynamics", "amt": 0.45 }],
+  "zone": {
+    "key": [
+      55,
+      103
+    ]
+  },
+  "mod": [
+    {
+      "src": "modwheel",
+      "dst": "bow.dynamics",
+      "amt": 0.45
+    }
+  ],
   "params": {}
 }

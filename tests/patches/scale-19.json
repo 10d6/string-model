@@ -1,17 +1,26 @@
 {
- "synthkit": 1,
- "synth": "string-model",
- "patchVersion": 2,
- "name": "19 Equal Steps (test)",
- "params": {},
- "custom": {
-  "sk.scale": {
-   "slots": [
-    {
-     "root": 0,
-     "scale": "19 equal steps"
+  "synthkit": 1,
+  "synth": "string-model",
+  "patchVersion": 2,
+  "name": "19 Equal Steps (test)",
+  "params": {
+    "bow.legato": 1,
+    "vib.delay": 0.1,
+    "bow.hairNoise": 1,
+    "finger.wander": 50,
+    "bow.swell": 0.75,
+    "body.fit": 0,
+    "bow.wander": 50,
+    "mic.distance": 1.5
+  },
+  "custom": {
+    "sk.scale": {
+      "slots": [
+        {
+          "root": 0,
+          "scale": "19 equal steps"
+        }
+      ]
     }
-   ]
   }
- }
 }

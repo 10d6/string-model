@@ -50,6 +50,13 @@ decision came from is in HISTORY.md.
   sounding pitch). **Keyswitches at C0–B0** for every instrument (moved from
   C1–B1 in 11.1 for the bass): string C0–E0 (Auto, lowest … highest),
   articulation F0–B0. Keyswitches are the kit's (`synth.json`).
+- **Presets** (26 December 2026): each instrument's Arco, Pizzicato, Spiccato and
+  Tremolo, and the two Cremoneses; nothing else unless the owner asks. Each is
+  the defaults plus its articulation (and the instrument's own vibrato and tremolo rates).
+- **Defaults** (26 December 2026, the owner's by ear): Legato Slurs off, Vibrato Delay
+  200 ms, Bow Noise 0.2, Pitch Wander 6%, Tone Wander 25%, Attack Swell 0.22, Body Fit
+  Good-sounds, Mic Distance 3 m. The factory multis: Poly, Poly Load Light. The
+  settings the model was measured at are `tests/patches/reference.json`.
 - **Advanced controls** (26 December 2026; `ui/layout.json` `advanced`), behind each
   panel's switch: Body Coupling; Bridge Hill, Brilliance, Body Resonance, String
   Colour; Aftertouch, Attack Bite, Bow Change; Chord Roll; Avoid Open Strings,
@@ -80,9 +87,9 @@ decision came from is in HISTORY.md.
   prepared in `prepare`.
 - **The wolf**: on by default on the cello and viola (Wolf Eliminator 0), as
   the body makes it; none by default on the bass (the measured basses have
-  none), with "Double Bass, Wolfy" as a preset.
+  none), unless Body Coupling is turned up to 2.
 - **No body-size control**: Voice (±10%) moves the body's resonances
-  together; small and large bodies are presets.
+  together.
 - **Bridge Hill** keeps the violin's frequency range; other instruments scale
   it to their own hill.
 - **Four-string bass** until the C extension is done.

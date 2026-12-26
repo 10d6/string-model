@@ -1,0 +1,27 @@
+{
+  "synthkit": 1,
+  "synth": "string-model",
+  "patchVersion": 2,
+  "name": "Double Bass Tremolo",
+  "category": "Double Bass",
+  "zone": {
+    "key": [
+      28,
+      79
+    ]
+  },
+  "mod": [
+    {
+      "src": "modwheel",
+      "dst": "bow.dynamics",
+      "amt": 0.45
+    }
+  ],
+  "params": {
+    "instrument": 3,
+    "artic.tremRate": 10.0,
+    "vib.depth": 19.0,
+    "vib.rate": 5.2,
+    "artic": 3
+  }
+}

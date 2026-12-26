@@ -135,7 +135,7 @@ python3 tools/partial_q.py --instrument bass --iowa ~/data/iowa/bass/wav/pizz,~/
 python3 tools/calibrate_force.py --instrument bass; python3 tools/window_map.py --instrument bass --vb 0.05,0.1,0.2   # the bass's windows
 python3 tools/dynamic_range.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco --cache ~/data/dr_bass_runs.json   # pp/mf re ff per string, string balance (8 min; ~1 min once cached)
 python3 tools/attack_doubling.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco [--json a.json]   # period-doubled attacks and the held tone's regularity per string/dynamic vs the Iowa runs (6 min the first time, then ~10 s; --compare a.json b.json; cello: --iowa ~/data/iowa/cello/wav/arco)
-python3 tools/wolf_check.py --instrument bass --simple --string 1 --notes 41-43 --param body.coupling=2   # the bass's wolf (none at coupling 1; the Wolfy preset is 2)
+python3 tools/wolf_check.py --instrument bass --simple --string 1 --notes 41-43 --param body.coupling=2   # the bass's wolf (none at coupling 1)
 python3 tools/pizz_decay.py --iowa ~/data/iowa/bass/wav/pizz,~/data/iowa/bass-runs/wav/pizz --cache ~/data/pizz_krutz.json --quiet   # bass pizzicato's two-stage decay: open and stopped by pitch (7 min, then ~1 min cached)
 python3 tools/radiation_target.py --iowa ~/data/iowa/bass/wav/arco build/stringmodel_render - 3   # bass radiation residual (and bass-runs; data/README.md has the target's recipe)
 python3 tools/brightness_spread.py --instrument bass --iowa ~/data/iowa/bass-runs/wav/arco   # the bass's pp->ff colour vs the Krutz runs (InstrumentDef::tiltDb)
@@ -310,6 +310,10 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   a change to `BowedString::step`'s junctions must keep `stepMerged`
   and `unmerge` in step with it. `bench-web.cjs` and timing
   renders are noisy in the workspace (2 cores): take the best of several runs.
+- **Tests and tools play `tests/patches/reference.json`** (the defaults until #111, which
+  every reference number was measured at), never `init`: the defaults are the
+  owner's taste and may move. A new test or tool does the same; the presets and
+  multis cover the defaults (`--check`, CI's "as they ship" stress).
 - Bowing is chaotic: judge changes over several notes/strings/dynamics,
   A/B against a base build in a worktree (at the current `main`), and keep
   margins in test expectations. docs/EVALUATION.md has the techniques,

@@ -60,7 +60,7 @@ import numpy as np
 import scipy.signal as sig
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from evalkit import PHIL_PREFIX  # noqa: E402
+from evalkit import REFERENCE, PHIL_PREFIX  # noqa: E402
 import soundfile as sf
 
 SR = 44100
@@ -304,7 +304,7 @@ def render(render_tool, instrument, params, ref, held, sr, tmp):
     p.update(params)
     sp = os.path.join(tmp, ref["id"] + ".json")
     wp = os.path.join(tmp, ref["id"] + ".wav")
-    json.dump({"patch": "init", "length": LEAD + held + 1.0, "params": p,
+    json.dump({"patch": REFERENCE, "length": LEAD + held + 1.0, "params": p,
                "events": [{"t": LEAD, "on": ref["midi"], "vel": ref["vel"]},
                           {"t": LEAD + held, "off": ref["midi"]}]}, open(sp, "w"))
     subprocess.run([render_tool, sp, "--out", wp, "--sr", str(sr)], check=True, capture_output=True)

@@ -42,6 +42,9 @@ import soundfile as sf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_onsets as MO  # noqa: E402
 
+# The settings the reference numbers were measured at (evalkit.REFERENCE), not the synth's defaults.
+REFERENCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "patches", "reference.json")
+
 SR = 44100
 BANDS = [125, 250, 500, 1000, 2000, 4000, 8000]  # octave band centres
 GROUPS = ["soft", "mid", "loud"]
@@ -122,7 +125,7 @@ def render(tool, m, vel, held, string, params, tmp, mode):
     tag = f"{m}_{vel}_{string}_{mode}"
     sp = os.path.join(tmp, tag + ".json")
     wp = os.path.join(tmp, tag + ".wav")
-    json.dump({"patch": "init", "length": held + 0.6, "params": p,
+    json.dump({"patch": REFERENCE, "length": held + 0.6, "params": p,
                "events": [{"t": 0.1, "on": m, "vel": vel}, {"t": 0.1 + held, "off": m}]}, open(sp, "w"))
     subprocess.run([tool, sp, "--out", wp, "--sr", "48000"], check=True, capture_output=True)
     y, sr = sf.read(wp, always_2d=True)

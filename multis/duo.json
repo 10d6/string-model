@@ -4,12 +4,38 @@
   "synth": "string-model",
   "name": "Duo",
   "parts": [
-    { "preset": "init" },
-    { "preset": "cello" }
+    {
+      "preset": "init",
+      "params": {
+        "chord.poly": 1,
+        "chord.polyLoad": 1
+      }
+    },
+    {
+      "preset": "cello",
+      "params": {
+        "chord.poly": 1,
+        "chord.polyLoad": 1
+      }
+    }
   ],
   "zones": [
-    { "part": 0, "key": [55, 103] },
-    { "part": 1, "key": [36, 54] }
+    {
+      "part": 0,
+      "key": [
+        55,
+        103
+      ]
+    },
+    {
+      "part": 1,
+      "key": [
+        36,
+        54
+      ]
+    }
   ],
-  "bus": { "on": true }
+  "bus": {
+    "on": true
+  }
 }

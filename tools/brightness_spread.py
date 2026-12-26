@@ -56,7 +56,7 @@ def load(path):
 
 def synth(r, n, dyn, params):
     with tempfile.TemporaryDirectory() as tmp:
-        sc = {"patch": "init", "length": 2.0, "params": dict({"room.mix": 0, "vib.depth": 0}, **params, **extra),
+        sc = {"patch": REFERENCE, "length": 2.0, "params": dict({"room.mix": 0, "vib.depth": 0}, **params, **extra),
               "events": [{"t": 0, "on": n, "vel": 45 if dyn == "p" else 110}, {"t": 1.8, "off": n}]}
         json.dump(sc, open(tmp + "/s.json", "w"))
         subprocess.run([r, tmp + "/s.json", "--out", tmp + "/s.wav"], capture_output=True, check=True)
@@ -69,7 +69,7 @@ if a.iowa:
     import os, sys
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import iowa as iw
-    from evalkit import INSTRUMENTS
+    from evalkit import REFERENCE, INSTRUMENTS
     seg = {}
     for p in sorted(glob.glob(a.iowa + "/*.wav")):
         info = iw.parse(p)

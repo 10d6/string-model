@@ -12,6 +12,9 @@ import numpy as np, soundfile as sf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import goodsounds as GS
 
+# The settings the reference numbers were measured at (evalkit.REFERENCE), not the synth's defaults.
+REFERENCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "patches", "reference.json")
+
 INST = {"violin": 0, "cello": 1}
 
 
@@ -78,7 +81,7 @@ def syn(render, inst, recs, extra):
         for n, _, L in recs:
             p = {"instrument": INST[inst], "room.mix": 0, "vib.depth": 0, **extra}
             if n["string"] is not None: p["string.select"] = n["string"] + 1
-            sc = {"patch": "init", "length": L + 1.5, "params": p,
+            sc = {"patch": REFERENCE, "length": L + 1.5, "params": p,
                   "events": [{"t": 0, "on": n["midi"], "vel": 80}, {"t": L + 0.9, "off": n["midi"]}]}
             json.dump(sc, open(t + "/s.json", "w"))
             subprocess.run([render, t + "/s.json", "--out", t + "/s.wav"], capture_output=True, check=True)

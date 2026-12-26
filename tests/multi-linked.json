@@ -5,28 +5,96 @@
   "synth": "string-model",
   "name": "Duo, linked",
   "parts": [
-   { "preset": "init" },
-   { "preset": "cello", "unlinked": ["artic"] }
+   {
+    "preset": "init",
+    "params": {
+     "bow.legato": 1,
+     "vib.delay": 0.1,
+     "bow.hairNoise": 1,
+     "finger.wander": 50,
+     "bow.swell": 0.75,
+     "body.fit": 0,
+     "bow.wander": 50,
+     "mic.distance": 1.5
+    }
+   },
+   {
+    "preset": "cello",
+    "unlinked": [
+     "artic"
+    ],
+    "params": {
+     "bow.legato": 1,
+     "vib.delay": 0.1,
+     "bow.hairNoise": 1,
+     "finger.wander": 50,
+     "bow.swell": 0.75,
+     "body.fit": 0,
+     "bow.wander": 50,
+     "mic.distance": 1.5
+    }
+   }
   ],
   "zones": [
-   { "part": 0, "key": [55, 103] },
-   { "part": 1, "key": [36, 54] }
+   {
+    "part": 0,
+    "key": [
+     55,
+     103
+    ]
+   },
+   {
+    "part": 1,
+    "key": [
+     36,
+     54
+    ]
+   }
   ],
-  "links": { "on": true, "params": { "artic": "Pizzicato", "bow.dynamics": 0.7, "vib.delay": 0.2 } }
+  "links": {
+   "on": true,
+   "params": {
+    "artic": "Pizzicato",
+    "bow.dynamics": 0.7,
+    "vib.delay": 0.2
+   }
+  }
  },
  "length": 10,
- "params": { "room.mix": 0 },
+ "params": {
+  "room.mix": 0
+ },
  "events": [
-  { "t": 0.2, "on": 66, "vel": 100 },
-  { "t": 3.0, "off": 66 },
-  { "t": 3.5, "on": 47, "vel": 100 },
-  { "t": 6.0, "off": 47 }
+  {
+   "t": 0.2,
+   "on": 66,
+   "vel": 100
+  },
+  {
+   "t": 3.0,
+   "off": 66
+  },
+  {
+   "t": 3.5,
+   "on": 47,
+   "vel": 100
+  },
+  {
+   "t": 6.0,
+   "off": 47
+  }
  ],
  "expect": {
   "soundBy": 0.3,
   "levelAt": [
-   { "t": 2.8, "below": -45 },
-   { "t": 5.5, "above": -40 }
+   {
+    "t": 2.8,
+    "below": -45
+   },
+   {
+    "t": 5.5,
+    "above": -40
+   }
   ],
   "silentAfter": 9.9
  }

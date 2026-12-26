@@ -61,7 +61,7 @@ import scipy.signal as sig
 from scipy.io import wavfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from evalkit import PHIL_PREFIX  # noqa: E402
+from evalkit import REFERENCE, PHIL_PREFIX  # noqa: E402
 
 SR = 44100
 HOP = 0.002
@@ -290,7 +290,7 @@ def render(job):
     if INSTRUMENT[INST]:
         p["instrument"] = INSTRUMENT[INST]
     p.update(params)
-    json.dump({"patch": "init", "length": LEAD + held + 1.2, "params": p,
+    json.dump({"patch": REFERENCE, "length": LEAD + held + 1.2, "params": p,
                "events": [{"t": LEAD, "on": midi(note), "vel": VEL[dyn]}, {"t": LEAD + held, "off": midi(note)}]},
               open(sp, "w"))
     subprocess.run([render_tool, sp, "--out", wp, "--sr", str(SR)], check=True, capture_output=True)

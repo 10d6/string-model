@@ -14,13 +14,16 @@ import json, os, subprocess, sys, tempfile
 import numpy as np
 from scipy.io import wavfile
 
+# The settings the reference numbers were measured at (evalkit.REFERENCE), not the synth's defaults.
+REFERENCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "patches", "reference.json")
+
 render = sys.argv[1] if len(sys.argv) > 1 else "build/stringmodel_render"
 out_csv = sys.argv[2] if len(sys.argv) > 2 else None
 notes = list(range(55, 96, 2))
 pts_f, pts_d = [], []
 with tempfile.TemporaryDirectory() as tmp:
     for note in notes:
-        scen = {"patch": "init", "length": 2.0, "params": {"out.mode": 2, "room.mix": 0, "vib.depth": 0},
+        scen = {"patch": REFERENCE, "length": 2.0, "params": {"out.mode": 2, "room.mix": 0, "vib.depth": 0},
                 "events": [{"t": 0, "on": note, "vel": 80}, {"t": 1.8, "off": note}]}
         sp = os.path.join(tmp, "s.json"); wp = os.path.join(tmp, "s.wav")
         json.dump(scen, open(sp, "w"))

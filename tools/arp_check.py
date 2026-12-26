@@ -9,7 +9,7 @@ with Gate over 100% isn't cut short, the sustain pedal holds the arpeggio and
 lets it go, Latch, and turning the arpeggiator off with keys down.
 
     python3 tools/arp_check.py [build/stringmodel_render]
-    python3 tools/arp_check.py --presets        # each arpeggio preset, step by step (for tuning them)
+    python3 tools/arp_check.py --presets        # each arpeggio patch in tests/patches, step by step
 """
 import json
 import os
@@ -20,11 +20,12 @@ import tempfile
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from evalkit import level_db, mtof, read  # noqa: E402
+from evalkit import REFERENCE, level_db, mtof, read  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 RENDER = os.path.abspath(ARGS[0] if ARGS else os.path.join(ROOT, "build/stringmodel_render"))
+PATCHES = os.path.join(ROOT, "tests", "patches")
 TMP = tempfile.mkdtemp()
 # 120 bpm: seconds per step of arp.rate (6 1/8, 7 1/8T, 9 1/16, 10 1/16T)
 STEP = {6: 0.25, 7: 1 / 6, 9: 0.125, 10: 1 / 12}
@@ -33,7 +34,7 @@ NAMES = ["violin", "cello", "viola", "bass"]
 fails = 0
 
 
-def render(events, length, params=None, patch="init", custom=None):
+def render(events, length, params=None, patch=REFERENCE, custom=None):
     d = {"patch": patch, "length": length, "transport": {"bpm": 120, "playing": True}, "events": events,
          "params": {"room.mix": 0, **(params or {})}}
     if custom:
@@ -161,9 +162,9 @@ def main():
 
 
 def presets():
-    for f in sorted(os.listdir(os.path.join(ROOT, "presets"))):
+    for f in sorted(os.listdir(PATCHES)):
         name = f[:-5]
-        with open(os.path.join(ROOT, "presets", f)) as h:
+        with open(os.path.join(PATCHES, f)) as h:
             p = json.load(h)
         q = p.get("params", {})
         if not q.get("arp.on"):
@@ -187,7 +188,7 @@ def presets():
         else:
             want = [[row(k % m)] for k in range(n)]
         for vel in (60, 100):
-            sr, x = render(on(chord, vel=vel) + off(chord, 4), 6, {"arp.sync": 1}, patch=name)
+            sr, x = render(on(chord, vel=vel) + off(chord, 4), 6, {"arp.sync": 1}, patch=os.path.join(PATCHES, f))
             # Each step's own note (its first three harmonics) against that
             # note's loudest step: 0 is as even as can be. Sharing partials with
             # ringing strings, a slurred chord's notes can't be told by the most.

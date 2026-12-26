@@ -1,5 +1,5 @@
 {
- "patch": "init",
+ "patch": "tests/patches/reference.json",
  "length": 9,
  "params": {
   "chord.poly": 1,

@@ -7,6 +7,9 @@ import os, sys, json, subprocess, tempfile
 import numpy as np, soundfile as sf
 from scipy.signal import butter, sosfiltfilt
 
+# The settings the reference numbers were measured at (evalkit.REFERENCE), not the synth's defaults.
+REFERENCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "patches", "reference.json")
+
 CASES = [  # instrument, low, high, coinciding partials (n_low, n_high), name
     (0, 62, 69, (3, 2), "violin fifth D4-A4"),
     (0, 62, 66, (5, 4), "violin third D4-F#4"),
@@ -19,7 +22,7 @@ CASES = [  # instrument, low, high, coinciding partials (n_low, n_high), name
 
 def run(render, inst, lo, hi, extra):
     with tempfile.TemporaryDirectory() as t:
-        sc = {"patch": "init", "length": 5.0, "params": {"instrument": inst, "room.mix": 0, **extra},
+        sc = {"patch": REFERENCE, "length": 5.0, "params": {"instrument": inst, "room.mix": 0, **extra},
               "events": [{"t": 0, "on": lo, "vel": 80}, {"t": 0, "on": hi, "vel": 80},
                          {"t": 4.6, "off": lo}, {"t": 4.6, "off": hi}]}
         json.dump(sc, open(t + "/s.json", "w"))
