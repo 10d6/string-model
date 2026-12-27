@@ -1063,6 +1063,52 @@ TEST(scale_back_to_a_held_key_keeps_its_pitch) {
 }
 
 // ---------------------------------------------------------------------------
+// The bug: the performer's clock was a float, which stops counting samples at
+// 512 s. After about 8 minutes (never restarted but by Stop all sound) every
+// pluck stayed at its first sample: Pizzicato was silent while Arco played.
+// Everything else timed on that clock stopped with it: a rolled chord stayed
+// on its lowest strings, a bow stopped on the string never lifted. Each is
+// played here by a new player and again after 12 minutes' rest.
+TEST(performer_plays_the_same_after_a_long_session) {
+  Rig r(0);
+  float pluck[2] = {};
+  for (int old = 0; old < 2; ++old) {
+    if (old)
+      for (int i = 0; i < 720 * 48000; ++i) {
+        bool awake = false;  // as the synth runs a sleeping instrument: the performer only
+        r.inst.process(r.pc, r.ic, awake);
+      }
+    // A pluck: the finger's force rises, then lets go.
+    r.pc.articulation = kPizzicato;
+    r.on(69);
+    for (int i = 0; i < 4800; ++i) {
+      r.run(1.01f / 48000.f);
+      for (int s = 0; s < 4; ++s) pluck[old] = std::max(pluck[old], std::fabs(r.p().pluckForce(s)));
+    }
+    for (int s = 0; s < 4; ++s) CHECK(r.p().pluckForce(s) == 0.f);
+    r.off(69);
+    r.run(0.5f);
+    // A four-note chord rolls up to its top strings.
+    r.pc.articulation = kArco;
+    for (int n : {55, 62, 71, 79}) r.on(n);
+    r.run(0.5f);
+    CHECK(r.p().bowedString(3) && !r.p().bowedString(0));
+    for (int n : {55, 62, 71, 79}) r.off(n);
+    r.run(0.5f);
+    // Stop on String: the bow rests, then lifts.
+    r.pc.releaseMode = 2;
+    r.on(69);
+    r.run(0.5f);
+    r.off(69);
+    r.run(0.6f);
+    CHECK(r.quiet());
+    r.pc.releaseMode = 0;
+  }
+  CHECK(pluck[0] > 0.5f);
+  CHECK(pluck[1] > 0.7f * pluck[0]);  // each pluck varies a little
+}
+
+// ---------------------------------------------------------------------------
 // Sounding: the notes on their way to the instrument, the arpeggiator's too
 TEST(sounding_follows_a_key) {
   Sounding s;
@@ -1151,6 +1197,7 @@ int main() {
   RUN(scale_quarter_tone_is_fingered_below_the_open_string);
   RUN(scale_exact_pitch_without_intonation_style);
   RUN(scale_back_to_a_held_key_keeps_its_pitch);
+  RUN(performer_plays_the_same_after_a_long_session);
   RUN(sounding_follows_a_key);
   RUN(sounding_counts_overlapping_arpeggiator_notes);
   RUN(sounding_a_key_and_an_arpeggiator_note_share_a_pitch);
