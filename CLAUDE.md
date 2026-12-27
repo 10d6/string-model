@@ -93,6 +93,7 @@ python3 tools/mod_check.py                         # the mod matrix: every sourc
 python3 tools/arp_check.py                         # the arpeggiator: every step on every instrument, bit for bit the notes played by hand (CI; 1 min); --presets: how evenly the arpeggio presets speak
 python3 tools/scale_check.py [-v]                  # retuned scales: every note at the scale's own pitch, every instrument; Key Sound, bend curves (CI; 30 s)
 python3 tools/eq_check.py                          # the instrument's EQ: its curve on every Output, Solo, Poly and room; nothing when off or flat (CI; 10 s)
+python3 tools/voices_check.py                      # a multi's highest / lowest / rest zones: which voice plays which note, and the pedal under an arpeggio (CI; 20 s)
 python3 tools/portamento_glide.py                  # Portamento: glide times on slow slurred leaps
 python3 tools/brightness_spread.py --vsco "<VSCO>/Strings/Solo Violin/Arco Vib" [render ...]   # f - p colour vs the recordings
 python3 tools/force_brightness.py                  # the string alone (string_lab): brightness vs bow force
@@ -222,7 +223,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   note look like a re-press: the page's widget leaves those out.
 - **Phase 9 (multis)** is done (docs/HISTORY.md "Phase 9" has the measured
   costs: each part is a whole instrument, so idle parts sleep). The factory
-  multis are Duo, Octaves, String Trio and Tape Violins (docs/MODEL.md "Voices").
+  multis are Duo, Octaves, String Trio, Voiced Trio and Tape Violins (docs/MODEL.md "Voices").
 - **Multis are on** (docs/MODEL.md "Voices"): each voice is a whole
   instrument. A zone's gain is plain volume on the output (`noteGain`),
   never the bow. New presets need a `"zone"` (violin [55, 103], cello

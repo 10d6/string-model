@@ -7,7 +7,7 @@ Model moves its submodule in its own PR (String Model's Phase 9, the
 multis, is in its `docs/HISTORY.md`).
 
 Most of it is done; the sections below are kept as the record of what was
-asked and why. **Open: S8, S12 and S15.**
+asked and why. **Open: S8, S12, S15 and S16.**
 
 ## Status (checked against synthkit ed690ad, December 2026)
 
@@ -28,6 +28,7 @@ asked and why. **Open: S8, S12 and S15.**
 | S13 the browser test's first chord | done | synthkit #57: the test allows 1.5 s |
 | S14 the sequencer's Latch turned off | done | synthkit #85 |
 | S15 the scale, as a synth sees it | open | String Model works around it (`kProbeTag`, `bendCurve`) |
+| S16 the pedal in zones by note | open | the outer voices hold on, the middle one doesn't |
 
 ## Background: String Model
 
@@ -339,6 +340,15 @@ synth needs and the contract doesn't give:
 3. **A curve in the bend wheel's place** moves no event; only `VoiceContext::bend()`
    has it, mixed with the wheel. String Model compares the two. **Wanted:**
    `GlobalContext::bend(note)`, or a line in API.md §4b on how to read it.
+
+## S16. A synth without a sustain pedal, in zones by note
+
+**Found with Highest and Lowest zones (synthkit a6bda03).** A bowed string has no pedal,
+so String Model keeps CC64 from its voices. But with the pedal down the multi itself
+holds a Highest or Lowest zone's note after its key is let go, and the synth never
+gets the note-off. In the Voiced Trio the outer voices then ring on while the middle
+one (Rest) stops with its keys. **Wanted:** a `synth.json` feature, say
+`"sustainPedal": false`, that makes these zones ignore CC64 (or a setting on the zone).
 
 ## Already done in the kit (no action)
 

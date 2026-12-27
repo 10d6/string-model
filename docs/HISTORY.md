@@ -190,6 +190,7 @@ remain (PLAN.md "Open questions").
 | #110 | Thirteen controls behind their panels' Advanced switches (the owner's list, PLAN.md "Decisions"); Intonation and Intonation Style can be linked across a multi's voices. The sound is unchanged |
 | #111 | Presets cut from 35 to 18: Arco, Pizzicato, Spiccato and Tremolo for each instrument, and the two Cremoneses. New defaults (PLAN.md "Decisions"); the factory multis in Poly Light. Tests and tools play the old defaults from `tests/patches/reference.json`, bit-identical |
 | #112 | Pizzicato went silent after about 8 minutes with the synth open, until Stop all sound: the performer's clock was a float, which stops counting samples at 512 s. Now a double. It also stopped chord rolls and Stop on String's lift, and ran fast or slow from about 2 minutes. The sound of a fresh synth is the same but for chaotic differences in bits |
+| #113 | Zones by note in multis (synthkit to a6bda03): a voice plays the highest key, the lowest or the rest. New multi, Voiced Trio; a note that moved to another voice no longer stays in an arpeggio the pedal holds. Existing renders bit-identical |
 
 ## Phase notes
 
