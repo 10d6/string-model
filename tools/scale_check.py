@@ -11,7 +11,7 @@ import sys
 import numpy as np
 
 import evalkit
-from evalkit import INSTRUMENTS, OPEN_STRINGS, cents, level_db, mtof, pitch, render
+from evalkit import REFERENCE, INSTRUMENTS, OPEN_STRINGS, cents, level_db, mtof, pitch, render
 
 # root (0 = C), then [key, cents] above it, as a patch saves a scale.
 BAYATI_D = (2, 12, 1200, [[0, 0], [2, 150], [3, 300], [5, 500], [7, 700], [8, 800], [10, 1000]])
@@ -45,7 +45,7 @@ def play(s, groups, params, dur=1.4, gap=0.35, custom=None):
             ev += [{"t": round(t, 3), "on": int(k), "vel": 80}, {"t": round(t + dur, 3), "off": int(k)}]
         t += dur + gap
     c = dict(bank(s) if s else {}, **(custom or {}))
-    sc = {"patch": "init", "length": t + 0.5, "events": ev, "custom": c,
+    sc = {"patch": REFERENCE, "length": t + 0.5, "events": ev, "custom": c,
           "params": {"room.mix": 0, "vib.depth": 0, "finger.wander": 0, "bow.wander": 0, **params}}
     return render(sc)
 
@@ -114,7 +114,7 @@ def main():
     expect("C major (piano pitches)", same, "bit for bit as with no scale" if same else "differs from no scale")
     # Slurred, and back to a held key: the note under it keeps its pitch.
     ev = [{"t": 0.1, "on": 64, "vel": 80}, {"t": 1.2, "on": 65, "vel": 80}, {"t": 2.3, "off": 65}, {"t": 3.6, "off": 64}]
-    sr, x = render({"patch": "init", "length": 4.2, "events": ev, "custom": bank(BAYATI_D), "params": {"room.mix": 0, "vib.depth": 0}})
+    sr, x = render({"patch": REFERENCE, "length": 4.2, "events": ev, "custom": bank(BAYATI_D), "params": {"room.mix": 0, "vib.depth": 0}})
     c = [cents(pitch(x[int(t * sr):int((t + 0.8) * sr)], sr, mtof(where(BAYATI_D, k))), mtof(where(BAYATI_D, k))) for t, k in ((0.35, 64), (1.45, 65), (2.6, 64))]
     expect("a slur and back", max(map(abs, c)) <= 6, "cents " + " ".join(f"{v:+.1f}" for v in c))
 
@@ -128,7 +128,7 @@ def main():
 
     def run(sc, key=67, extra=()):
         ev = [{"t": 0.1, "on": key, "vel": 80}, {"t": 3.6, "off": key}, *extra]
-        return render({"patch": "init", "length": 4.5, "transport": {"bpm": 120, "playing": True}, "events": ev, **sc})
+        return render({"patch": REFERENCE, "length": 4.5, "transport": {"bpm": 120, "playing": True}, "events": ev, **sc})
 
     for poly in (0, 1):
         sr, on = run(seq(**{"chord.poly": poly}))

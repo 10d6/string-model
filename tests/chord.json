@@ -1,5 +1,5 @@
 {
-  "patch": "init",
+  "patch": "tests/patches/reference.json",
   "length": 6,
   "events": [
     { "t": 0, "on": 60, "vel": 100 },

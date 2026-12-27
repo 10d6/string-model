@@ -19,6 +19,9 @@ from scipy.signal import butter, sosfiltfilt
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import iowa  # noqa: E402
 
+# The settings the reference numbers were measured at (evalkit.REFERENCE), not the synth's defaults.
+REFERENCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "patches", "reference.json")
+
 TIMES = (0.1, 0.2, 0.3, 0.5)
 
 
@@ -70,7 +73,7 @@ def main():
             for i, r in enumerate(a.renders):
                 scen, wav = os.path.join(tmp, "r.json"), os.path.join(tmp, "r.wav")
                 with open(scen, "w") as fh:
-                    json.dump({"patch": "init", "length": 0.3 + held + 1.5,
+                    json.dump({"patch": REFERENCE, "length": 0.3 + held + 1.5,
                                "params": {"instrument": 3, "vib.depth": 0, "room.mix": 0, "string.select": string},
                                "events": [{"t": 0.3, "on": m, "vel": 110}, {"t": 0.3 + held, "off": m}]}, fh)
                 subprocess.run([r, scen, "--out", wav, "--sr", "48000"], check=True, capture_output=True)

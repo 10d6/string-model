@@ -18,7 +18,7 @@ import numpy as np
 from scipy.io import wavfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from evalkit import instrument_arg, INSTRUMENTS
+from evalkit import REFERENCE, instrument_arg, INSTRUMENTS
 inst, rest = instrument_arg(sys.argv[1:])
 args = [a for a in rest if a != "--bus"]
 bus = "--bus" in rest
@@ -40,12 +40,12 @@ def run(space, mix, tmp, shared=None):
     sp, wp = os.path.join(tmp, "s.json"), os.path.join(tmp, "s.wav")
     sc = {"length": t + 6, "params": {"room.space": space, "room.mix": mix, "instrument": INSTRUMENTS[inst]}, "events": ev}
     if shared is None:
-        sc["patch"] = "init"
+        sc["patch"] = REFERENCE
     else:
         # One voice playing into the shared room at its defaults (or with it
         # off, for the dry render), its own room at mix 0.
         m = {"format": "sk.multi", "version": 1, "synth": "string-model", "name": "bus",
-             "parts": [{"preset": "init"}], "zones": [{"part": 0, "key": [0, 127]}]}
+             "parts": [{"patch": json.load(open(REFERENCE))}], "zones": [{"part": 0, "key": [0, 127]}]}
         if shared:
             m["bus"] = {"on": True, "space": spaces[space]}
         sc["multi"] = m

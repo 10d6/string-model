@@ -12,7 +12,7 @@ raised partials 6 up by 1 dB, rising to more than 5 dB at the 50th.
 """
 import sys
 import numpy as np
-from evalkit import render, mtof, instrument_arg
+from evalkit import REFERENCE, render, mtof, instrument_arg
 
 NOTES = {"violin": (0, [55, 62, 69, 76, 83, 64, 71]), "cello": (1, [36, 43, 50, 57, 64, 47, 54]),
          "viola": (2, [48, 55, 62, 69, 76, 59, 66]), "bass": (3, [28, 33, 38, 43, 50, 36, 41])}
@@ -37,7 +37,7 @@ def run(inst, params, dyn):
         t += HOLD + GAP
     base = {"instrument": i, "room.mix": 0, "vib.depth": 0, "finger.style": 0, "finger.avoidOpen": 0,
             "bow.velSens": 0, "bow.dynamics": dyn}
-    sr, x = render({"patch": "init", "length": t + 0.5, "params": {**base, **params}, "events": ev})
+    sr, x = render({"patch": REFERENCE, "length": t + 0.5, "params": {**base, **params}, "events": ev})
     x = x if x.ndim == 1 else x.mean(1)
     return np.array([groups(x[int((k * (HOLD + GAP) + 1.2) * sr):int((k * (HOLD + GAP) + 2.8) * sr)], sr, mtof(n))
                      for k, n in enumerate(ns)])

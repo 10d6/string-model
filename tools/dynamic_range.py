@@ -16,7 +16,7 @@ from scipy.io import wavfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import iowa
-from evalkit import INSTRUMENTS, OPEN_STRINGS, read
+from evalkit import REFERENCE, INSTRUMENTS, OPEN_STRINGS, read
 
 VEL = {"pp": 45, "mf": 80, "ff": 110}
 
@@ -32,7 +32,7 @@ def db(x):
 
 
 def synth_level(R, inst, s, note, vel):
-    sc = {"patch": "init", "length": 3.0, "params": {"instrument": inst, "string.select": s + 1, "room.mix": 0},
+    sc = {"patch": REFERENCE, "length": 3.0, "params": {"instrument": inst, "string.select": s + 1, "room.mix": 0},
           "events": [{"t": 0.1, "on": note, "vel": vel}, {"t": 2.6, "off": note}]}
     with tempfile.TemporaryDirectory() as tmp:
         p, w = os.path.join(tmp, "s.json"), os.path.join(tmp, "s.wav")

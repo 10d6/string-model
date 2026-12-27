@@ -4,7 +4,7 @@ temperament, Intonation Style 0). Use after changing friction, string or
 the open-string allowance (InstrumentDef::openTuneCents): each should be
 within a few cents.   python3 tools/open_strings.py [--instrument cello|viola]   (RENDER=... to pick a build)"""
 import sys
-from evalkit import render, pitch, cents, mtof, instrument_arg, INSTRUMENTS, OPEN_STRINGS
+from evalkit import REFERENCE, render, pitch, cents, mtof, instrument_arg, INSTRUMENTS, OPEN_STRINGS
 
 inst, _ = instrument_arg(sys.argv[1:])
 OPENS, NAMES = OPEN_STRINGS[inst]
@@ -14,7 +14,7 @@ for dyn in (0.15, 0.5, 0.85):
     for n in OPENS:
         ev += [{"t": t, "on": n, "vel": 80}, {"t": t + 2.0, "off": n}]
         t += 2.3
-    sr, x = render({"patch": "init", "length": t + 0.5,
+    sr, x = render({"patch": REFERENCE, "length": t + 0.5,
                     "params": {"room.mix": 0, "finger.style": 0, "bow.dynamics": dyn, "finger.avoidOpen": 0, "instrument": INSTRUMENTS[inst]}, "events": ev})
     row = []
     for i, n in enumerate(OPENS):

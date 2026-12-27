@@ -188,6 +188,7 @@ remain (PLAN.md "Open questions").
 | #108 | Retuned scales at their exact pitch on every instrument, the open strings left in their own tuning (synthkit #84-#91; synthkit to ed690ad, which also brings automation curves and fixes the sequencer's Latch); the sequencer's Key Sound and curves on the bend wheel. With no retuned scale, bit-identical |
 | #109 | An EQ for each instrument, between its body and the mics (the kit's `dsp::Eq`): high-pass, low-pass, three bells, on every Output and in the room; off by default, bit-identical |
 | #110 | Thirteen controls behind their panels' Advanced switches (the owner's list, PLAN.md "Decisions"); Intonation and Intonation Style can be linked across a multi's voices. The sound is unchanged |
+| #111 | Presets cut from 35 to 18: Arco, Pizzicato, Spiccato and Tremolo for each instrument, and the two Cremoneses. New defaults (PLAN.md "Decisions"); the factory multis in Poly Light. Tests and tools play the old defaults from `tests/patches/reference.json`, bit-identical |
 
 ## Phase notes
 

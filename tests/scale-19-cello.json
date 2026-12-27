@@ -1,6 +1,6 @@
 {
   "comment": "19 equal steps on the cello: a key for every step, so the octave from C3 is 19 keys.",
-  "patch": "init",
+  "patch": "tests/patches/reference.json",
   "custom": {
     "sk.scale": {
       "slots": [
