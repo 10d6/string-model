@@ -1,6 +1,6 @@
 {
   "comment": "Bayati on D, slurred (E a quarter tone flat: fingered on the A string, not the open E), then two double stops at the scale's own pitches.",
-  "patch": "init",
+  "patch": "tests/patches/reference.json",
   "custom": {
     "sk.scale": {
       "slots": [

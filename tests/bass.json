@@ -1,5 +1,5 @@
 {
- "patch": "init",
+ "patch": "tests/patches/reference.json",
  "params": {
   "instrument": 3,
   "room.mix": 0

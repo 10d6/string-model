@@ -4,12 +4,40 @@
   "synth": "string-model",
   "name": "Octaves",
   "parts": [
-    { "preset": "init" },
-    { "preset": "cello", "level": -2 }
+    {
+      "preset": "init",
+      "params": {
+        "chord.poly": 1,
+        "chord.polyLoad": 1
+      }
+    },
+    {
+      "preset": "cello",
+      "level": -2,
+      "params": {
+        "chord.poly": 1,
+        "chord.polyLoad": 1
+      }
+    }
   ],
   "zones": [
-    { "part": 0, "key": [55, 100] },
-    { "part": 1, "key": [55, 100], "transpose": -12 }
+    {
+      "part": 0,
+      "key": [
+        55,
+        100
+      ]
+    },
+    {
+      "part": 1,
+      "key": [
+        55,
+        100
+      ],
+      "transpose": -12
+    }
   ],
-  "bus": { "on": true }
+  "bus": {
+    "on": true
+  }
 }

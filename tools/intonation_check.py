@@ -3,7 +3,7 @@
 (vibrato off). Expected at 1 vs 0: leading tone C# about +8, F# +6, B +4,
 G -4 cents; double-stop intervals pure (major third -14, minor sixth +14).
 python3 tools/intonation_check.py"""
-from evalkit import render, pitch, cents, mtof
+from evalkit import REFERENCE, render, pitch, cents, mtof
 
 
 def run(groups, style, dur):
@@ -12,7 +12,7 @@ def run(groups, style, dur):
         for k in g:
             ev += [{"t": round(t, 3), "on": k, "vel": 80}, {"t": round(t + dur, 3), "off": k}]
         t += dur + 0.25
-    sr, x = render({"patch": "init", "length": t + 0.5,
+    sr, x = render({"patch": REFERENCE, "length": t + 0.5,
                     "params": {"room.mix": 0, "vib.depth": 0, "finger.style": style}, "events": ev})
     out, t = [], 0
     for g in groups:

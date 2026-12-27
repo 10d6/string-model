@@ -4,9 +4,21 @@
   "patchVersion": 2,
   "name": "Cremonese, Bright & Vocal",
   "category": "Violin",
-  "zone": { "key": [55, 103] },
-  "mod": [{ "src": "modwheel", "dst": "bow.dynamics", "amt": 0.45 }],
+  "zone": {
+    "key": [
+      55,
+      103
+    ]
+  },
+  "mod": [
+    {
+      "src": "modwheel",
+      "dst": "bow.dynamics",
+      "amt": 0.45
+    }
+  ],
   "params": {
+    "body.fit": 0,
     "body.voice": 5,
     "body.a0": 6,
     "body.nasal": -5,

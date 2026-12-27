@@ -6,7 +6,7 @@ cross strings or start from an open string don't slide.
     python3 tools/portamento_glide.py [render]"""
 import json, os, subprocess, sys, tempfile, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from evalkit import read, pitch, mtof
+from evalkit import REFERENCE, read, pitch, mtof
 R = sys.argv[1] if len(sys.argv) > 1 else "build/stringmodel_render"
 leaps = [(69, 76), (76, 69), (69, 81), (64, 71), (71, 64), (62, 69), (74, 81), (67, 74), (72, 79), (60, 67)]
 def run(port):
@@ -16,7 +16,7 @@ def run(port):
                {"t": round(t + 1.05, 3), "off": a}, {"t": round(t + 1.9, 3), "off": b}]
         t += 2.4
     with tempfile.TemporaryDirectory() as tmp:
-        json.dump({"patch": "init", "length": t + 0.5, "params": {"room.mix": 0, "vib.depth": 0, "finger.portamento": port},
+        json.dump({"patch": REFERENCE, "length": t + 0.5, "params": {"room.mix": 0, "vib.depth": 0, "finger.portamento": port},
                    "events": ev}, open(tmp + "/s.json", "w"))
         subprocess.run([R, tmp + "/s.json", "--out", tmp + "/s.wav"], check=True, capture_output=True)
         sr, x = read(tmp + "/s.wav")

@@ -9,7 +9,7 @@ import sys
 import numpy as np
 
 import evalkit
-from evalkit import render
+from evalkit import REFERENCE, render
 
 BANDS = [("low", 250, 6, 1.0), ("mid", 1500, -9, 3.0), ("high", 4000, 5, 0.8)]
 CURVE = {"eq.on": 1, "eq.hp": 150, "eq.hp.slope": 1, "eq.lp": 9000, "eq.lp.slope": 0,
@@ -39,7 +39,7 @@ def play(params):
     for t, d, keys in ((0.1, 0.9, (62,)), (0.9, 1.0, (71,)), (2.1, 1.2, (64, 73))):
         for k in keys:
             ev += [{"t": t, "on": k, "vel": 90}, {"t": t + d, "off": k}]
-    return render({"patch": "init", "length": 5, "events": sorted(ev, key=lambda e: e["t"]), "params": {"master": -12, **params}})
+    return render({"patch": REFERENCE, "length": 5, "events": sorted(ev, key=lambda e: e["t"]), "params": {"master": -12, **params}})
 
 
 def main():

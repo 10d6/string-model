@@ -22,7 +22,7 @@ import glob
 import os
 import sys
 import numpy as np
-from evalkit import render, read
+from evalkit import REFERENCE, render, read
 
 NOTES = {"G3": 55, "A3": 57, "C4": 60, "E4": 64, "G4": 67, "A4": 69, "C5": 72, "E5": 76, "G5": 79, "A5": 81, "E6": 88, "A6": 93}
 
@@ -73,7 +73,7 @@ def iowa_main(args):
             json.dump(jobs, open(cache, "w"))
     err, rows = [], []
     for inst, dyn, n, st, r in jobs:
-        srs, y = render({"patch": "init", "length": 2.0,
+        srs, y = render({"patch": REFERENCE, "length": 2.0,
                          "params": {"instrument": inst_index.get(inst, 1), "artic": 4, "room.mix": 0, "string.select": st + 1, **over},
                          "events": [{"t": 0.05, "on": n, "vel": vel[dyn]}, {"t": 1.9, "off": n}]})
         sy = rates(srs, y)
@@ -114,7 +114,7 @@ def main():
     for name, n in NOTES.items():
         if name not in real:
             continue
-        sr, x = render({"patch": "init", "length": 2.0, "params": {"artic": 4},
+        sr, x = render({"patch": REFERENCE, "length": 2.0, "params": {"artic": 4},
                         "events": [{"t": 0.05, "on": n, "vel": 110}, {"t": 1.9, "off": n}]})
         s, r = rates(sr, x), np.nanmean(np.array(real[name]), 0)
         print(f"{name:4s} {s[0]:6.0f}/{r[0]:6.0f}     {s[1]:6.0f}/{r[1]:6.0f}     {s[2]:6.1f}/{r[2]:6.1f}")

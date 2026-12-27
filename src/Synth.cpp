@@ -177,7 +177,7 @@ struct StringModel : Synth {
     atPressure = b.add("bow.atPressure").name("Aftertouch → Pressure").range(0, 1).def(0.5).smoothing(0).group("Bow");
     contact = b.add("bow.contact").modulatable().name("Contact Point").range(-1, 1).def(0).smoothing(0).group("Bow").cc(74);
     bite = b.add("bow.bite").modulatable().name("Attack Bite").range(0, 1).def(0.3).smoothing(0).group("Bow");
-    legato = b.add("bow.legato").name("Legato Slurs").toggle().def(1).group("Bow");
+    legato = b.add("bow.legato").name("Legato Slurs").toggle().def(0).group("Bow");
     bowChange = b.add("bow.change").modulatable().name("Bow Change").range(0.008, 0.2).def(0.02).unit("s").smoothing(0).group("Bow");
     releaseMode = b.add("bow.release").name("Release").choices({"Auto (Key-Up Speed)", "Lift", "Stop on String", "Finger Off"}).def(0).group("Bow");
     noise = b.add("bow.noise").modulatable().name("Rosin Noise").range(0, 0.5).def(0.12).smoothing(0).group("Bow");
@@ -186,7 +186,7 @@ struct StringModel : Synth {
     rollTime = b.add("chord.roll").name("Chord Roll").range(0.02, 0.2).def(0.06).unit("s").smoothing(0).group("Bow");
     vibDepth = b.add("vib.depth").modulatable().name("Vibrato Depth").range(0, 60).def(26).unit("ct").smoothing(0).group("Left Hand");
     vibRate = b.add("vib.rate").modulatable().name("Vibrato Rate").range(3, 9).def(5.5).unit("Hz").smoothing(0).group("Left Hand");
-    vibDelay = b.add("vib.delay").modulatable().name("Vibrato Delay").range(0, 1).def(0.1).unit("s").smoothing(0).group("Left Hand");
+    vibDelay = b.add("vib.delay").modulatable().name("Vibrato Delay").range(0, 1).def(0.2).unit("s").smoothing(0).group("Left Hand");
     shiftTime = b.add("finger.shift").modulatable().name("Shift Time").range(0, 0.3).def(0.04).unit("s").smoothing(0).group("Left Hand");
     // Strings lowest to highest: violin G D A E, viola and cello C G D A,
     // bass E A D G (named by position: the instruments' names differ).
@@ -218,9 +218,9 @@ struct StringModel : Synth {
     micAngle = b.add("mic.angle").modulatable().name("Mic Angle").range(-180, 180).def(0).unit("°").group("Output");
     micElevation = b.add("mic.elevation").modulatable().name("Mic Elevation").range(-30, 90).def(30).unit("°").group("Output");
     // Phase 7b: the pair's distance (far field from 0.4 m until the near field, 7c).
-    micDistance = b.add("mic.distance").modulatable().name("Mic Distance").range(0.05, 10).log().def(1.5).unit("m").group("Output");
+    micDistance = b.add("mic.distance").modulatable().name("Mic Distance").range(0.05, 10).log().def(3).unit("m").group("Output");
     // A player habit (the Philharmonia recordings): bowed notes grow into their level.
-    attackSwell = b.add("bow.swell").modulatable().name("Attack Swell").range(0, 1).def(0.75).smoothing(0).group("Bow");
+    attackSwell = b.add("bow.swell").modulatable().name("Attack Swell").range(0, 1).def(0.22).smoothing(0).group("Bow");
     // A player habit: notes that would be open strings are stopped on the
     // string below, so they can take vibrato.
     avoidOpen = b.add("finger.avoidOpen").name("Avoid Open Strings").choices({"Off", "On"}).def(1).group("Left Hand");
@@ -229,7 +229,7 @@ struct StringModel : Synth {
     // The recorded onsets (cello): a real bow's catch and scratch at each stroke.
     bowCatch = b.add("bow.catch").modulatable().name("Bow Catch").range(0, 2).def(1).smoothing(0).group("Bow");
     // The held tone's bow noise (cello): the measured part the friction's own noise lacks.
-    bowNoise = b.add("bow.hairNoise").modulatable().name("Bow Noise").range(0, 2).def(1).smoothing(0).group("Bow");
+    bowNoise = b.add("bow.hairNoise").modulatable().name("Bow Noise").range(0, 2).def(0.2).smoothing(0).group("Bow");
     // Phase 9 (M5): who plays this voice (docs/MODEL.md "Players"). Player 1
     // is the reference player, today's sound; 2-8 are other players of the
     // same instrument, each with their own random choices and habits, a
@@ -243,13 +243,13 @@ struct StringModel : Synth {
     // How freely the strings ring after the bow lifts (docs/MODEL.md "Release").
     releaseRing = b.add("bow.releaseRing").modulatable().name("Release Ring").range(0, 100).def(100).unit("%").smoothing(0).group("Bow");
     // The held tone's slow life: bow and fingers drift (docs/MODEL.md "Tone wander").
-    wander = b.add("bow.wander").modulatable().name("Tone Wander").range(0, 100).def(50).unit("%").smoothing(0).group("Bow");
+    wander = b.add("bow.wander").modulatable().name("Tone Wander").range(0, 100).def(25).unit("%").smoothing(0).group("Bow");
     // Each finger's own slow pitch drift (docs/MODEL.md "Tone wander").
-    pitchWander = b.add("finger.wander").modulatable().name("Pitch Wander").range(0, 100).def(50).unit("%").smoothing(0).group("Left Hand");
+    pitchWander = b.add("finger.wander").modulatable().name("Pitch Wander").range(0, 100).def(6).unit("%").smoothing(0).group("Left Hand");
     // Each string's own colour, fitted per string (docs/MODEL.md "String colour").
     stringColour = b.add("body.stringColour").modulatable().name("String Colour").range(0, 100).def(100).unit("%").smoothing(0).group("Body");
     // Which recordings the violin's body is fitted to (docs/MODEL.md "Body fit").
-    bodyFit = b.add("body.fit").name("Body Fit").choices({"VSCO", "Good-sounds"}).def(0).group("Body");
+    bodyFit = b.add("body.fit").name("Body Fit").choices({"VSCO", "Good-sounds"}).def(1).group("Body");
     // Polyphony (docs/MODEL.md "Poly"): Solo is one player (slurs, double
     // stops, rolled chords); Poly gives each key its own player, up to kPoly.
     poly = b.add("chord.poly").name("Polyphony").choices({"Solo", "Poly"}).def(0).group("Bow");

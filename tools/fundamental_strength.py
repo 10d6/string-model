@@ -14,7 +14,7 @@ the low cut or the string choice.
 import argparse, glob, json, os, subprocess, sys, tempfile
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from evalkit import read, mtof, PHIL_PREFIX
+from evalkit import REFERENCE, read, mtof, PHIL_PREFIX
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--data", default=os.path.expanduser("~/data/phil/wav"))
@@ -43,7 +43,7 @@ def h1(sr, x, f0, t0):
 
 def synth(n):
     with tempfile.TemporaryDirectory() as t:
-        json.dump({"patch": "init", "length": 1.6, "params": dict({"room.mix": 0}, **extra),
+        json.dump({"patch": REFERENCE, "length": 1.6, "params": dict({"room.mix": 0}, **extra),
                    "events": [{"t": 0, "on": n, "vel": 80}, {"t": 1.3, "off": n}]}, open(t + "/s.json", "w"))
         subprocess.run([a.render, t + "/s.json", "--out", t + "/s.wav"], check=True, capture_output=True)
         sr, x = read(t + "/s.wav")
