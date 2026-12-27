@@ -182,12 +182,12 @@ class Performer {
       bowed_[s] = false;
       placeFinger(s, static_cast<float>(def_->strings[s].openNote));
       stopped_[s] = false;
-      offTime_[s] = 0.f;
-      fingerOffAt_[s] = 0.f;
+      offTime_[s] = 0.0;
+      fingerOffAt_[s] = 0.0;
       fFactor_[s] = 1.f;
-      pluckStart_[s] = -1.f;
+      pluckStart_[s] = -1.0;
       pluckNow_[s] = 0.f;
-      tapStart_[s] = -1.f;
+      tapStart_[s] = -1.0;
       tapNow_[s] = 0.f;
       tapPending_[s] = 0.f;
       touchQ_[s] = 0.f;
@@ -204,7 +204,7 @@ class Performer {
     vibPhase_ = 0.f;
     vibDrift_ = 0.f;
     noteAge_ = 0.f;
-    now_ = 0.f;
+    now_ = 0.0;
     accent_ = 0.f;
     rng_ = seed_;
     wrng_ = seed_ ^ 0x9e3779b9u;
@@ -217,7 +217,7 @@ class Performer {
     for (float& w : pcWeight_) w = 0.f;
     keyCenter_ = 1;
     meter_ = -1.f;
-    liftedAt_ = -1.f;
+    liftedAt_ = -1.0;
     for (float& a : openAllow_) a = 0.f;
     vibMeterK_ = 1.f;
     vibShapeK_ = 1.f;
@@ -239,14 +239,14 @@ class Performer {
     // separate strokes (sautille, spiccato, martele) it restarted the stroke,
     // a doubled attack, and its zero gap read as a very fast passage.
     for (int i = 0; i < nHeld_; ++i)
-      if (held_[i] == note && now_ - press_[i] < kDoubleOn) return;
+      if (held_[i] == note && since(press_[i]) < kDoubleOn) return;
     if (note >= 0 && note < 128) {
       scaleOff_[note] = exact ? pitch - static_cast<float>(note) : 0.f;
       exact_[note] = exact;
     }
     prime(c);
     // Sautillé follows the playing tempo: the time between key presses.
-    const float gap = now_ - lastOn_;
+    const float gap = since(lastOn_);
     lastOn_ = now_;
     if (gap > 0.04f && gap < 0.3f) noteGap_ += 0.5f * (gap - noteGap_);
     hearKey(static_cast<int>(std::lround(pitchOf(note))));
@@ -268,7 +268,7 @@ class Performer {
     stopping_ = false;
     damp_ = 0.f;
     endRing();
-    for (float& t : fingerOffAt_) t = 0.f;
+    for (double& t : fingerOffAt_) t = 0.0;
     muting_ = false;
     // Keys pressed together: a double stop or a rolled chord (a strum, plucked).
     if (nHeld_ >= 2 && tryChord(c)) return;
@@ -351,7 +351,7 @@ class Performer {
   // Per sample: bow kinematics and forces. Returns the bow velocity.
   float tickSample(const PerformerControls& c) {
     const float dt = 1.f / fs_;
-    now_ += dt;
+    now_ += 1.0 / static_cast<double>(fs_);
     // Bow velocity: approach dir * vbTarget at a limited acceleration. A
     // "stop" release brings the bow to rest on the string in ~40 ms, then
     // lifts it.
@@ -363,21 +363,21 @@ class Performer {
       // Once the bow has (nearly) stopped, it rests on the string as a damper
       // (over ~15 ms), then lifts after 150 ms.
       if (std::fabs(vb_) < 0.1f * std::max(vbT_, 0.05f)) damp_ = std::min(1.f, damp_ + dt / 0.015f);
-      if (std::fabs(vb_) < 1e-3f && now_ - stopStart_ > 0.15f) {
+      if (std::fabs(vb_) < 1e-3f && since(stopStart_) > 0.15f) {
         stopping_ = false;
         lift();
       }
     } else if (muting_) {
       // The hand damps a plucked string, then lets go after 200 ms.
       damp_ = std::min(1.f, damp_ + dt / 0.015f);
-      if (now_ - muteStart_ > 0.2f) muting_ = false;
+      if (since(muteStart_) > 0.2f) muting_ = false;
     } else if (damp_ > 0.f) {
       damp_ = std::max(0.f, damp_ - dt / 0.02f);
     }
     // Release Ring: once the bow's force has fallen (25 ms), the damping
     // grows over 30 ms; after kRingHold it lets go over 20 ms.
     if (ringing_) {
-      const float t = now_ - ringStart_;
+      const float t = since(ringStart_);
       if (t > kRingHold) ringing_ = false;
       else if (t > 0.025f) ringA_ = std::min(ringTarget_, ringA_ + ringTarget_ * dt / 0.03f);
     } else if (ringA_ > 0.f) {
@@ -390,7 +390,7 @@ class Performer {
     if (rounding_) {
       // Automatic reversal: half-cosine from the old speed to the new target
       // (the acceleration peaks at the zero crossing, as in tremolo).
-      const float u = (now_ - revStart_) / revT_;
+      const float u = since(revStart_) / revT_;
       if (u >= 1.f) rounding_ = false;
       else vb_ = revFrom_ + (dir_ * vbT_ - revFrom_) * 0.5f * (1.f - std::cos(3.14159265f * u));
     }
@@ -411,7 +411,7 @@ class Performer {
     }
     bowPos_ = std::clamp(bowPos_, 0.f, 1.f);
     // Rolled chords move onto the next pair of strings.
-    if (chordN_ >= 3 && rollIdx_ < chordN_ - 2 && now_ - rollStart_ >= c.rollTime * static_cast<float>(rollIdx_ + 1)) {
+    if (chordN_ >= 3 && rollIdx_ < chordN_ - 2 && since(rollStart_) >= c.rollTime * static_cast<float>(rollIdx_ + 1)) {
       ++rollIdx_;
       applyChordContact();
     }
@@ -483,12 +483,12 @@ class Performer {
     for (int s = 0; s < 4; ++s) {
       tapNow_[s] = 0.f;
       if (tapStart_[s] < 0.f) continue;
-      const float t = now_ - tapStart_[s];
+      const float t = since(tapStart_[s]);
       if (t < kTapDur) {
         const float x = std::sin(3.14159265f * t / kTapDur);
         tapNow_[s] = tapAmp_[s] * x * x;
       } else {
-        tapStart_[s] = -1.f;
+        tapStart_[s] = -1.0;
       }
     }
     // Plucks: the finger loads the string (force rises over 10-25 ms), then
@@ -496,7 +496,7 @@ class Performer {
     for (int s = 0; s < 4; ++s) {
       pluckNow_[s] = 0.f;
       if (pluckStart_[s] < 0.f || now_ < pluckStart_[s]) continue;
-      const float t = now_ - pluckStart_[s];
+      const float t = since(pluckStart_[s]);
       if (t < pluckRise_[s]) {
         const float x = std::sin(1.5707963f * t / pluckRise_[s]);
         pluckNow_[s] = pluckF_[s] * x * x;
@@ -504,7 +504,7 @@ class Performer {
         const float x = std::cos(1.5707963f * (t - pluckRise_[s]) / pluckRel_[s]);
         pluckNow_[s] = pluckF_[s] * x * x;
       } else {
-        pluckStart_[s] = -1.f;
+        pluckStart_[s] = -1.0;
       }
     }
     return vb_ * wanderSpeed_;
@@ -660,7 +660,7 @@ class Performer {
     if (!bowing_ && bowed != 0) bad |= kAuditBowedCount;
     if (bowing_ && bowed != (chordN_ >= 2 ? 2 : 1)) bad |= kAuditBowedCount;
     if (bowing_ && nHeld_ == 0 && !stopping_) bad |= kAuditBowWithoutKey, note = note_;
-    if (stopping_ && now_ - stopStart_ > kAuditStopMax) bad |= kAuditStopTooLong, note = note_;
+    if (stopping_ && since(stopStart_) > kAuditStopMax) bad |= kAuditStopTooLong, note = note_;
     auto held = [&](int n) {
       for (int i = 0; i < nHeld_; ++i)
         if (held_[i] == n) return true;
@@ -738,9 +738,9 @@ class Performer {
     // off" release lifts the playing finger too, soon after the bow).
     for (int s = 0; s < 4; ++s) {
       const bool due = fingerOffAt_[s] > 0.f && now_ >= fingerOffAt_[s] && !(bowed_[s] && bowing_);
-      if (due) fingerOffAt_[s] = 0.f;
+      if (due) fingerOffAt_[s] = 0.0;
       if (!stopped_[s] || (!due && (bowed_[s] || s == str_))) continue;
-      if (due || now_ - offTime_[s] >= c.fingerLift) {
+      if (due || since(offTime_[s]) >= c.fingerLift) {
         stopped_[s] = false;
         placeFinger(s, static_cast<float>(def_->strings[s].openNote));
       }
@@ -874,7 +874,7 @@ class Performer {
     int notes[4], n = 0;
     float vel = 0.f;
     for (int i = nHeld_ - 1; i >= 0 && n < 4; --i)
-      if (now_ - press_[i] <= c.chordWindow) {
+      if (since(press_[i]) <= c.chordWindow) {
         notes[n++] = held_[i];
         vel = std::max(vel, vel_[i]);
       }
@@ -1179,7 +1179,7 @@ class Performer {
       // A phrase starting on any beat after a rest (0.25 s+) starts down-bow;
       // one starting off the beat (a pickup) starts up-bow. Mid-phrase, other
       // notes alternate.
-      const float rest = now_ - liftedAt_;
+      const float rest = since(liftedAt_);
       const bool down = meter_ >= 0.7f || (meter_ >= 0.5f && rest > 0.25f);
       const bool up = meter_ <= 0.25f && rest > 0.25f;
       if (meter_ >= 0.f && c.metric > 0.05f && (down || up)) {
@@ -1503,7 +1503,7 @@ class Performer {
   // Each pluck varies a little (KB §11.2: the same pluck every time sounds
   // mechanical): force, rise, release and the pluck point [T].
   void startPluck(int s, float vel, float delay) {
-    pluckStart_[s] = now_ + delay;
+    pluckStart_[s] = now_ + static_cast<double>(delay);
     pluckF_[s] = (0.6f + 3.0f * std::pow(vel, 1.3f)) * (1.f + 0.1f * bipolar());
     pluckRise_[s] = 0.012f + 0.006f * (1.f + bipolar());
     // The release is a ramp: one as long as the period would cancel the
@@ -1643,9 +1643,9 @@ class Performer {
     // (bell-shaped over the slide and the landing), on the same level law as
     // the swell; short shifts barely [T].
     if (kSlideDipDb > 0.f && art_ == kArco && slideFrom_ >= 0.f && now_ >= slideFrom_ && now_ < slideTo_ + kSlideDipTail) {
-      const float len = slideTo_ + kSlideDipTail - slideFrom_;
-      const float x = (now_ - slideFrom_) / len;
-      const float dip = kSlideDipDb * std::min(1.f, (slideTo_ - slideFrom_) / 0.15f) * std::sin(3.14159265f * x);
+      const float len = static_cast<float>(slideTo_ - slideFrom_) + kSlideDipTail;
+      const float x = since(slideFrom_) / len;
+      const float dip = kSlideDipDb * std::min(1.f, static_cast<float>(slideTo_ - slideFrom_) / 0.15f) * std::sin(3.14159265f * x);
       vb *= std::exp(-kSwellSpeed * dip / 7.7f);
       beta *= std::exp((1.f - kSwellSpeed) * dip / 7.7f);
       swellNow += dip;
@@ -1818,16 +1818,17 @@ class Performer {
   const Bridge* bridge_ = nullptr;
   float fs_ = 48000.f;
   int held_[kMaxHeld]{};
-  float vel_[kMaxHeld]{}, press_[kMaxHeld]{};
+  float vel_[kMaxHeld]{};
+  double press_[kMaxHeld]{};
   int nHeld_ = 0, note_ = -1, str_ = 2;
   int chordN_ = 0, chordStr_[4]{}, chordNote_[4]{}, rollIdx_ = 0;
-  float rollStart_ = 0.f;
+  double rollStart_ = 0.0;
   float vel_now_ = 0.7f;
   float dynIn_ = 0.55f, pressureIn_ = 0.f, contactIn_ = 0.f, pontIn_ = 1.f, tiltIn_ = 0.5f;  // smoothed controls
   float bright_ = 0.f;  // brightness drive, octaves of force re mf
   bool primed_ = false;
   bool bowing_ = false, changing_ = false, rounding_ = false;
-  float revFrom_ = 0.f, revStart_ = 0.f, revT_ = 0.06f, strokeForce_ = 1.f, turnAt_ = 0.03f;
+  float revFrom_ = 0.f, revT_ = 0.06f, strokeForce_ = 1.f, turnAt_ = 0.03f;
   float vb_ = 0.f, dir_ = -1.f, bowPos_ = 0.15f;
   float vbT_ = 0.2f, betaT_ = 0.08f, fT_ = 0.4f, dyn_ = 0.5f;
   float levelRatio_ = 2.5f;  // v_b / beta before the swell (computeTargets)
@@ -1891,19 +1892,19 @@ class Performer {
   float landRate_ = 0.01f, liftRate_ = 0.01f, accentDecay_ = 0.999f;
   float startLift_ = 0.f, startLiftDecay_ = 0.999f;
   float tapHalf_[4]{};  // a finger landing half-way through a slide (gliding in)
-  float slideFrom_ = -1.f, slideTo_ = -1.f;  // the latest shift's slide: start and arrival (now_ clock)
+  double slideFrom_ = -1.0, slideTo_ = -1.0;  // the latest shift's slide: start and arrival (now_ clock)
   // The vibrato through a shift (KB §11.2): the hand that slides can't also
   // vibrate. It stops as the slide starts (kVibStopT), and comes back after
   // arrival: kVibAfterShift later, ramping in over kVibRampShift [T, from the
   // KB's onset 100-300 ms and ramp 150-400 ms for a new note].
   float vibAfterShift() const {
     if (!kVibStopsInShift || slideFrom_ < 0.f || now_ < slideFrom_) return 1.f;
-    if (now_ < slideTo_) return std::max(0.f, 1.f - (now_ - slideFrom_) / kVibStopT);
-    const float g = std::clamp((now_ - slideTo_ - kVibAfterShift) / kVibRampShift, 0.f, 1.f);
-    const float gone = std::max(0.f, 1.f - (slideTo_ - slideFrom_) / kVibStopT);  // a quick shift barely stopped it
+    if (now_ < slideTo_) return std::max(0.f, 1.f - since(slideFrom_) / kVibStopT);
+    const float g = std::clamp((since(slideTo_) - kVibAfterShift) / kVibRampShift, 0.f, 1.f);
+    const float gone = std::max(0.f, 1.f - static_cast<float>(slideTo_ - slideFrom_) / kVibStopT);  // a quick shift barely stopped it
     return gone + (1.f - gone) * g * g * (3.f - 2.f * g);
   }  // the attack's extra force (InstrumentDef::attackLift)
-  float force_[4]{}, fFactor_[4]{1, 1, 1, 1}, offTime_[4]{}, fingerOffAt_[4]{};
+  float force_[4]{}, fFactor_[4]{1, 1, 1, 1};
   float pUnscale_ = 1.f;           // 2^(-1.5 Pressure): the force without Pressure, re with it
   float pShare_[4]{1, 1, 1, 1};    // per string: its force at Pressure 0 re now (1: no Pressure)
   // Force cap per string: forceMax in low positions, scaled up high like the
@@ -1916,16 +1917,15 @@ class Performer {
   static constexpr float kRingMax = 30.f;   // 1/s at 0%: about 260 dB/s more [T]
   bool ringing_ = false;
   bool ringMask_[4] = {false, false, false, false};
-  float ringStart_ = 0.f, ringTarget_ = 0.f, ringA_ = 0.f;
-  float stopStart_ = 0.f, damp_ = 0.f, muteStart_ = 0.f;
+  float ringTarget_ = 0.f, ringA_ = 0.f, damp_ = 0.f;
   int art_ = kArco;
-  float lastOn_ = -1.f, noteGap_ = 0.1f, vibShapeK_ = 1.f, vibReg_ = 1.f, vibFast_ = 0.f, keyAge_ = 0.f;
+  float noteGap_ = 0.1f, vibShapeK_ = 1.f, vibReg_ = 1.f, vibFast_ = 0.f, keyAge_ = 0.f;
   float pcWeight_[12]{};
   int keyCenter_ = 1;  // D major until notes say otherwise
-  float meter_ = -1.f, gapRaw_ = 1.f, liftedAt_ = -1.f, vibMeterK_ = 1.f;
+  float meter_ = -1.f, gapRaw_ = 1.f, vibMeterK_ = 1.f;
   float openAllow_[4]{};  // 0..1: the bow-flattening allowance on each open string
   float templateForce_ = -1.f, tremPhase_ = 0.f, tremRateJit_ = 1.f, tremForceJit_ = 1.f;
-  float pluckStart_[4]{-1.f, -1.f, -1.f, -1.f}, pluckF_[4]{}, pluckRise_[4]{}, pluckRel_[4]{}, pluckDir_[4]{1, 1, 1, 1};
+  float pluckF_[4]{}, pluckRise_[4]{}, pluckRel_[4]{}, pluckDir_[4]{1, 1, 1, 1};
   float pluckCos_[4]{1, 1, 1, 1}, pluckSin_[4]{};
   float pluckNow_[4]{}, pluckBeta_ = 0.2f;
   float touchQ_[4]{};
@@ -1941,11 +1941,19 @@ class Performer {
   // lands or lifts via -> to (dropT_). A plain finger change has via = from.
   float fingerFrom_[4]{}, fingerVia_[4]{}, fingerTo_[4]{}, shiftT_[4]{1, 1, 1, 1}, shiftDur_[4]{0.03f, 0.03f, 0.03f, 0.03f};
   float dropT_[4]{1, 1, 1, 1}, dropDur_[4]{0.0025f, 0.0025f, 0.0025f, 0.0025f};
-  float tapStart_[4]{-1.f, -1.f, -1.f, -1.f}, tapAmp_[4]{}, tapNow_[4]{}, tapPending_[4]{};
+  float tapAmp_[4]{}, tapNow_[4]{}, tapPending_[4]{};
   float hand_ = 2.f;  // the first finger's place, semitones above the open string (2: first position)
   float vibDrift_ = 0.f;  // the vibrato centre's drift, cents
   static constexpr float kVibDriftTau = 0.25f, kVibDriftCents = 2.5f;
-  float noteAge_ = 0.f, now_ = 0.f, vibPhase_ = 0.f, vibCents_ = 0.f, vibRateNow_ = 5.5f, vibRateJit_ = 1.f,
+  // The performer's clock, s since the last reset, and the moments kept on it.
+  // Doubles: a float stops counting samples at 512 s (1/48000 is under half
+  // its last bit there), which left every pluck at its first sample, silent,
+  // once the synth had been open for 8 minutes. Take times elapsed with since().
+  double now_ = 0.0;
+  double lastOn_ = -1.0, liftedAt_ = -1.0, revStart_ = 0.0, ringStart_ = 0.0, stopStart_ = 0.0, muteStart_ = 0.0;
+  double offTime_[4]{}, fingerOffAt_[4]{}, pluckStart_[4]{-1.0, -1.0, -1.0, -1.0}, tapStart_[4]{-1.0, -1.0, -1.0, -1.0};
+  float since(double t) const { return static_cast<float>(now_ - t); }
+  float noteAge_ = 0.f, vibPhase_ = 0.f, vibCents_ = 0.f, vibRateNow_ = 5.5f, vibRateJit_ = 1.f,
         vibDepthJit_ = 1.f;
   uint32_t rng_ = 1;
   // Tone Wander's state: unit-variance drifts, scaled when used.

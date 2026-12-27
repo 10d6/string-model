@@ -834,9 +834,9 @@ struct StringModel : Synth {
     if (stray >= 0) bad |= kCheckStray, note = stray;
     if (repressed_ >= 0) bad |= kCheckRepress, note = repressed_;
     const int shown = ctx.activeVoices();
-    extraVoices_ = shown > sounding_.voices() + mutedKeys() ? extraVoices_ + frames : 0;
+    extraVoices_ = shown > sounding_.voices() + mutedKeys() ? std::min(extraVoices_ + frames, 1 << 30) : 0;
     if (extraVoices_ > static_cast<int>(kExtraVoicesFor * sr_)) bad |= kCheckExtraVoices;
-    sinceReport_ += frames;
+    sinceReport_ = std::min(sinceReport_ + frames, 1 << 30);
     // Each new finding into the kit's report (the repress was logged where it
     // happened, in processEvents). value: keys down, or voices shown.
     for (int i = 0; i < kFindRepress; ++i)
@@ -928,7 +928,7 @@ struct StringModel : Synth {
         slot_[0].oldOn = old_ >= 0;
       }
     }
-    bendStill_ += io.frames;
+    bendStill_ = std::min(bendStill_ + io.frames, 1 << 30);
     if (bendStill_ > static_cast<int>(kBendMemory * sr_)) bendLo_ = bendHi_ = bendLast_;
     noteModulation(ctx);
     const int lead = leadNote();
@@ -1741,7 +1741,7 @@ struct StringModel : Synth {
       if (st.fade < 0 && st.below >= static_cast<int>(kDecayedFor * sr_)) st.fade = 0;
 #endif
       st.peak = 0.f;
-      st.quiet = quiet ? st.quiet + frames : 0;
+      st.quiet = quiet ? std::min(st.quiet + frames, 1 << 30) : 0;
 #ifndef SM_NO_SLEEP
       if (st.quiet >= static_cast<int>(kSleepAfter * sr_)) st.asleep = true;
 #endif
@@ -1761,7 +1761,7 @@ struct StringModel : Synth {
     bool all = true;
     for (const Slot& st : slot_) all = all && st.asleep && !st.oldOn && st.radTail == 0;
     const bool quiet = all && peak < kSleepLevel && keys_.downCount() == 0 && sounding_.voices() == 0 && old_ < 0 && cut_ < 0 && queued_ == 0;
-    quiet_ = quiet ? quiet_ + io.frames : 0;
+    quiet_ = quiet ? std::min(quiet_ + io.frames, 1 << 30) : 0;
 #ifndef SM_NO_SLEEP
     if (quiet_ >= static_cast<int>(kSleepAfter * sr_)) asleep_ = true;
 #endif
@@ -1914,7 +1914,7 @@ struct StringModel : Synth {
     for (int i = 0; i < io.frames; ++i) peak = std::max(peak, std::max(std::fabs(io.left[i]), std::fabs(io.right[i])));
     const bool quiet = peak < kSleepLevel && keys_.downCount() == 0 && sounding_.voices() == 0 && old_ < 0 && cut_ < 0 && queued_ == 0 &&
                        !body_[cur_].inst.performer().bowing();
-    quiet_ = quiet ? quiet_ + io.frames : 0;
+    quiet_ = quiet ? std::min(quiet_ + io.frames, 1 << 30) : 0;
 #ifndef SM_NO_SLEEP
     if (quiet_ >= static_cast<int>(kSleepAfter * sr_)) asleep_ = true;
 #endif
