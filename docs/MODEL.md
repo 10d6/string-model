@@ -110,6 +110,18 @@ voice on their channel (§4).
   `multis/octaves.json` (violin over a cello an octave down), both in the
   shared room, and the String Trio. Their voices are in Poly, Poly Load Light (the
   owner's choice); CI stresses them so and in Solo with slurs, on the strict build.
+- **Voiced Trio** (`multis/voiced-trio.json`) shares a chord out by note, not by
+  key range (the kit's *By note* zones, API.md §5b): the cello the lowest note (up to
+  B3), the violin the highest (from C4), the viola the rest (the cello takes the rest below
+  the viola's C3). A moved note is a new stroke in the voice that gets it, or a slur in
+  Solo with Legato Slurs. Chord wait 20 ms: without it a chord played by hand starts
+  bows on notes that then move. The viola needs Poly to hold several notes.
+  - **Pedal:** the synth ignores sustain, but the kit keeps a highest or lowest
+    zone's note until the pedal lifts, so with it down the cello and violin hold on and
+    the viola doesn't (SYNTHKIT-PROPOSALS S16). Where the pedal does hold keys,
+    for the arpeggiator, a note that moved to another voice is let go
+    (`MidiEvent::moved`, `processEvents`).
+  - Checked by `tools/voices_check.py` (CI).
 - **Tape Violins** (`multis/tape-violins.json`; its sound is in the multi): a
   tape-replay keyboard's three violins in unison, made with the mod matrix. Players 1–3
   on the same keys, each in Poly (Light), a cello below G3. Per note, a shape on Voice

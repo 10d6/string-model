@@ -68,6 +68,8 @@ jobs:
         run: /usr/bin/python3 tools/scale_check.py build/stringmodel_render
       - name: The instrument's EQ is its curve on every output (tools/eq_check.py)
         run: /usr/bin/python3 tools/eq_check.py build/stringmodel_render
+      - name: A multi's zones by note reach the right voices (tools/voices_check.py)
+        run: /usr/bin/python3 tools/voices_check.py build/stringmodel_render
       - name: Key handling, random playing (all keys up -> the bow lifts; one key -> one note; single and doubled MIDI input; violin, cello, viola and bass)
         run: |
           ./build/performer_fuzz 5 && ./build/performer_fuzz 5 doubled
@@ -101,6 +103,10 @@ jobs:
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 20 --tail 5 --mode overlap
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 10 --tail 8 --multi multis/duo.json room.mix=0
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 10 --tail 8 --mode overlap --multi multis/trio.json room.mix=0
+          # Zones by note (highest, lowest, rest), as shipped and in Solo with slurs.
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 15 --tail 8 --mode overlap --multi multis/voiced-trio.json room.mix=0
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 10 --tail 8 --mode overlap --multi multis/voiced-trio.json room.mix=0 bow.legato=1 chord.poly=0
+          python3 synthkit/tools/stress.py build-strict/stringmodel_render 8 --tail 8 --mode overlap --multi multis/voiced-trio.json room.mix=0 arp.on=1 arp.gate=130
           # A late Player (docs/MODEL.md "Players"): notes wait up to 50 ms in the queue.
           python3 synthkit/tools/stress.py build-strict/stringmodel_render 30 --tail 5 --mode overlap player.number=3 player.timing=50 --patch "$PWD/tests/patches/reference.json"
           # The kit's counter-voice (sk.counter, API.md §4 "Counter"): each key plays a line

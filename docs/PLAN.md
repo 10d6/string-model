@@ -263,7 +263,8 @@ fourths (`stayReach`) and the dynamics law's soft end were.
 The kit work String Model asked for is in
 [SYNTHKIT-PROPOSALS.md](SYNTHKIT-PROPOSALS.md); still open there: S8 (the
 page's lit keys after a stuck note, cosmetic), S12 (the shared bus's
-defaults in API.md, a doc) and S15 (what a synth can learn about the scale).
+defaults in API.md, a doc) S15 (what a synth can learn about the scale)
+and S16 (the pedal in zones by note).
 
 ## How each change is checked
 

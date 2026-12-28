@@ -476,6 +476,14 @@ struct StringModel : Synth {
       }
     for (auto& e : ctx.in()) {
       if (e.isNoteOn() || e.isNoteOff()) {
+        // A multi's zone by note (highest, lowest) gave this note to another key
+        // or voice after its key went up, with the pedal holding it for the
+        // arpeggiator (below): it goes now (API.md §5b, MidiEvent::moved).
+        if (e.isNoteOff() && e.moved && pedalled_[e.note & 127]) {
+          pedalled_[e.note & 127] = false;
+          ctx.out(e);
+          continue;
+        }
         const double t = static_cast<double>(clock_ + e.sample) / sr_;
         int replaced = -1;
         const auto route = e.isNoteOn() ? keys_.press(e.note, e.channel, t, keyswitchesOn && e.keyswitch, &replaced) : keys_.release(e.note, e.channel);
@@ -525,8 +533,8 @@ struct StringModel : Synth {
           ctx.out(e);
           if (waiting && arpType_ == 1) ctx.out(off);
           keyArp_[n] = static_cast<uint8_t>(arpType_);
-        } else if (pedal_ && arpType_ != 0 && keyArp_[n] == arpType_) {
-          pedalled_[n] = true;  // the pedal holds it (below)
+        } else if (pedal_ && !e.moved && arpType_ != 0 && keyArp_[n] == arpType_) {
+          pedalled_[n] = true;  // the pedal holds it (below), unless it moved to another key
           pedalOff_[n] = e;
         } else {
           ctx.out(e);

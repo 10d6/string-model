@@ -1,0 +1,67 @@
+{
+  "format": "sk.multi",
+  "version": 1,
+  "synth": "string-model",
+  "name": "Voiced Trio",
+  "parts": [
+    {
+      "preset": "cello",
+      "params": {
+        "chord.poly": 1,
+        "chord.polyLoad": 1
+      }
+    },
+    {
+      "preset": "viola",
+      "params": {
+        "chord.poly": 1,
+        "chord.polyLoad": 1
+      }
+    },
+    {
+      "preset": "init",
+      "params": {
+        "chord.poly": 1,
+        "chord.polyLoad": 1
+      }
+    }
+  ],
+  "zones": [
+    {
+      "part": 0,
+      "key": [
+        36,
+        59
+      ],
+      "notes": "lowest"
+    },
+    {
+      "part": 0,
+      "key": [
+        36,
+        47
+      ],
+      "notes": "rest"
+    },
+    {
+      "part": 1,
+      "key": [
+        48,
+        96
+      ],
+      "notes": "rest"
+    },
+    {
+      "part": 2,
+      "key": [
+        60,
+        103
+      ],
+      "notes": "highest"
+    }
+  ],
+  "chordWait": 20,
+  "bus": {
+    "on": true
+  }
+}
