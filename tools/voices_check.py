@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A multi's zones by note (highest, lowest, rest; docs/MODEL.md "Voices"):
 the Voiced Trio's cello, viola and violin each play the notes that are theirs, a
-moved note ends in the voice it left, and with the sustain pedal holding an
+moved note ends in the voice it left, the sustain pedal holds no note, and when it holds an
 arpeggio a moved note leaves the arpeggio too. Each voice alone, the others
 muted. Exit 1 on a failure (CI).
 python3 tools/voices_check.py [build/stringmodel_render]"""
@@ -74,6 +74,11 @@ def main():
         expect(f"{mode}: violin", v["violin"], 0.6, 1.5, [64], [70])
         expect(f"{mode}: violin, the new top note only", v["violin"], 2.2, 2.9, [70], [64])
         expect(f"{mode}: violin, back", v["violin"], 3.7, 4.4, [64], [70])
+    # The instrument has no sustain pedal: every voice stops with its keys.
+    v = voices([{"t": 0.05, "cc": 64, "value": 127}] + keys([41, 57, 64], 0.1, 1.6), 4)
+    for name, note in (("cello", 41), ("viola", 57), ("violin", 64)):
+        expect(f"pedal down: {name}", v[name], 0.6, 1.5, [note])
+        expect(f"pedal down, keys up: {name} stops", v[name], 2.8, 3.8, [], [note])
     # The pedal holds an arpeggio's keys, but not one that moved to another
     # voice: with its key still down, or let go before.
     arp = {"arp.on": 1, "arp.rate": 9, "arp.gate": 60}

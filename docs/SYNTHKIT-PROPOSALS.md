@@ -6,10 +6,10 @@ synthkit PR (API.md updated with the code, as always). Afterwards String
 Model moves its submodule in its own PR (String Model's Phase 9, the
 multis, is in its `docs/HISTORY.md`).
 
-Most of it is done; the sections below are kept as the record of what was
-asked and why. **Open: S8, S12, S15 and S16.**
+All of it is done; the sections below are kept as the record of what was
+asked and why.
 
-## Status (checked against synthkit ed690ad, December 2026)
+## Status (checked against synthkit c19fd70, December 2026)
 
 | | | |
 |---|---|---|
@@ -20,15 +20,15 @@ asked and why. **Open: S8, S12, S15 and S16.**
 | S5 the synth's findings | done | #52; String Model logs its key check from M1 |
 | S2 part index | dropped | the owner's call: String Model's Player parameter is set by hand (M5) |
 | S7 idle parts | not needed | String Model does it itself (M2) |
-| S8 lit keys | open | cosmetic |
+| S8 lit keys | done | synthkit #43; its browser test checks it since #93 |
 | S9 non-ASCII text in `synth.json` | done | synthkit #53 (UTF-8 as written) |
 | S10 `dsp::Reverb::prepare` cost in a multi | done | #53: the spaces built once per process; `wa::Convolver::shareImpulse`. String Model's copy workaround is gone |
 | S11 widget `ctx.onMessage` options | done | #53 |
-| S12 the bus's defaults in API.md | open (doc) | API.md §5b still lists `BusSettings` without defaults |
+| S12 the bus's defaults in API.md | done | synthkit #93. (A saved multi leaves out the whole bus when all of it is at its defaults, not field by field.) `sendDb` in `BusInfo` not added: not needed |
 | S13 the browser test's first chord | done | synthkit #57: the test allows 1.5 s |
 | S14 the sequencer's Latch turned off | done | synthkit #85 |
-| S15 the scale, as a synth sees it | open | String Model works around it (`kProbeTag`, `bendCurve`) |
-| S16 the pedal in zones by note | open | the outer voices hold on, the middle one doesn't |
+| S15 the scale, as a synth sees it | done | synthkit #95: `ctx.retuned()`, `ctx.scalePitch()`, `VoiceContext::bendOffset()`. Two locked keys could be told apart already (a note-off comes between; in a multi the router puts one before a re-press too, so a part sees neither as a fault): documented in #93. String Model's workarounds are gone |
+| S16 the pedal in zones by note | done | synthkit #94: `"sustainPedal": false`; String Model sets it |
 
 ## Background: String Model
 

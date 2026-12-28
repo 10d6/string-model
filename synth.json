@@ -39,6 +39,7 @@
     "standardLfos": 3,
     "shapes": 2,
     "arp": true,
-    "multi": true
+    "multi": true,
+    "sustainPedal": false
   }
 }

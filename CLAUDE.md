@@ -219,8 +219,7 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   only if `main()` has its `RUN(...)` line.
 - Keyswitches are the kit's (`synth.json` `keyswitches`, API.md §4): check
   `e.keyswitch`, never the note number (the voice strip's Transpose and Scale
-  move other keys before `processEvents`). Two keys a locked scale puts on one
-  note look like a re-press: the page's widget leaves those out.
+  move other keys before `processEvents`).
 - **Phase 9 (multis)** is done (docs/HISTORY.md "Phase 9" has the measured
   costs: each part is a whole instrument, so idle parts sleep). The factory
   multis are Duo, Octaves, String Trio, Voiced Trio and Tape Violins (docs/MODEL.md "Voices").
