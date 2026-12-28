@@ -1,0 +1,100 @@
+{
+ "patch": "tests/patches/reference.json",
+ "params": {
+  "instrument": 1,
+  "chord.poly": 1,
+  "string.rate": 1,
+  "string.sympathy": 0,
+  "room.mix": 0
+ },
+ "length": 10,
+ "events": [
+  {
+   "t": 0.1,
+   "on": 36,
+   "vel": 85
+  },
+  {
+   "t": 0.1,
+   "on": 48,
+   "vel": 85
+  },
+  {
+   "t": 0.1,
+   "on": 55,
+   "vel": 85
+  },
+  {
+   "t": 0.1,
+   "on": 64,
+   "vel": 85
+  },
+  {
+   "t": 2.5,
+   "off": 36
+  },
+  {
+   "t": 2.5,
+   "off": 48
+  },
+  {
+   "t": 2.5,
+   "off": 55
+  },
+  {
+   "t": 2.5,
+   "off": 64
+  },
+  {
+   "t": 2.8,
+   "on": 38,
+   "vel": 85
+  },
+  {
+   "t": 2.8,
+   "on": 50,
+   "vel": 85
+  },
+  {
+   "t": 2.8,
+   "on": 57,
+   "vel": 85
+  },
+  {
+   "t": 2.8,
+   "on": 65,
+   "vel": 85
+  },
+  {
+   "t": 5.2,
+   "off": 38
+  },
+  {
+   "t": 5.2,
+   "off": 50
+  },
+  {
+   "t": 5.2,
+   "off": 57
+  },
+  {
+   "t": 5.2,
+   "off": 65
+  }
+ ],
+ "expect": {
+  "soundBy": 0.3,
+  "peakBelow": 0,
+  "levelAt": [
+   {
+    "t": 1.5,
+    "above": -35
+   },
+   {
+    "t": 4.5,
+    "above": -35
+   }
+  ]
+ },
+ "note": "String Rate Half and Sympathetic Ringing off, four cello players."
+}

@@ -135,6 +135,7 @@ struct StringModel : Synth {
   Param releaseRing, wander, pitchWander, stringColour, bodyFit;
   Param poly;
   Param polyLoad;
+  Param stringRate, sympathy;
   Param pontStyle;
   Param tilt;
   Param keyLevel, seqLevel, seqKeyOn;  // the sequencer's levels, and whether its keys sound (hear())
@@ -284,6 +285,10 @@ struct StringModel : Synth {
       *gains[k] = b.add(id + ".gain").modulatable().name(name + " Gain").range(-18, 18).def(0).unit("dB").smoothing(0).group("EQ");
       *qs[k] = b.add(id + ".q").modulatable().name(name + " Q").range(0.3, 12).log().def(0.7).smoothing(0).group("EQ");
     }
+    // Lighter strings (docs/MODEL.md "Lighter strings"): the strings at the
+    // host's rate instead of twice it, and no sympathetic ringing.
+    stringRate = b.add("string.rate").name("String Rate").choices({"Full", "Half"}).def(0).group("Instrument");
+    sympathy = b.add("string.sympathy").name("Sympathetic Ringing").toggle().def(1).group("Instrument");
   }
 
   // The key check (checkKeys): the engine tells the page when a rule about
@@ -352,6 +357,7 @@ struct StringModel : Synth {
     for (int k = 0; k < sm::kInstrumentCount; ++k) {
       Body& b = body_[k];
       const sm::InstrumentDef& d = sm::instrumentDef(k);
+      b.inst.forgetRate();
       b.inst.prepare(sr_, d);
       b.rad = preparedRadiation(k, sr_);
       // The CC0 library-mic responses (bridge force -> recording): the solo
@@ -380,6 +386,7 @@ struct StringModel : Synth {
       prepRadAlt_[k] = body_[k].hasAlt ? &preparedRadiation(k, sr_, 1) : nullptr;
     }
     for (auto& x : extra_) {
+      x.inst.forgetRate();
       for (int k = 0; k < sm::kInstrumentCount; ++k) {
         x.inst.prepare(sr_, sm::instrumentDef(k));
         x.rad = *prepRad_[k];
@@ -919,7 +926,15 @@ struct StringModel : Synth {
     // does); the players' strings ring on. Poly's loop runs while Poly is on
     // or an extra player still sounds, so Solo runs exactly as before.
     polyLight_ = ctx.choice(polyLoad) == 1;
-    for (auto& x : extra_) x.inst.setSympathy(!polyLight_);
+    const bool half = ctx.choice(stringRate) == 1, ring = ctx.on(sympathy);
+    for (Body& b : body_) {
+      b.inst.setHalfRate(half);
+      b.inst.setSympathy(ring);
+    }
+    for (auto& x : extra_) {
+      x.inst.setHalfRate(half);
+      x.inst.setSympathy(ring && !polyLight_);
+    }
     const bool wantPoly = ctx.choice(poly) == 1;
     if (wantPoly != polyOn_) {
       polyOn_ = wantPoly;

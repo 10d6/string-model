@@ -46,7 +46,8 @@ int main(int argc, char** argv) {
       st.z0 *= static_cast<float>(std::atof(e));
       st.zr *= static_cast<float>(std::atof(e));
     }
-  Instrument inst; inst.prepare(sr, def);
+  Instrument inst; inst.setHalfRate(std::getenv("LAB_HALF") && std::atoi(std::getenv("LAB_HALF")));  // String Rate Half
+  inst.prepare(sr, def);
   PerformerControls pc; InstrumentControls ic;
   const char* mode = argc > 1 ? argv[1] : "detache";
   if (const char* e = std::getenv("LAB_FRICTION")) ic.friction = static_cast<FrictionModel>(std::atoi(e));  // 0 thermal, 1 classic, 2 enhanced

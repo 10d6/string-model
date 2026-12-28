@@ -200,6 +200,11 @@ struct InstrumentDef {
   // mf (Instrument, "Force-dependent brightness"), fitted to the violin's
   // VSCO p/f takes [T]; the other instruments keep it unless measured.
   float tiltDb = 5.f;
+  // String Rate Half (docs/MODEL.md "Lighter strings"): what the bow's slips
+  // lose in the treble when the strings run at the host's rate, given back
+  // outside the loop: a high shelf (Q 0.5), bowed notes only [fitted: half
+  // against full rate, third octaves 2.8-18 kHz]. 0 dB: none.
+  float halfTrebleHz = 12000.f, halfTrebleDb = 3.8f;
   // Ponticello Style's ordinario kind (Performer::pontForceOct): the share of the
   // players' line's force rise toward the bridge, per string (lowest first). The
   // line keeps the cello's strings in Helmholtz motion near the bridge (its

@@ -1703,3 +1703,35 @@ left high). Mean ratings, today / old / candidate:
 - So the robot's finding (the model's attacks too easy from rest) doesn't show in played notes, where the
   performer's attack and the recorded onsets shape the start. One listener and ten trials, most of the
   violin's loud.
+
+## String Rate: half against full
+
+(2026-12-28; MODEL.md "Lighter strings".) Notes of 1.2 s, every 3 semitones over
+each instrument's range at velocity 40, 80 and 115, room and vibrato off, as shipped;
+half against full, note by note over 0.7 s of the held tone. "Chaos" is full against
+full at one velocity step more: what a hair's difference in the playing does.
+
+| | level, 90% within | most | chaos, 90% / most |
+|---|---:|---:|---:|
+| Violin to B5 | 0.2 dB | 0.6 | 0.2 / 0.2 |
+| Violin from C6 | 4.4 | 6.8 | 0.3 / 0.7 |
+| Viola to D#5 | 0.1 | 0.1 | 0.1 / 0.2 |
+| Viola from E5 | 0.4 | 1.1 | 0.2 / 0.4 |
+| Cello | 0.6 | 0.9 | 0.4 / 1.6 |
+| Double bass | 0.2 | 0.3 | 0.2 / 0.3 |
+
+The violin's largest differences are from about A#6 up, where the full rate's own notes are
+often irregular at mf and louder (no steady pitch to measure).
+
+Spectrum, median over notes, third octaves 2.8-18 kHz: arco within 0.5 dB (bass 0.7),
+pizzicato within 0.7, spiccato within 1.2 (the cello's top band -1.9). Before the
+remedies: arco -4.3, pizzicato -11, spiccato -6.2.
+
+Open strings (`open_strings.py` with `string.rate` 1): within 2 cents of full, except the
+violin's E, 3-4 flatter at mf and f, and the viola's C at 0.85, where full is itself 23 flat (half 13).
+Harmonics (`harmonics_tuning.py`): within 3 cents of full on the violin, viola and cello (the cello's B6,
+which doesn't speak at full rate, aside), the fundamental below them a few dB less far down.
+
+Fast random playing (notes, bends, 44.1 and 48 kHz; at the bridge, over the fingerboard,
+plucked, harmonics, and up to an octave and a half past the top): the loudest 50 ms never more than
+0.4 dB above full's, and every passage falls silent as at full.

@@ -252,6 +252,8 @@ inline const InstrumentDef& cello() {
     // 13, the D 11 vs 10, the A 11 vs 9). Its narrow windows are the
     // model's limit (MODEL.md "The cello").
     c.vbPPScale[0] = c.vbPPScale[1] = 2.f;
+    c.halfTrebleHz = 6750.f;  // String Rate Half: half against full, third octaves
+    c.halfTrebleDb = 1.4f;
     c.limitBeta = true;
     const float floorA[4] = {0.04f, 0.05f, 0.05f, 0.065f}, floorB[4] = {0.2f, 0.1f, 0.12f, 0.1f};
     const float ceil[4] = {0.09f, 0.13f, 0.15f, 0.15f};

@@ -27,8 +27,8 @@
     }
   },
   "links": {
-    "params": ["artic", "bow.swell", "bow.dynamics", "vib.delay", "bow.legato", "bow.contact", "chord.poly", "chord.polyLoad", "bow.pontStyle", "bow.tilt", "finger.intonation", "finger.style"],
-    "default": ["artic", "bow.swell", "bow.dynamics", "vib.delay", "bow.legato", "bow.contact", "chord.poly", "chord.polyLoad", "bow.pontStyle", "bow.tilt", "finger.intonation", "finger.style"]
+    "params": ["artic", "bow.swell", "bow.dynamics", "vib.delay", "bow.legato", "bow.contact", "chord.poly", "chord.polyLoad", "bow.pontStyle", "bow.tilt", "finger.intonation", "finger.style", "string.rate", "string.sympathy"],
+    "default": ["artic", "bow.swell", "bow.dynamics", "vib.delay", "bow.legato", "bow.contact", "chord.poly", "chord.polyLoad", "bow.pontStyle", "bow.tilt", "finger.intonation", "finger.style", "string.rate", "string.sympathy"]
   },
   "features": {
     "voices": 16,

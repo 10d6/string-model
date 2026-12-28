@@ -53,8 +53,15 @@ enum class FrictionModel { Thermal, Classic, Enhanced };
 
 class BowedString {
  public:
-  void prepare(float fs, float lowestHz) {
+  // half: at half the usual rate (docs/MODEL.md "Lighter strings").
+  void prepare(float fs, float lowestHz, bool half = false) {
     fs_ = fs;
+    half_ = half;
+    // Lengths in samples are twice as long at half rate: the same string
+    // needs half as many.
+    minD_ = half ? 1.f : 2.f;
+    minWidth_ = half ? 1 : 2;
+    minPeriod_ = half ? 14.f : 16.f;
     memo_ = false;
     const int maxLen = static_cast<int>(fs / lowestHz) + 16;
     maxLen_ = maxLen;
@@ -116,10 +123,11 @@ class BowedString {
     // Far above any instrument's range (a key transposed or echoed up to
     // MIDI 123-127) a period of a few samples makes the bow-string loop run
     // away and never stop: play such a key at the highest pitch the loop
-    // holds (16 samples a period: 6 kHz, about F#8, at the usual 96 kHz;
+    // holds (16 samples a period: 6 kHz, about F#8, at the usual 96 kHz, 14 at
+    // half rate: 3.4 kHz at 48;
     // the violin's top note, G7, is 3.1 kHz).
-    hz = std::min(hz, fs_ / kMinPeriod);
-    noteHz = std::min(noteHz, fs_ / kMinPeriod);
+    hz = std::min(hz, fs_ / minPeriod_);
+    noteHz = std::min(noteHz, fs_ / minPeriod_);
     // Losses per round trip (1/hz s): each end's shelf takes its share of the
     // rates. A sliding finger presses lighter, so the stop is lossier [T].
     // The loss shelves, their delays and the torsion's corner depend only on
@@ -155,17 +163,18 @@ class BowedString {
     const float net = std::max(period - filt, 8.f);
     const float netNote = std::max(fs_ / noteHz - filt, 8.f);
     float dB = 0.5f * beta * netNote;
-    dB = std::clamp(dB, kMinD, 0.5f * net - kMinD);
+    dB = std::clamp(dB, minD_, 0.5f * net - minD_);
     const float dN = 0.5f * net - dB;
     tdN_ = dN;
     tdB_ = dB;
     // The touch point (harmonics) splits the finger side at q of the
     // vibrating length from the finger/nut end: the round trip finger ->
     // touch -> finger, including the nut filter's delay, is q of the period,
-    // so the touched partial is in tune. Off, the split just sits mid-way.
+    // so the touched partial is in tune. Off, the split just sits mid-way (at
+    // half rate, two samples from the nut: restT).
     const float tauN = mTauN_;
-    tdT_ = std::clamp(touchQ_ > 0.f ? 0.5f * (noteHz > 0.f ? fs_ / noteHz : period) * touchQ_ - 0.5f * tauN : 0.5f * dN, kMinD,
-                      dN - kMinD);
+    tdT_ = std::clamp(touchQ_ > 0.f ? 0.5f * (noteHz > 0.f ? fs_ / noteHz : period) * touchQ_ - 0.5f * tauN : restT(dN), minD_,
+                      dN - minD_);
     if (first_) {
       dN_ = tdN_;
       dB_ = tdB_;
@@ -225,7 +234,7 @@ class BowedString {
   // different moments (differential slipping), which adds the ribbon's noise
   // and roughness. 0 = one point.
   void setBowWidth(int samples, float share = 0.8f) {
-    width_ = samples > 0 ? std::max(samples, 2) : 0;
+    width_ = samples > 0 ? std::max(samples, minWidth_) : 0;
     share_ = share;
   }
 
@@ -297,29 +306,44 @@ class BowedString {
       // modulate this one), and only the length glides, at the same rate.
       // The merged form (stepMerged) does the same.
       dN_ += ((tdN_ + tdB_) - (dN_ + dB_)) * smooth_;
-      dT_ = std::clamp(dT_, kMinD, dN_ - kMinD);
+      dT_ = std::clamp(dT_, minD_, dN_ - minD_);
       touchR_ += (touchTarget_ - touchR_) * touchGlide_;
       ++openFor_;
     } else {
       dN_ += (tdN_ - dN_) * smooth_;
       dB_ += (tdB_ - dB_) * smooth_;
       dT_ += (tdT_ - dT_) * smooth_;
-      dT_ = std::clamp(dT_, kMinD, dN_ - kMinD);
+      dT_ = std::clamp(dT_, minD_, dN_ - minD_);
       touchR_ += (touchTarget_ - touchR_) * touchGlide_;
     }
     dB_ += landing_ != 0 ? (tdB_ - dB_) * smooth_ : 0.f;
     const float dBT = dN_ - dT_;
 
-    const int w = width_ > 0 && dB_ > static_cast<float>(width_) + kMinD ? width_ : 0;
+    const int w = width_ > 0 && dB_ > static_cast<float>(width_) + minD_ ? width_ : 0;
     const float dBB = dB_ - static_cast<float>(w);  // bridge side of the second point
-    const float vinN = fromTouch_.read(dBT);       // from the touch point toward the bow
-    const float atTouchB = toTouch_.read(dBT);     // from the bow, arriving at the touch point
-    const float atNut = touchToNut_.read(dT_);
-    const float atTouchN = nutToTouch_.read(dT_);  // from the nut/finger, arriving at the touch point
-    const float vinB = w ? fromB2_.tap(w) : fromBridge_.read(dB_);  // toward the (first) bow point
-    const float vin2N = w ? toB2_.tap(w) : 0.f;    // second point: from the first
-    const float vin2B = w ? fromBridge_.read(dBB) : 0.f;
-    const float atBridge = toBridge_.read(dBB);
+    // From the touch point toward the bow; from the bow, arriving at the touch
+    // point; at the nut; from the nut/finger, arriving at the touch point;
+    // toward the (first) bow point; the second point: from the first, and from
+    // the bridge; at the bridge.
+    float vinN, atTouchB, atNut, atTouchN, vinB, vin2N, vin2B, atBridge;
+    if (half_) {
+      float fromB;
+      Delay::readPair(fromTouch_, toTouch_, dBT, vinN, atTouchB);
+      Delay::readPair(touchToNut_, nutToTouch_, dT_, atNut, atTouchN);
+      Delay::readPair(fromBridge_, toBridge_, dBB, fromB, atBridge);
+      vinB = w ? fromB2_.tap(w) : fromB;
+      vin2N = w ? toB2_.tap(w) : 0.f;
+      vin2B = w ? fromB : 0.f;
+    } else {
+      vinN = fromTouch_.read(dBT);
+      atTouchB = toTouch_.read(dBT);
+      atNut = touchToNut_.read(dT_);
+      atTouchN = nutToTouch_.read(dT_);
+      vinB = w ? fromB2_.tap(w) : fromBridge_.read(dB_);
+      vin2N = w ? toB2_.tap(w) : 0.f;
+      vin2B = w ? fromBridge_.read(dBB) : 0.f;
+      atBridge = toBridge_.read(dBB);
+    }
 
     // Contact velocity = vh + f/(2 Z0) + HP(f)/(2 ZR); the HP's instantaneous
     // part folds into Zeff, its memory into the history term.
@@ -474,31 +498,58 @@ class BowedString {
     h[2] = u + u * u / 2.0 - u * u * u / 2.0;
     h[3] = -u / 6.0 + u * u * u / 6.0;
   }
-  // A chain of reads as one kernel: taps at delays off + j - (number of
-  // reads), j = 0 .. 3 * reads.
+  // One read's weights (Delay::read, or readPair's at half rate) and the delay
+  // of the first; returns how many.
+  int kernel(float d, double k[6], int& first) const {
+    const int i = static_cast<int>(d);
+    const float t = d - static_cast<float>(i);
+    if (half_ && t == 0.f) {
+      k[0] = 1.0;
+      first = i;
+      return 1;
+    }
+    if (half_ && i != 2) {
+      float w[8];
+      if (i >= 3) {
+        Delay::weights6(t, w);
+        for (int j = 0; j < 6; ++j) k[j] = w[7 - j];
+        first = i - 2;
+        return 6;
+      }
+      Delay::weights3(d - 2.f, w);
+      for (int j = 0; j < 3; ++j) k[j] = w[j];
+      first = 1;
+      return 3;
+    }
+    lagrange(t, k);
+    first = i - 1;
+    return 4;
+  }
+  // A chain of (up to three) reads as one kernel: n taps at delays off + j.
   struct Chain {
-    float h[10] = {};
+    float h[16] = {};
     int off = 0, n = 0;
-    float rev[12] = {};  // h oldest first, padded to 12 (Delay::fir12)
+    float rev[16] = {};  // h oldest first, padded to 12 (Delay::fir12), at half rate 16 (fir16)
   };
-  static Chain chain(std::initializer_list<float> ds, int extra) {
-    double h[10] = {1.0}, k[4];
+  Chain chain(std::initializer_list<float> ds, int extra) const {
+    double h[16] = {1.0}, k[6];
     int len = 1, off = extra;
     for (const float d : ds) {
-      const int i = static_cast<int>(d);
-      lagrange(d - static_cast<float>(i), k);
-      double r[10] = {};
+      int first = 0;
+      const int nk = kernel(d, k, first);
+      double r[16] = {};
       for (int a = 0; a < len; ++a)
-        for (int b = 0; b < 4; ++b) r[a + b] += h[a] * k[b];
-      len += 3;
+        for (int b = 0; b < nk; ++b) r[a + b] += h[a] * k[b];
+      len += nk - 1;
       for (int a = 0; a < len; ++a) h[a] = r[a];
-      off += i - 1;
+      off += first;
     }
     Chain c;
     for (int a = 0; a < len; ++a) c.h[a] = static_cast<float>(h[a]);
     c.off = off;
     c.n = len;
-    for (int a = 0; a < len; ++a) c.rev[11 - a] = c.h[a];  // delay off + a, read as 12 taps from off
+    const int last = half_ ? 15 : 11;
+    for (int a = 0; a < len; ++a) c.rev[last - a] = c.h[a];  // delay off + a, read as 12 (16) taps from off
     return c;
   }
   static float readChain(const Delay& line, const Chain& c, int d) {
@@ -506,14 +557,18 @@ class BowedString {
     for (int a = 0; a < c.n; ++a) y += c.h[a] * line.tap(d + c.off + a);
     return y;
   }
-  int widthAt(float dB) const { return width_ > 0 && dB > static_cast<float>(width_) + kMinD ? width_ : 0; }
+  // Where the touch point rests with no finger on it. At half rate it sits a
+  // whole number of samples from the nut, so its reads don't interpolate: two
+  // of the round trip's six losses gone.
+  float restT(float dN) const { return half_ ? 2.f : 0.5f * dN; }
+  int widthAt(float dB) const { return width_ > 0 && dB > static_cast<float>(width_) + minD_ ? width_ : 0; }
   // Merged, the length glides as in step() for an open string (the
   // junctions hold), and the chain is rebuilt when it has moved kRebuild. A
   // real change of length (a new note, vibrato) returns to the full path.
   bool glideMerged() {
     if (std::fabs((tdN_ + tdB_) - (dN_ + dB_)) > kFollow || widthAt(dB_) != mw_) return false;
     dN_ += ((tdN_ + tdB_) - (dN_ + dB_)) * smooth_;
-    const float t = std::clamp(dT_, kMinD, dN_ - kMinD);
+    const float t = std::clamp(dT_, minD_, dN_ - minD_);
     if (std::fabs((dN_ + dB_) - (cN_ + cB_)) > kRebuild || t != dT_) {
       dT_ = t;
       setChain();
@@ -543,8 +598,8 @@ class BowedString {
     torX2_ = 0.f;
     slipping_ = false;
     // (Delay 0 + off: now, as read() in step; 12 taps from off, the last 2 zero.)
-    const float atNut = fromBridge_.fir12(full_.off, full_.rev);
-    const float atBridge = nutToTouch_.fir12(full_.off, full_.rev);
+    const float atNut = half_ ? fromBridge_.fir16(full_.off, full_.rev) : fromBridge_.fir12(full_.off, full_.rev);
+    const float atBridge = half_ ? nutToTouch_.fir16(full_.off, full_.rev) : nutToTouch_.fir12(full_.off, full_.rev);
     nutToTouch_.write(-nutLoss_.process(atNut));
     arrive_ = bridgeLoss_.process(atBridge);
     lv_ = std::fabs(atBridge) + std::fabs(atNut);
@@ -557,7 +612,7 @@ class BowedString {
   // written them (oldest first), as deep as the histories reach.
   void refill(Delay& line, const Delay& from, const Chain& c) {
     // (No segment is longer than half the string's open period.)
-    const int deep = std::min({line.capacity(), from.capacity() - c.off - c.n, openHalf() + 16}) - 1;
+    const int deep = std::min({line.capacity(), from.capacity() - c.off - c.n - (half_ ? 6 : 0), openHalf() + 16}) - 1;
     for (int d = deep; d >= 1; --d) line.write(readChain(from, c, d));
   }
   void refillZero(Delay& line) {
@@ -583,9 +638,9 @@ class BowedString {
   // The junctions at their targets, the string's length kept.
   void placeJunctions() {
     const float total = dN_ + dB_;
-    dB_ = std::clamp(tdB_, kMinD, total - 2.f * kMinD - 1.f);
+    dB_ = std::clamp(tdB_, minD_, total - 2.f * minD_ - 1.f);
     dN_ = total - dB_;
-    dT_ = std::clamp(tdT_, kMinD, dN_ - kMinD);
+    dT_ = std::clamp(tdT_, minD_, dN_ - minD_);
   }
   // Every line but the two histories, as step() would have written it with
   // the junctions where they are now and open all along (oldest first): the
@@ -608,8 +663,10 @@ class BowedString {
     }
   }
 
-  static constexpr float kMinD = 2.f;
-  static constexpr float kMinPeriod = 16.f;  // samples: the shortest round trip setGeometry plays
+  float minD_ = 2.f;          // the shortest segment, samples (prepare)
+  float minPeriod_ = 16.f;    // samples: the shortest round trip setGeometry plays
+  int minWidth_ = 2;
+  bool half_ = false;
   static constexpr float kLandR0 = 0.5f, kLandR1 = 1000.f;  // touch resistance / Z0: a graze .. a stop [T]
 
   // The waves on the finger side as they are now, by distance x (samples)
@@ -658,7 +715,7 @@ class BowedString {
     landPending_ = 0;
     const float oldN = dN_, newN = tdN_;
     const float cut = dir > 0 ? oldN - newN : newN - oldN;
-    if (cut < kMinD + 1.f) return;  // (no real change of length)
+    if (cut < minD_ + 1.f) return;  // (no real change of length)
     const int n = std::min(static_cast<int>(std::max(oldN, newN)) + 6, static_cast<int>(snapT_.size()));
     snapshot(n, oldN);
     // Hammer-on: the old length stays, the junction at the new stop; lift-off:
@@ -674,12 +731,12 @@ class BowedString {
     // Hammer-on: only the bow side remains (past the stop is cut off); lift-off:
     // the junction is transparent now. Either way, the plain layout.
     const float keep = landing_ > 0 ? dN_ - dT_ : dN_;
-    const float newN = std::max(pendN_, 2.f * kMinD + 1.f);
+    const float newN = std::max(pendN_, 2.f * minD_ + 1.f);
     const int n = std::min(static_cast<int>(std::max(dN_, newN)) + 6, static_cast<int>(snapT_.size()));
     snapshot(n, keep);
     landing_ = 0;
     touchR_ = 0.f;
-    relayout(newN, 0.5f * newN, n);
+    relayout(newN, restT(newN), n);
   }
   // The finger side is split at the touch point: bow -> touch -> nut and back.
   // With bow width, the bridge side is split at the second contact point.

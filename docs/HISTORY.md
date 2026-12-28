@@ -191,6 +191,7 @@ remain (PLAN.md "Open questions").
 | #111 | Presets cut from 35 to 18: Arco, Pizzicato, Spiccato and Tremolo for each instrument, and the two Cremoneses. New defaults (PLAN.md "Decisions"); the factory multis in Poly Light. Tests and tools play the old defaults from `tests/patches/reference.json`, bit-identical |
 | #112 | Pizzicato went silent after about 8 minutes with the synth open, until Stop all sound: the performer's clock was a float, which stops counting samples at 512 s. Now a double. It also stopped chord rolls and Stop on String's lift, and ran fast or slow from about 2 minutes. The sound of a fresh synth is the same but for chaotic differences in bits |
 | #113 | Zones by note in multis (synthkit to a6bda03): a voice plays the highest key, the lowest or the rest. New multi, Voiced Trio; a note that moved to another voice no longer stays in an arpeggio the pedal holds. Existing renders bit-identical |
+| #114 | Lighter strings: String Rate (Half: the strings at 48 kHz, 21-31% less CPU) and Sympathetic Ringing (off: 4-16% less), in the Instrument panel and linked in multis; silent players skip the tick nothing reads (3-5% in Poly and multis). Defaults bit-identical |
 
 ## Phase notes
 
@@ -659,6 +660,15 @@ model change (CLAUDE.md).
   ends the old press) and report it, rather than modelling it as something
   valid (a second, overlapping press), which made the stuck note survive the
   player's natural fix.
+
+- **Lengths counted in samples are lengths of string.** At half rate, "at least
+  2 samples from the bridge" put the bow in the wrong place on the top notes:
+  what looked like the cost of a lower rate was a constant that hadn't moved
+  with it. Look for those before masking a difference with a filter.
+- **An interpolator inside a loop must not gain anywhere.** 0.6 dB of treble gain in
+  one short read ran away only in fast playing at the very top, and not on any
+  single held note. Test a string change with random fast passages at the
+  extremes, not just scales.
 
 ### Working with the owner and the tools
 
