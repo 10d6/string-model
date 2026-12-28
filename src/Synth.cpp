@@ -343,8 +343,6 @@ struct StringModel : Synth {
     for (bool& m : muted_) m = false;
     for (float& b : bendOwn_) b = 0.f;
     for (int s = 0; s < kPoly; ++s) curveTo_[s] = curveNow_[s] = 0.f;
-    bendLo_ = bendHi_ = bendLast_ = 0.f;
-    bendStill_ = 0;
     for (auto& h : noteMod_) h = NoteMod{};
     rendered_ = live_ = 0;
     for (int s = 0; s < kPoly; ++s) {
@@ -466,21 +464,7 @@ struct StringModel : Synth {
       pedalUp(ctx, 0);  // keys only the pedal held don't carry over
       arpType_ = arpNow;
     }
-    // Is the scale a retuned one? A note says only its own pitch, and the
-    // scale's root is at the piano's; the kit doesn't tell (SYNTHKIT-PROPOSALS
-    // S15). But an event made here gets the scale's pitch for its note (API.md
-    // §4c), so twelve on keys no voice can have (-13..-2: -1 is the kit's "no
-    // pitch yet"), ahead of the notes, show the whole octave (hear()).
-    bool notes = arpNow != 0;
-    for (auto& e : ctx.in()) notes = notes || e.isNoteOn();
-    if (notes)
-      for (int k = kProbeLo; k <= kProbeHi; ++k) {
-        MidiEvent m;
-        m.type = MidiEvent::Type::PolyPressure;
-        m.note = k;
-        m.tag = kProbeTag;
-        ctx.out(m);
-      }
+    retuned_ = ctx.retuned();  // API.md §4c
     for (auto& e : ctx.in()) {
       if (e.isNoteOn() || e.isNoteOff()) {
         // A multi's zone by note (highest, lowest) gave this note to another key
@@ -523,8 +507,8 @@ struct StringModel : Synth {
           off.tag = kRepressTag;
           off.sample = e.sample;
           ctx.out(off);
-          // (Two keys a scale locks onto one note look the same from here;
-          // the page leaves those out: ui/custom.js.)
+          // (Two keys a scale locks onto one note aren't this: the kit ends
+          // the first one's note before the second's; API.md §4.)
           repressed_ = e.note;
           ctx.diag(diag_[kFindRepress], e.note, keys_.downCount(), e.channel);
         }
@@ -580,8 +564,7 @@ struct StringModel : Synth {
 
   // A late Player's keyswitch on its way to the queue: pressure on no note,
   // which no voice hears. k: 0-4 String, 5-11 Articulation.
-  static constexpr uint32_t kSwitchTag = 0x534d4b53, kRepressTag = 0x534d5250, kProbeTag = 0x534d5043, kExactTag = 0x534d4558;
-  static constexpr int kProbeLo = -13, kProbeHi = -2;
+  static constexpr uint32_t kSwitchTag = 0x534d4b53, kRepressTag = 0x534d5250, kExactTag = 0x534d4558;
   static MidiEvent marker(int k, int sample) {
     MidiEvent m;
     m.type = MidiEvent::Type::PolyPressure;
@@ -597,12 +580,6 @@ struct StringModel : Synth {
   // The queue keeps due times in samples since prepare (due_), so a Player's
   // late notes can wait past this block; an undelayed event is due now.
   void hear(const MidiEvent& e) {
-    if (e.type == MidiEvent::Type::PolyPressure && e.tag == kProbeTag) {  // the scale's pitch for a key (processEvents)
-      if (e.note == kProbeLo) probe_ = false;
-      probe_ = probe_ || std::fabs(e.pitch - e.note) > 1e-4;
-      if (e.note == kProbeHi) retuned_ = probe_;
-      return;
-    }
     if (e.type == MidiEvent::Type::PolyPressure && e.tag == kSwitchTag) {
       MidiEvent m = e;
       m.note = e.cc;
@@ -642,12 +619,6 @@ struct StringModel : Synth {
       sounding_.clear();
       for (bool& m : muted_) m = false;
       dropLateNotes();  // a late Player's waiting notes go too
-    }
-    if (e.type == MidiEvent::Type::PitchBend) {  // where the wheel has been (bendCurve)
-      bendLast_ = e.value;
-      bendLo_ = std::min(bendLo_, e.value);
-      bendHi_ = std::max(bendHi_, e.value);
-      bendStill_ = 0;
     }
     enqueue(e, std::max(clock_, lastDue_));
   }
@@ -951,8 +922,6 @@ struct StringModel : Synth {
         slot_[0].oldOn = old_ >= 0;
       }
     }
-    bendStill_ = std::min(bendStill_ + io.frames, 1 << 30);
-    if (bendStill_ > static_cast<int>(kBendMemory * sr_)) bendLo_ = bendHi_ = bendLast_;
     noteModulation(ctx);
     const int lead = leadNote();
     atAdd_ = ctx.get(atPressure) * pressureAt_;
@@ -1239,7 +1208,9 @@ struct StringModel : Synth {
     const int n = ctx.key() & 127;
     if (rendered_ >= kMaxRendered) return;
     for (int k = 0; k < kDstCount; ++k) noteMod_[n].v[k] = ctx.get(this->*kDst[k].param);
-    bendSeen_[n] = ctx.bend();
+    // An automation curve in the bend wheel's place (sk.bend, API.md §4b) moves
+    // no event: only the note's voice has it. The note keeps it as it rings on.
+    bendOwn_[n] = ctx.bendOffset();
     renderedNotes_[rendered_++] = static_cast<uint8_t>(n);
   }
 
@@ -1257,21 +1228,10 @@ struct StringModel : Synth {
         m.any = m.any || m.own[k] != 0.f;
       }
       liveNotes_[i] = renderedNotes_[i];
-      bendCurve(renderedNotes_[i]);
     }
     live_ = rendered_;
     rendered_ = 0;
   }
-  // An automation curve in the bend wheel's place (sk.bend, API.md §4b) moves
-  // no event: only the note's voice sees it, in ctx.bend(), which is otherwise
-  // the wheel, smoothed. So a bend the wheel hasn't been near lately
-  // (kBendMemory) is a curve's, and this note keeps the difference, also as it
-  // rings on after its voice.
-  void bendCurve(int n) {
-    const float b = bendSeen_[n];
-    bendOwn_[n] = b < bendLo_ - 1e-3f || b > bendHi_ + 1e-3f ? b - bendLast_ : 0.f;
-  }
-  static constexpr double kBendMemory = 0.05;  // s: the kit's smoothing (~4 ms) has settled well within it
   // A destination as a note has it (-1: no note, the global value).
   float modulated(int note, int k) const {
     if (note < 0) return global_[k];
@@ -2013,8 +1973,7 @@ struct StringModel : Synth {
   static constexpr float kWet = 0.12f;
   // The shared room (API.md §5b) at its defaults sounds as wet as a voice's
   // own room at its default (Room 20%). Its wet gain at 0 dB is kBusWet
-  // (0.25) and its default level is -6 dB (BusInfo says so; API.md doesn't:
-  // SYNTHKIT-PROPOSALS S12), so a feed scaled by kSend makes the default bus
+  // (0.25) and its default level is -6 dB, so a feed scaled by kSend makes the default bus
   // as wet as Room 20%: kBusWetDefault * kSend = 0.2 * kWet.
   static constexpr float kBusWetDefault = 0.25f * 0.501187f;  // -6 dB
   static constexpr float kSend = 0.2f * kWet / kBusWetDefault;
@@ -2048,13 +2007,10 @@ struct StringModel : Synth {
   uint8_t kind_[kQueue] = {};
   Transport transport_{};
   int queued_ = 0, blockPos_ = 0;
-  bool retuned_ = false, probe_ = false;  // the scale moves notes off the piano's pitches (hear())
+  bool retuned_ = false;  // the scale moves notes off the piano's pitches
   bool keysMuted_ = false, muted_[128] = {};  // the sequencer's Key Sound is off; keys held in silence by it
   MidiEvent keyEvent_[128];                   // each key's note-on, to start it when Key Sound comes on
-  // The bend wheel's curves (bendCurve): the wheel's last value and where it
-  // has been lately, what each note's voice saw, and each note's own share.
-  float bendLast_ = 0.f, bendLo_ = 0.f, bendHi_ = 0.f, bendSeen_[128] = {}, bendOwn_[128] = {};
-  int bendStill_ = 0;
+  float bendOwn_[128] = {};  // a curve on the bend wheel, per note (noteValues)
   float curveTo_[4] = {}, curveNow_[4] = {};
   float pitchBend_ = 0.f, bendSmooth_ = 0.f, pressureAt_ = 0.f;
   float keyGain_[128];

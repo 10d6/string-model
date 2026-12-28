@@ -117,10 +117,9 @@ voice on their channel (§4).
   the viola's C3). A moved note is a new stroke in the voice that gets it, or a slur in
   Solo with Legato Slurs. Chord wait 20 ms: without it a chord played by hand starts
   bows on notes that then move. The viola needs Poly to hold several notes.
-  - **Pedal:** the synth ignores sustain, but the kit keeps a highest or lowest
-    zone's note until the pedal lifts, so with it down the cello and violin hold on and
-    the viola doesn't (SYNTHKIT-PROPOSALS S16). Where the pedal does hold keys,
-    for the arpeggiator, a note that moved to another voice is let go
+  - **Pedal:** the instrument has none (`synth.json` `sustainPedal: false`), so all three
+    voices stop with their keys. Where it does hold keys, for a voice's arpeggiator or
+    sequencer, a note that moved to another voice is let go
     (`MidiEvent::moved`, `processEvents`).
   - Checked by `tools/voices_check.py` (CI).
 - **Tape Violins** (`multis/tape-violins.json`; its sound is in the multi): a
@@ -373,9 +372,8 @@ played by hand (`tools/arp_check.py`).
   all, so the player has only the sequence. Switched while a key is held, the
   note ends or starts as if let go or pressed (`muteKeys`).
 - **Automation curves** reach the instrument as the matrix does, through the
-  silent voices. One in the bend wheel's place moves no event, so the voice's
-  `ctx.bend()` is compared with where the wheel has been in the last 50 ms:
-  outside that, it's the curve's, for that note (`bendCurve`).
+  silent voices. One in the bend wheel's place moves no event; the voice's
+  `ctx.bendOffset()` is its part of the bend, for that note (`bendOwn_`).
 - **The sequencer**'s Key and Seq Level are each note's level (`noteGain`), set
   as it starts. In Solo one player has the key and the pattern, so they slur
   or double-stop, at the louder one's level; Poly keeps them apart.
@@ -411,13 +409,14 @@ intonation, 19 equal steps) the player aims at the scale's own pitch:
   note open, and anything else stopped at the exact pitch.
 - **Harmonics**: a natural one only where the open string's partial is in tune
   with the scale; else artificial, its stop set for the exact pitch.
-- **How it knows** a scale is retuned: a note says only its own pitch, and the
-  root's is the piano's. `processEvents` sends twelve events on keys no voice
-  can have, whose pitches show the octave (`kProbeTag`; SYNTHKIT-PROPOSALS S15).
-- **Two keys on one note** (Lock Keys to Scale) look like a key pressed again
-  while down. The key check's widget leaves those reports out when the
-  selected voice has a locked scale of its own; under a multi's locked scale
-  they still show, and they are always in the diagnostics report.
+- **How it knows** a scale is retuned: the kit says (`ctx.retuned()`), as one
+  note can't: it has only its own pitch, and the root's is the piano's.
+- **Two keys on one note** (Lock Keys to Scale) aren't a key pressed again: the
+  kit ends the first key's note before it starts the second's (API.md §4), so
+  the instrument restrikes and the key check has nothing to report. (Nor does it
+  for a key pressed again in the page or a plugin, which play every sound as a
+  multi: the kit's router ends the earlier press itself, and counts it in the
+  diagnostics report's `engine.router`, API.md §10a.)
 - **Keyswitches keep C0-B0.** With more than 12 keys to the octave the low notes
   move up the keyboard, into them: in 19 equal steps from C the cello's lowest two
   notes and the bass's below about C#2 are on those keys. Turn Keyswitches

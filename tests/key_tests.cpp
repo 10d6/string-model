@@ -152,6 +152,21 @@ TEST(keys_overlapping_presses) {
   CHECK(!k.down(60));
 }
 
+// Two keys a scale locks onto one note: the kit ends the first key's note, then
+// starts the second's, at the same sample (synthkit API.md §4), and sends one
+// note-off when both are up. Not a key pressed again, however close together.
+TEST(keys_two_locked_onto_one_note) {
+  for (double gap : {0.0, 0.01, 0.5}) {
+    Keys k;
+    CHECK(k.press(60, 0, 1.0, true) == Route::Both);
+    CHECK(k.release(60, 0) == Route::Both);
+    CHECK(k.press(60, 0, 1.0 + gap, true) == Route::Both);
+    CHECK(k.represses() == 0 && k.voices() == 1);
+    CHECK(k.release(60, 0) == Route::Both);
+    CHECK(!k.down(60));
+  }
+}
+
 TEST(keys_doubled_window_edge) {
   Keys k;
   CHECK(k.press(60, 0, 0.0, true) == Route::Both);
@@ -1159,6 +1174,7 @@ int main() {
   RUN(keys_keyswitch_toggled_while_a_key_is_down);
   RUN(keys_doubled_input);
   RUN(keys_lost_release_then_pressed_again);
+  RUN(keys_two_locked_onto_one_note);
   RUN(keys_overlapping_presses);
   RUN(keys_doubled_window_edge);
   RUN(keys_clear_forgets_every_key);

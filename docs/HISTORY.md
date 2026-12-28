@@ -192,6 +192,7 @@ remain (PLAN.md "Open questions").
 | #112 | Pizzicato went silent after about 8 minutes with the synth open, until Stop all sound: the performer's clock was a float, which stops counting samples at 512 s. Now a double. It also stopped chord rolls and Stop on String's lift, and ran fast or slow from about 2 minutes. The sound of a fresh synth is the same but for chaotic differences in bits |
 | #113 | Zones by note in multis (synthkit to a6bda03): a voice plays the highest key, the lowest or the rest. New multi, Voiced Trio; a note that moved to another voice no longer stays in an arpeggio the pedal holds. Existing renders bit-identical |
 | #114 | Lighter strings: String Rate (Half: the strings at 48 kHz, 21-31% less CPU) and Sympathetic Ringing (off: 4-16% less), in the Instrument panel and linked in multis; silent players skip the tick nothing reads (3-5% in Poly and multis). Defaults bit-identical |
+| #115 | synthkit to c19fd70, with the last of String Model's proposals. The sustain pedal no longer holds the Voiced Trio's outer voices; the scale and the bend curves come from the kit instead of workarounds. The key check's widget no longer leaves out locked scales (it had no need to). Existing renders bit-identical |
 
 ## Phase notes
 
