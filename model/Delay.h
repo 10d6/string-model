@@ -53,6 +53,63 @@ class Delay {
     const float c3 = (1.f / 6.f) * (y2 - ym1) + 0.5f * (y0 - y1);
     return ((c3 * t + c2) * t + c1) * t + c0;
   }
+  // Two lines read at the same delay d >= 1, for strings at half rate
+  // (docs/MODEL.md "Lighter strings"): 6-point Lagrange (nodes i - 2 .. i + 3),
+  // whose loss at 48 kHz is about the 4-point's at 96 kHz. Shorter than 3
+  // samples: read() with its 4 points, and under 2 the 3 points 1, 2, 3 (the
+  // 4-point formula stretched to there gains up to 0.6 dB in the treble, and
+  // the shortest strings ran away).
+  static void weights6(float u, float w[8]) {
+    const float a = u + 2.f, b = u + 1.f, c = u - 1.f, d = u - 2.f, e = u - 3.f;
+    const float ab = a * b, de = d * e, uc = u * c;
+    // (oldest first: nodes 3 .. -2, after two unused taps)
+    w[0] = w[1] = 0.f;
+    w[2] = ab * uc * d * (1.f / 120.f);
+    w[3] = -ab * uc * e * (1.f / 24.f);
+    w[4] = ab * u * de * (1.f / 12.f);
+    w[5] = -ab * c * de * (1.f / 12.f);
+    w[6] = a * uc * de * (1.f / 24.f);
+    w[7] = -b * uc * de * (1.f / 120.f);
+  }
+  static void weights3(float t, float w[3]) {  // at 2 + t, t in [-1, 0): the samples 1, 2, 3 ago
+    w[0] = 0.5f * t * (t - 1.f);
+    w[1] = 1.f - t * t;
+    w[2] = 0.5f * t * (t + 1.f);
+  }
+  static SM_INLINE void readPair(const Delay& x, const Delay& y, float d, float& rx, float& ry) {
+    const int i = static_cast<int>(d);
+    const float u = d - static_cast<float>(i);
+    if (u == 0.f) {
+      rx = x.at(i);
+      ry = y.at(i);
+    } else if (i >= 3) {
+      float w[8];
+      weights6(u, w);
+      rx = x.fir8(i - 2, w);
+      ry = y.fir8(i - 2, w);
+    } else if (i == 2) {
+      rx = x.read(d);
+      ry = y.read(d);
+    } else {
+      float w[3];
+      weights3(d - 2.f, w);
+      rx = w[0] * x.at(1) + w[1] * x.at(2) + w[2] * x.at(3);
+      ry = w[0] * y.at(1) + w[1] * y.at(2) + w[2] * y.at(3);
+    }
+  }
+  // As fir12, with 8 and 16 taps (d .. d + 7, d .. d + 15).
+  SM_INLINE float fir8(int d, const float* h) const {
+    const int p = (w_ - d - 7 + 1) & mask_;
+    float y = 0.f;
+    if (p + 8 <= mask_ + 1) {
+      const float* x = &buf_[static_cast<std::size_t>(p)];
+      const F4 s = F4::load(h) * F4::load(x) + F4::load(h + 4) * F4::load(x + 4);
+      return (s[0] + s[1]) + (s[2] + s[3]);
+    }
+    for (int k = 0; k < 8; ++k) y += h[k] * buf_[static_cast<std::size_t>((p + k) & mask_)];
+    return y;
+  }
+  SM_INLINE float fir16(int d, const float* h) const { return fir8(d + 8, h) + fir8(d, h + 8); }
   // A 12-tap FIR on the samples at delays d .. d + 11 (d >= 1): sum of
   // h[k] * (the sample at delay d + 11 - k), oldest first, so the taps are
   // one run of memory (the open strings' merged chain, BowedString.h).

@@ -167,6 +167,7 @@ inline const InstrumentDef& bass() {
     // 0.5 dB gives +1.1 / +1.7, the low end -2.1 / -1.3 (recordings -0.5 /
     // -0.3; the tilt barely moves it: the ff bow's own spectrum).
     b.tiltDb = 0.5f;
+    b.halfTrebleDb = 0.f;  // (String Rate Half: within 0.9 dB without)
     // Radiation (bass doc §8): omnidirectional to ~200 Hz, a body ~1.1 m tall;
     // below 200 Hz strongest low and to the front, 200-750 Hz near +11
     // degrees, above 750 Hz to the front and up (Pätynen & Lokki). The

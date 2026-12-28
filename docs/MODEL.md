@@ -94,7 +94,8 @@ voice on their channel (§4).
   one knob for a control in every voice, on the multi's Link bar.
   Articulation, Attack Swell, Dynamics, Vibrato Delay, Legato Slurs,
   Contact Point (sul tasto to sul ponticello), Polyphony, Poly Load,
-  Ponticello Style, Bow Tilt, Intonation and Intonation Style, all
+  Ponticello Style, Bow Tilt, Intonation, Intonation Style, String Rate and
+  Sympathetic Ringing, all
   on the bar when Link is first turned on. Linking is absolute: turning it on gives every voice the
   selected voice's values, so a pizzicato bass and a bowed violin both take
   the selected one's articulation until a voice is unlinked (its dot on the
@@ -562,6 +563,72 @@ all the time) -21%. The browser gains less, 1-6%.
 
 `dot` is for the output only: in the strings' loop the rounding would feed
 back, and bowing is chaotic.
+
+**Idle players** (2026-12-28). An instrument asleep still ran its whole
+control tick, strings and output filters included, though nothing would read
+them: Poly's silent players and a multi's silent voices, most of the time. The
+performer's part runs as before; the rest (`Instrument::stringTick`) waits
+until something touches a string, and then runs on that sample. What moves tick
+by tick (the level law's glide, the intonation's correction letting go) keeps
+moving (`tickGlides`), and the first tick after the strings were put to rest
+always runs in full, since it places their lengths. Bit-identical. It saves
+about 3-5% of a Poly or trio passage, nothing for one player.
+
+### Lighter strings: String Rate and Sympathetic Ringing
+
+(2026-12-28.) Two switches in the Instrument panel, both linked controls, off
+by default (the default renders are bit-identical).
+
+**String Rate** (`string.rate`: Full / Half). Half runs the strings, the bow's
+friction and the bridge at the host's rate instead of twice it
+(`Instrument::setHalfRate`). Just halving the rate cost the violin and viola
+their top (single notes 5-6 dB and tens of cents off), plucked notes their
+treble (-11 dB near 5.6 kHz) and bowed notes 3-4 dB above 14 kHz. Each had its
+own cause, and its own remedy, all only at half rate:
+
+- **The shortest segments.** `minD_` keeps the bow at least 2 samples from the
+  bridge, twice as far at half rate: above ~A6 the bow was simply in the wrong
+  place. It is 1 sample there, the ribbon at least 1 (`minWidth_`), and the
+  shortest period 14 samples (3.4 kHz at 48 kHz; G7, the violin's top, is 15.3).
+  Reads under 2 samples use the 3 points at 1, 2, 3 samples: the 4-point formula
+  stretched to there gains up to 0.6 dB in the treble, and fast playing at the top ran
+  away (single notes up to 31 dB too loud).
+- **The reads' own loss.** A 4-point read loses 16 times as much treble at 48 kHz as
+  at 96, six times a round trip, so plucked partials died early. At half rate
+  the reads are 6-point (`Delay::readPair`; pairs share their weights), and the
+  touch point, when no finger is on it, rests exactly 2 samples from the nut
+  (`restT`), where a read doesn't interpolate: two of the six losses gone.
+- **The bow's slips** still come out duller, an even tilt outside the loop's
+  control: a high shelf on the output gives it back, bowed notes only
+  (`InstrumentDef::halfTrebleHz`, `halfTrebleDb`: violin and viola 3.8 dB at 12 kHz,
+  cello 1.4 dB at 6.75 kHz, the bass none).
+- **Tuning.** A bowed period comes out ~0.3 samples late (open strings 2-5 cents
+  flat): the string is shortened by as much under the bow (`kHalfLate`).
+
+What is left is in EVALUATION.md "String Rate: half against full". Changing it
+while notes sound fades the instrument out over 10 ms and starts the strings
+again from rest under the same bow: held keys stay held, and nothing is
+allocated (`tests/reprepare_tests.cpp`). From 88.2 kHz up the strings already run at
+the host's rate, and it changes nothing.
+
+**Sympathetic Ringing** (`string.sympathy`, on). Off, the bridge's motion no
+longer wakes a resting string (`setSympathy`, as Poly Load's Light does for
+players 2-4), in every player. A string that was played rings on.
+
+CPU re Full with ringing (native, best of 5, room 20%, as shipped):
+
+| | Half | No ringing | Both |
+|---|---|---|---|
+| Violin | -27% | -6% | -27% |
+| Viola | -21% | -4% | -25% |
+| Cello | -24% | -4% | -26% |
+| Double bass | -21% | -6% | -25% |
+| Violin pizzicato | -21% | -6% | -22% |
+| Violin, Poly, 4 notes | -31% | -16% | -38% |
+| String Trio multi | -25% | -11% | -31% |
+
+(Against `main` before this; timings here vary by about 5%.) In the browser,
+Half: the cello scenario 8.4x -> 11.7x real time, `chord.json` 6.3x -> 7.4x.
 
 ### Open strings: the segments merged
 

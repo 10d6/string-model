@@ -105,9 +105,6 @@ class Instrument {
   void prepare(double hostRate, const InstrumentDef& def = violin()) {
     host_ = static_cast<float>(hostRate);
     harmGlide_ = 1.f - std::exp(-1.f / (0.02f * host_));  // ~20 ms in/out
-    os_ = hostRate < 70000.0 ? 2 : 1;
-    fs_ = host_ * static_cast<float>(os_);
-    dec_.prepare(os_);
     def_ = &def;
     colourOn_ = false;
     colourAmt_ = -1.f;  // set at the first control tick
@@ -116,8 +113,41 @@ class Instrument {
     lvlPizz_ = false;
     for (int s = 0; s < 4; ++s)
       lvl_[s] = std::pow(10.f, (def.levelTrimDb[s] + def.levelDbPerDyn[s] * (0.55f - 0.75f)) / 20.f);
+    half_ = wantHalf_;
+    prepareStrings();
+    perf_.prepare(host_, *def_);
+    onsets_.prepare(host_);
+    if (def_->bowNoise) bowNoise_.prepare(host_, *def_->bowNoise);
+    noiseLevelA_ = 1.f - std::exp(-1.f / (0.02f * host_));
+    levelA_ = 1.f - std::exp(-1.f / (0.0025f * host_));
+    perf_.setBridge(&bridge_);
+    swap_ = -1;
+    reset();
+  }
+
+  // String Rate (docs/MODEL.md "Lighter strings"): the strings, the bow's friction
+  // and the bridge at the host's rate instead of twice it. Only below 70 kHz: a
+  // faster host already runs them at its own rate. It takes effect at the next
+  // control tick: at once while asleep, otherwise the sound fades over kSwapFade
+  // and the strings start again from rest under the same bow (the performer
+  // carries on, so held keys stay held). No allocation once prepared at the full rate.
+  void setHalfRate(bool on) { wantHalf_ = on; }
+  bool halfRate() const { return half_; }
+  // Back to the full rate, before prepare(): the full rate needs the most
+  // room, so one prepared at it can change either way without allocating.
+  void forgetRate() { half_ = wantHalf_ = false; }
+
+ private:
+  // Everything that runs at the strings' rate.
+  void prepareStrings() {
+    os_ = host_ < 70000.f && !half_ ? 2 : 1;
+    const bool half = half_ && host_ < 70000.f;
+    trebleOn_ = half && def_->halfTrebleDb != 0.f;
+    if (trebleOn_) treble_.setHighShelf(def_->halfTrebleHz, def_->halfTrebleDb, host_);
+    fs_ = host_ * static_cast<float>(os_);
+    dec_.prepare(os_);
     for (int s = 0; s < 4; ++s) {
-      str_[s].prepare(fs_, def_->lowestHz);
+      str_[s].prepare(fs_, def_->lowestHz, half);
       str_[s].setDef(def_->strings[s], def_->loss);
       str_[s].setSlipDrop(def_->hFloor);
       LossDef lv = def_->loss;
@@ -131,14 +161,9 @@ class Instrument {
       lv.highRate /= hiT60;
       lv.fingerHigh /= hiT60;
       lv.fingerLow *= def_->vertFinger;
-      vert_[s].prepare(fs_, def_->lowestHz);
+      vert_[s].prepare(fs_, def_->lowestHz, half);
       vert_[s].setDef(def_->strings[s], lv);
     }
-    perf_.prepare(host_, *def_);
-    onsets_.prepare(host_);
-    if (def_->bowNoise) bowNoise_.prepare(host_, *def_->bowNoise);
-    noiseLevelA_ = 1.f - std::exp(-1.f / (0.02f * host_));
-    levelA_ = 1.f - std::exp(-1.f / (0.0025f * host_));
     {
       float z[4];
       for (int s = 0; s < 4; ++s) z[s] = def_->strings[s].z0;
@@ -146,9 +171,16 @@ class Instrument {
     }
     bridge_.prepare(fs_, def_->modes, def_->modeCount, def_->hill, def_->bodySeed, def_->denseFrom, def_->denseTo,
                     def_->denseSpacing);
-    perf_.setBridge(&bridge_);
-    reset();
   }
+  void restring() {
+    half_ = wantHalf_;
+    prepareStrings();
+    colourAmt_ = -1.f;  // (its filters' rate: set again at the next control tick)
+    swap_ = -1;
+    silence();
+  }
+
+ public:
 
   void reset() {
     perf_.reset();
@@ -160,6 +192,7 @@ class Instrument {
   // generators carry on, so the next note plays as it would have. Poly puts a
   // released player to sleep this way once its note has died away (docs/MODEL.md "Poly").
   void silence() {
+    settled_ = false;
     resetColour();
     for (auto& s : str_) s.reset();
     for (auto& s : vert_) s.reset();
@@ -170,6 +203,8 @@ class Instrument {
     noiseLevel2_ = 0.f;
     bowNoise_.reset();
     dec_.reset();
+    treble_.z1 = treble_.z2 = 0.f;
+    trebleMix_ = perf_.pizzicato() ? 0.f : 1.f;
     for (int s = 0; s < 4; ++s) {
       corr_[s] = 0.f;
       sinceSlip_[s] = 0;
@@ -231,7 +266,15 @@ class Instrument {
   // tap), this sets awake and runs the sample in full: the strings resume
   // from where they stopped, a residue far below hearing.
   float process(const PerformerControls& pc, const InstrumentControls& ic, bool& awake) {
-    if (tick_ == 0) controlTick(pc, ic);
+    if (tick_ == 0) {
+      if (wantHalf_ != half_ && swap_ < 0) {
+        if (awake) swap_ = 0;
+        else restring();
+      } else if (swap_ >= swapLen()) {
+        restring();
+      }
+      controlTick(pc, ic, awake);
+    }
     tick_ = (tick_ + 1) % kControl;
     const float vb = perf_.tickSample(pc);
     bool touched = perf_.bowing();
@@ -249,11 +292,18 @@ class Instrument {
         return 0.f;
       }
       awake = true;
+      if (skipped_) stringTick(ic, true);
     }
     float x[4];
     slipSteps_ = 0;
     for (int k = 0; k < os_; ++k) x[k] = internalSample(vb, ic);
-    float y = tilt_[1].process(tilt_[0].process(dec_.process(x)));
+    float y = dec_.process(x);
+    if (trebleOn_) {
+      // Bowed only: plucked strings keep their treble at half rate.
+      trebleMix_ += ((perf_.pizzicato() ? 0.f : 1.f) - trebleMix_) * harmGlide_;
+      y += trebleMix_ * (treble_.process(y) - y);
+    }
+    y = tilt_[1].process(tilt_[0].process(y));
     if (ribbonOn_) y = ribbon_.process(y);
     const float y0 = y;
     if (def_->onsets) {
@@ -278,12 +328,18 @@ class Instrument {
     const float out = y - dcX_ + dcR_ * dcY_;
     dcX_ = y;
     dcY_ = out;
+    if (swap_ >= 0) {
+      const float u = static_cast<float>(std::min(swap_, swapLen())) / static_cast<float>(swapLen());
+      ++swap_;
+      return out * (0.5f + 0.5f * std::cos(3.14159265f * u));
+    }
     return out;
   }
 
  private:
   static constexpr int kControl = 16;  // host samples per control tick
   static constexpr float kWindDirect = 1.f;  // winding noise straight to the bridge [T]
+  static constexpr float kHalfLate = 0.3f;  // samples: a bowed period at String Rate Half, late [fitted: open_strings.py]
   static constexpr float kHarmLP = 3.f;  // harmonics' low-pass, x the sounding pitch [T]
   static constexpr float kTiltMax = 9.f;     // dB
   // First-order high shelf: x + (g - 1) x highpass(x) at fc.
@@ -319,8 +375,9 @@ class Instrument {
   // How much the ribbon's width matters: little in the middle, most at the
   // bridge (the width against the bow-bridge distance, KB §3.5) [T].
   static float ribbonNear(float contact) { return std::clamp((contact + 0.5f) / 1.5f, 0.f, 1.f); }
-  // Harmonics' purity (see controlTick): 2-pole low-pass, crossfaded in.
-  struct LowPass2 {
+  // Harmonics' purity (see controlTick): 2-pole low-pass, crossfaded in. The
+  // half-rate strings' treble: a high shelf.
+  struct Biquad2 {
     float b0 = 1.f, b1 = 0.f, b2 = 0.f, a1 = 0.f, a2 = 0.f, z1 = 0.f, z2 = 0.f;
     void set(float fc, float fs) {  // RBJ, Q 0.707
       const float w = 2.f * 3.14159265f * std::min(fc, 0.45f * fs) / fs, al = std::sin(w) / (2.f * 0.70710678f), c = std::cos(w);
@@ -330,6 +387,15 @@ class Instrument {
       a1 = -2.f * c * n;
       a2 = (1.f - al) * n;
     }
+    void setHighShelf(float fc, float db, float fs) {  // RBJ, Q 0.5
+      const float A = std::pow(10.f, db / 40.f), w = 2.f * 3.14159265f * fc / fs, c = std::cos(w), r = 2.f * std::sqrt(A) * std::sin(w);
+      const float n = 1.f / ((A + 1.f) - (A - 1.f) * c + r);
+      b0 = A * ((A + 1.f) + (A - 1.f) * c + r) * n;
+      b1 = -2.f * A * ((A - 1.f) + (A + 1.f) * c) * n;
+      b2 = A * ((A + 1.f) + (A - 1.f) * c - r) * n;
+      a1 = 2.f * ((A - 1.f) - (A + 1.f) * c) * n;
+      a2 = ((A + 1.f) - (A - 1.f) * c - r) * n;
+    }
     float process(float x) {  // transposed direct form II
       const float y = b0 * x + z1;
       z1 = b1 * x - a1 * y + z2;
@@ -337,7 +403,10 @@ class Instrument {
       return y;
     }
   };
-  LowPass2 harmLP_;
+  Biquad2 harmLP_;
+  Biquad2 treble_;            // String Rate Half: InstrumentDef::halfTrebleDb
+  bool trebleOn_ = false;
+  float trebleMix_ = 1.f;     // 1 bowed .. 0 plucked
   float harmMix_ = 0.f, harmMixTarget_ = 0.f, harmGlide_ = 0.f;
 
   // One internal-rate sample: every string's bow junction, then the bridge
@@ -449,7 +518,7 @@ class Instrument {
     return force + kWindDirect * direct + def_->vertGain * vert;
   }
 
-  void controlTick(const PerformerControls& pc, const InstrumentControls& ic) {
+  void controlTick(const PerformerControls& pc, const InstrumentControls& ic, bool awake) {
     if (ic.stringColour != colourAmt_) setColour(ic.stringColour);
     bridge_.setCoupling(ic.coupling);
     if (def_->wolfMode >= 0) bridge_.setDamper(def_->wolfMode, ic.wolf);
@@ -458,6 +527,42 @@ class Instrument {
     perf_.controlTick(pc, kControl / host_);
     perf_.strings(target_, pc);
     startOnset(ic);
+    bool landing = false;
+    for (int s = 0; s < 4; ++s) landing = landing || target_[s].landId != landSeen_[s];
+    if (!awake && settled_ && !landing) {
+      // Asleep (docs/MODEL.md "Speed", idle players): only the strings and the
+      // output's filters read the rest of the tick, so it waits until something
+      // touches a string (process). What moves tick by tick keeps moving.
+      skipped_ = true;
+      tickGlides(ic);
+      harmMixTarget_ = 0.f;
+      for (int s = 0; s < 4; ++s)
+        if (target_[s].touchQ > 0.f && target_[s].force > 0.f) harmMixTarget_ = 1.f;
+      return;
+    }
+    stringTick(ic, false);
+  }
+
+  // The tick's own steps: the level law's glide (InstrumentDef::levelDbPerDyn),
+  // ~20 ms, not for plucks (their level already follows the velocity: process()
+  // snaps the gains when the articulation turns); and the intonation's
+  // correction letting go on strings that aren't corrected.
+  void tickGlides(const InstrumentControls& ic) {
+    if (levelLaw_) {
+      const float a = 1.f - std::exp(-static_cast<float>(kControl) / (0.02f * host_));
+      for (int s = 0; s < 4; ++s) lvl_[s] += a * (levelWant(s) - lvl_[s]);
+      lvlOn_ = !lvlPizz_;  // plucks: every gain is 1, and the plain sum keeps them bit-identical
+    }
+    for (int s = 0; s < 4; ++s)
+      if ((!target_[s].stopped && !openPair(s)) || ic.intonation <= 0.f) corr_[s] *= 0.995f;
+  }
+
+  // The rest of the control tick: what the strings and the output's filters
+  // read. `late`: a tick put off while asleep (its glides are already done).
+  void stringTick(const InstrumentControls& ic, bool late) {
+    skipped_ = false;
+    settled_ = true;
+    if (!late) tickGlides(ic);
     if (def_->bowNoise) {
       const OnsetEvent& ev = perf_.onset();
       bowNoise_.setTarget(std::clamp(ev.string, 0, 3), ev.vel, ic.bowNoise, def_->bowNoiseTrimDb);
@@ -493,14 +598,6 @@ class Instrument {
         ribbon_.set(std::min(kRibbonPartial * ribbonHz_ * std::sqrt(gr), 0.45f * host_), gr, host_);
       }
     }
-    // The level law (InstrumentDef::levelDbPerDyn), glided over ~20 ms; not
-    // for plucks (their level already follows the velocity: process() snaps
-    // the gains when the articulation turns).
-    if (levelLaw_) {
-      const float a = 1.f - std::exp(-static_cast<float>(kControl) / (0.02f * host_));
-      for (int s = 0; s < 4; ++s) lvl_[s] += a * (levelWant(s) - lvl_[s]);
-      lvlOn_ = !lvlPizz_;  // plucks: every gain is 1, and the plain sum keeps them bit-identical
-    }
     // Harmonics sound purer than a stopped note at the same pitch: partials
     // 3-6 are 5-12 dB weaker in the Philharmonia recordings (harmonic vs
     // arco-normal, same pitch: mics and body cancel), while the touched
@@ -518,8 +615,10 @@ class Instrument {
     }
     const float beta = perf_.beta();
     for (int s = 0; s < 4; ++s) {
-      if ((!target_[s].stopped && !openPair(s)) || ic.intonation <= 0.f) corr_[s] *= 0.995f;
-      const float k = std::pow(2.f, corr_[s] / 1200.f);
+      float k = std::pow(2.f, corr_[s] / 1200.f);
+      // A bowed string's period comes out this much longer at half rate (its
+      // slips are caught a little later): shorten the string by as much.
+      if (half_ && host_ < 70000.f && target_[s].force > 0.f) k *= 1.f + kHalfLate * target_[s].hz / fs_;
       wantHz_[s] = target_[s].hz;
       str_[s].setTouch(target_[s].touchQ, target_[s].touchR);
       if (target_[s].landId != landSeen_[s]) {
@@ -754,6 +853,12 @@ class Instrument {
   float host_ = 48000.f, fs_ = 96000.f;
   bool sympathy_ = true;
   int os_ = 2, tick_ = 0;
+  bool half_ = false, wantHalf_ = false;  // String Rate: as the strings run, as asked
+  int swap_ = -1;                          // host samples into the fade before they change; -1: none
+  static constexpr float kSwapFade = 0.01f;  // s
+  int swapLen() const { return std::max(1, static_cast<int>(kSwapFade * host_)); }
+  bool skipped_ = false;   // the last tick's stringTick waits (asleep)
+  bool settled_ = false;   // a full tick has run since the strings were last put to rest
   float corr_[4]{}, wantHz_[4]{440, 440, 440, 440};
   int landSeen_[4]{};
   int sinceSlip_[4]{};

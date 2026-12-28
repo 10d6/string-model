@@ -308,7 +308,12 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   segments (docs/MODEL.md "Open strings"; their junctions hold still while
   open): for bit-identical A/B of a string change, build both with
   `-DSM_NO_MERGE=ON` (as `-DSM_NO_SLEEP=ON`);
-  a change to `BowedString::step`'s junctions must keep `stepMerged`
+  String Rate Half (`string.rate`, docs/MODEL.md "Lighter strings") reads its
+  delays differently (`Delay::readPair`, `kernel`), and has its own shelf and
+  tuning (`halfTrebleDb`, `kHalfLate`): after changing the string or friction,
+  compare it with Full (EVALUATION.md "String Rate"; `LAB_HALF=1` in
+  `instrument_lab`). Full stays bit-identical when Half changes.
+  A change to `BowedString::step`'s junctions must keep `stepMerged`
   and `unmerge` in step with it. `bench-web.cjs` and timing
   renders are noisy in the workspace (2 cores): take the best of several runs.
 - **Tests and tools play `tests/patches/reference.json`** (the defaults until #111, which
