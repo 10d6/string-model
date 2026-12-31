@@ -231,8 +231,8 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
   voice builds the same way is built once per process in `prepare`
   (`preparedRadiation`, copied; `preparedIrs`, shared with
   `wa::Convolver::shareImpulse`; the kit shares the reverb's spaces; no
-  `std::mutex` on wasm32-wasi): a multi prepares 8 voices at once, and the
-  kit's browser test wants voices within 1.5 s of the first keys
+  `std::mutex` on wasm32-wasi): a voice is prepared when a
+  layout first uses it (synthkit #98), and the kit's browser test wants voices within 1.5 s of the first keys
   (start-up included; 500 ms before synthkit #57: `main` sat at 510-525 ms on
   GitHub's runners, most of it the kit reverb's first build). In the
   shared room (`ctx.bus().shared`) a voice sends its room feed with
@@ -280,6 +280,11 @@ cmake -S . -B build-plugin -G Ninja -DSYNTHKIT_PLUGIN=ON -DSYNTHKIT_WEB_UI_DIR=$
 - **EQ** (docs/MODEL.md "EQ"): belongs between the body and the mics; it runs on
   the mics' output and the room's feed, which is the same sound. Anything new that
   hears the body must go through it (`instrumentEq`); check with `tools/eq_check.py`.
+- **Memory** (docs/MODEL.md "Voices", Memory): a voice's four instruments take turns
+  with two sets of strings' memory (`strings_`), so only `body_[cur_]` and `body_[old_]`
+  may ever run or be reset; radiation copies share their patterns (`coef_`: never
+  written once built). Anything big that only the sounding instrument needs belongs
+  with these, not once per type. `reprepare_tests` checks both.
 - **Sleep** (docs/MODEL.md "Sleep"): a silent instrument (under −110 dBFS
   for 0.5 s, no key, no bow) runs only its performer until a string is
   touched. Renders' silent tails and notes after a long silence therefore

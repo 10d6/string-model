@@ -193,6 +193,7 @@ remain (PLAN.md "Open questions").
 | #113 | Zones by note in multis (synthkit to a6bda03): a voice plays the highest key, the lowest or the rest. New multi, Voiced Trio; a note that moved to another voice no longer stays in an arpeggio the pedal holds. Existing renders bit-identical |
 | #114 | Lighter strings: String Rate (Half: the strings at 48 kHz, 21-31% less CPU) and Sympathetic Ringing (off: 4-16% less), in the Instrument panel and linked in multis; silent players skip the tick nothing reads (3-5% in Poly and multis). Defaults bit-identical |
 | #115 | synthkit to c19fd70, with the last of String Model's proposals. The sustain pedal no longer holds the Voiced Trio's outer voices; the scale and the bend curves come from the kit instead of workarounds. The key check's widget no longer leaves out locked scales (it had no need to). Existing renders bit-identical |
+| #116 | Less memory: 192 → 44 MB in the page for one voice, 126 for eight, and the engine ready in ~170 ms instead of ~245. Most of it is synthkit to 00cd786 (a multi prepares a voice only when a layout uses it); here, the radiation's copies share their patterns and a voice's four instruments take turns with two sets of strings' memory (MODEL.md "Voices", Memory). Renders bit-identical |
 
 ## Phase notes
 

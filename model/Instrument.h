@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "BowedString.h"
@@ -137,6 +138,23 @@ class Instrument {
   // room, so one prepared at it can change either way without allocating.
   void forgetRate() { half_ = wantHalf_ = false; }
 
+  // Its strings' memory: its own unless some is lent to it, before prepare()
+  // (sized with fitMemory for every instrument that will use it). moveStrings
+  // hands it other memory later, without allocating: its strings and that
+  // memory both at rest (docs/MODEL.md "Memory").
+  void lendMemory(StringMemory* m) { mem_ = m; }
+  void moveStrings(StringMemory& m) {
+    mem_ = &m;
+    for (int s = 0; s < 4; ++s) {
+      str_[s].moveTo(m);
+      vert_[s].moveTo(m);
+    }
+  }
+  static void fitMemory(StringMemory& m, double hostRate, const InstrumentDef& def) {
+    const float host = static_cast<float>(hostRate);
+    m.fit(8, BowedString::maxLength(host * (host < 70000.f ? 2.f : 1.f), def.lowestHz));  // (the full rate needs the most)
+  }
+
  private:
   // Everything that runs at the strings' rate.
   void prepareStrings() {
@@ -146,8 +164,13 @@ class Instrument {
     if (trebleOn_) treble_.setHighShelf(def_->halfTrebleHz, def_->halfTrebleDb, host_);
     fs_ = host_ * static_cast<float>(os_);
     dec_.prepare(os_);
+    if (!mem_) {
+      own_ = std::make_unique<StringMemory>();
+      mem_ = own_.get();
+    }
+    fitMemory(*mem_, host_, *def_);
     for (int s = 0; s < 4; ++s) {
-      str_[s].prepare(fs_, def_->lowestHz, half);
+      str_[s].prepare(fs_, def_->lowestHz, half, mem_, s);
       str_[s].setDef(def_->strings[s], def_->loss);
       str_[s].setSlipDrop(def_->hFloor);
       LossDef lv = def_->loss;
@@ -161,7 +184,7 @@ class Instrument {
       lv.highRate /= hiT60;
       lv.fingerHigh /= hiT60;
       lv.fingerLow *= def_->vertFinger;
-      vert_[s].prepare(fs_, def_->lowestHz, half);
+      vert_[s].prepare(fs_, def_->lowestHz, half, mem_, 4 + s);
       vert_[s].setDef(def_->strings[s], lv);
     }
     {
@@ -766,6 +789,8 @@ class Instrument {
   }
 
   const InstrumentDef* def_ = nullptr;
+  std::unique_ptr<StringMemory> own_;
+  StringMemory* mem_ = nullptr;  // where the strings live: own_, or lent (lendMemory)
   BowedString str_[4], vert_[4];  // vert_: the vertical polarisation (pizzicato)
   // String Colour: each string's force through its own peaking filters before
   // they are summed for the output (the bridge hears them plain), only the

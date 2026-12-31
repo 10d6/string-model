@@ -352,10 +352,16 @@ struct StringModel : Synth {
     mixOff_ = 0.f;
     // Every instrument is prepared here, so the Instrument switch needs no
     // allocation: it fades one out and the other in (processGlobal).
+    // At most two sound at once (the one playing and the one fading out), so
+    // they take turns with two sets of strings' memory (docs/MODEL.md "Memory").
+    for (auto& m : strings_)
+      for (int k = 0; k < sm::kInstrumentCount; ++k) sm::Instrument::fitMemory(m, sr_, sm::instrumentDef(k));
+    stringsOf_ = 0;
     for (int k = 0; k < sm::kInstrumentCount; ++k) {
       Body& b = body_[k];
       const sm::InstrumentDef& d = sm::instrumentDef(k);
       b.inst.forgetRate();
+      b.inst.lendMemory(&strings_[0]);
       b.inst.prepare(sr_, d);
       b.rad = preparedRadiation(k, sr_);
       // The CC0 library-mic responses (bridge force -> recording): the solo
@@ -889,6 +895,10 @@ struct StringModel : Synth {
         for (auto& o : slotOf_) o = -1;
       }
       cur_ = want;
+      // The new one's strings take the set of memory the old one isn't using:
+      // both at rest (it was reset when its last fade ended).
+      stringsOf_ ^= 1;
+      body_[cur_].inst.moveStrings(strings_[stringsOf_]);
       fade_ = 0;
       trim_ = 0.f;
     }
@@ -1994,6 +2004,8 @@ struct StringModel : Synth {
       {0.088f, 0.147f, 0.184f, 0.120f, 0.097f},  // bass (tools/room_power.py --instrument bass; 11.4, refitted with smoothShare 0.1)
   };
   double sr_ = 48000;
+  sm::StringMemory strings_[2];  // the strings' memory of body_[cur_] and body_[old_]
+  int stringsOf_ = 0;            // body_[cur_]'s
   Body body_[sm::kInstrumentCount];
   int cur_ = 0, old_ = -1;            // the instrument playing; the one fading out (-1: none)
   int fade_ = 0, fadeLen_ = 1440, tailLen_ = 12000;  // samples into the switch; its fade and tail
