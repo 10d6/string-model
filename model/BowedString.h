@@ -17,6 +17,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
+#include <vector>
 
 #include "Delay.h"
 #include "Friction.h"
@@ -51,10 +53,35 @@ struct LossDef {
 
 enum class FrictionModel { Thermal, Classic, Enhanced };
 
+// The strings' working memory: every delay line of an instrument (8 a string), and
+// the scratch a finger's landing lays the waves out in. Apart from the strings, so
+// instruments that never sound together can take turns with it (docs/MODEL.md
+// "Memory").
+struct StringMemory {
+  static constexpr int kLines = 8;  // per string
+  int strings = 0, slot = 0, snap = 0;
+  std::vector<float> lines, scratch;
+  // Room for `n` strings of up to maxLen samples; never shrinks, so it
+  // allocates only when it must grow.
+  void fit(int n, int maxLen) {
+    const int s = std::max(slot, Delay::sizeFor(maxLen)), k = std::max(snap, maxLen + 16);
+    n = std::max(n, strings);
+    if (s != slot || n != strings) lines.assign(static_cast<std::size_t>(n) * kLines * static_cast<std::size_t>(s), 0.f);
+    if (k != snap) scratch.assign(static_cast<std::size_t>(2 * k), 0.f);
+    strings = n;
+    slot = s;
+    snap = k;
+  }
+  float* line(int string, int i) { return lines.data() + static_cast<std::size_t>(string * kLines + i) * static_cast<std::size_t>(slot); }
+};
+
 class BowedString {
  public:
+  // The longest line at this rate, samples.
+  static int maxLength(float fs, float lowestHz) { return static_cast<int>(fs / lowestHz) + 16; }
   // half: at half the usual rate (docs/MODEL.md "Lighter strings").
-  void prepare(float fs, float lowestHz, bool half = false) {
+  // mem: where its lines live, as string `index` of it (null: memory of its own, the labs).
+  void prepare(float fs, float lowestHz, bool half = false, StringMemory* mem = nullptr, int index = 0) {
     fs_ = fs;
     half_ = half;
     // Lengths in samples are twice as long at half rate: the same string
@@ -63,16 +90,31 @@ class BowedString {
     minWidth_ = half ? 1 : 2;
     minPeriod_ = half ? 14.f : 16.f;
     memo_ = false;
-    const int maxLen = static_cast<int>(fs / lowestHz) + 16;
+    const int maxLen = maxLength(fs, lowestHz);
     maxLen_ = maxLen;
-    for (Delay* d : lines()) d->prepare(maxLen);
-    snapT_.assign(static_cast<std::size_t>(maxLen + 16), 0.f);
-    snapR_.assign(static_cast<std::size_t>(maxLen + 16), 0.f);
+    if (!mem) {
+      if (!own_) own_ = std::make_unique<StringMemory>();
+      own_->fit(1, maxLen);
+      mem = own_.get();
+      index = 0;
+    }
+    index_ = index;
+    snapN_ = maxLen + 16;
+    int i = 0;
+    for (Delay* d : lines()) d->prepare(maxLen, mem->line(index, i++), mem->slot);
+    setScratch(*mem);
     thermal.prepare(fs);
     thermal2.prepare(fs);
     smooth_ = 1.f - std::exp(-1.f / (0.001f * fs));  // 1 ms for delay-length steps
     touchGlide_ = 1.f - std::exp(-1.f / (0.01f * fs));  // ~10 ms touch on/off (KB: 5-20 ms)
     reset();
+  }
+
+  // To other memory of the same shape, both at rest (after reset()).
+  void moveTo(StringMemory& mem) {
+    int i = 0;
+    for (Delay* d : lines()) d->moveTo(mem.line(index_, i++));
+    setScratch(mem);
   }
 
   void setDef(const StringDef& s, const LossDef& l) {
@@ -688,7 +730,7 @@ class BowedString {
   static float lineAt(const Delay& d, float delay) {
     return delay >= 2.f ? d.read(delay) : d.tap(std::max(1, static_cast<int>(std::lround(delay))));
   }
-  float snapAt(const std::vector<float>& v, float x, int n) const {
+  float snapAt(const float* v, float x, int n) const {
     x = std::clamp(x, 0.f, static_cast<float>(n - 1));
     const int i = std::min(static_cast<int>(x), n - 2);
     const float f = x - static_cast<float>(i);
@@ -716,7 +758,7 @@ class BowedString {
     const float oldN = dN_, newN = tdN_;
     const float cut = dir > 0 ? oldN - newN : newN - oldN;
     if (cut < minD_ + 1.f) return;  // (no real change of length)
-    const int n = std::min(static_cast<int>(std::max(oldN, newN)) + 6, static_cast<int>(snapT_.size()));
+    const int n = std::min(static_cast<int>(std::max(oldN, newN)) + 6, snapN_);
     snapshot(n, oldN);
     // Hammer-on: the old length stays, the junction at the new stop; lift-off:
     // the new (longer) length, the junction at the lifting finger, the freed
@@ -732,7 +774,7 @@ class BowedString {
     // the junction is transparent now. Either way, the plain layout.
     const float keep = landing_ > 0 ? dN_ - dT_ : dN_;
     const float newN = std::max(pendN_, 2.f * minD_ + 1.f);
-    const int n = std::min(static_cast<int>(std::max(dN_, newN)) + 6, static_cast<int>(snapT_.size()));
+    const int n = std::min(static_cast<int>(std::max(dN_, newN)) + 6, snapN_);
     snapshot(n, keep);
     landing_ = 0;
     touchR_ = 0.f;
@@ -761,7 +803,13 @@ class BowedString {
   float dN_ = 100.f, dB_ = 10.f, tdN_ = 100.f, tdB_ = 10.f, betaActual_ = 0.1f;
   float dT_ = 50.f, tdT_ = 50.f, touchQ_ = 0.f, touchTarget_ = 0.f, touchR_ = 0.f, pluck_ = 0.f;
   float touchGlide_ = 0.001f;
-  std::vector<float> snapT_, snapR_;
+  std::unique_ptr<StringMemory> own_;
+  int index_ = 0, snapN_ = 0;
+  float *snapT_ = nullptr, *snapR_ = nullptr;  // only used within a landing's start and end
+  void setScratch(StringMemory& mem) {
+    snapT_ = mem.scratch.data();
+    snapR_ = snapT_ + mem.snap;
+  }
   int landPending_ = 0, landing_ = 0, landPos_ = 0, landLen_ = 1;
   float pendN_ = 100.f;
   float level_ = 0.f, arrive_ = 0.f, lv_ = 0.f, fb_ = 0.f, fingerNoise_ = 0.f;

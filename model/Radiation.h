@@ -50,6 +50,7 @@
 #include <complex>
 #include <utility>
 #include <cstdint>
+#include <memory>
 #include <vector>
 #include "Simd.h"
 
@@ -476,26 +477,28 @@ class Radiation {
     }
     // Coefficients (own random stream), scaled to unit mean power over the
     // sphere: sum c^2 = 4 pi for orthonormal harmonics.
-    coef_.clear();
+    std::vector<float> coef;
     uint32_t r2 = seed ^ 0x9e3779b9u;
     auto uni2 = [&r2]() {
       r2 = r2 * 1664525u + 1013904223u;
       return static_cast<float>(r2 >> 8) * (1.f / 16777216.f);
     };
     for (auto& m : modes_) {
-      m.coef = coef_.size();
+      m.coef = coef.size();
       if (m.blend <= 0.f) continue;
       const int n = (m.order + 1) * (m.order + 1);
       double ss = 0;
       for (int i = 0; i < n; ++i) {
         const float a = std::max(uni2(), 1e-7f), b = uni2();
         const float g = std::sqrt(-2.f * std::log(a)) * std::cos(6.2831853f * b);
-        coef_.push_back(g);
+        coef.push_back(g);
         ss += static_cast<double>(g) * g;
       }
       const float k = static_cast<float>(std::sqrt(4.0 * 3.141592653589793 / ss));
-      for (int i = 0; i < n; ++i) coef_[m.coef + i] *= k;
+      for (int i = 0; i < n; ++i) coef[m.coef + i] *= k;
     }
+    coef.shrink_to_fit();
+    coef_ = std::make_shared<const std::vector<float>>(std::move(coef));
     // The room feed's signs (above the monopole band; blended like the patterns).
     for (auto& m : modes_) {
       m.sa = uni2() < 0.5f ? -1.f : 1.f;
@@ -645,7 +648,7 @@ class Radiation {
   float pattern(const Mode& m, const float d[3], const float* y) const {
     if (m.blend <= 0.f) return 1.f;
     const int n = (m.order + 1) * (m.order + 1);
-    const float s = dot(coef_.data() + m.coef, y, n);
+    const float s = dot(coef_->data() + m.coef, y, n);
     if (shape_.smoothShare == 0.f) return (1.f - m.blend) + m.blend * s * envelope(m.hz, d) * m.envNorm;
     // Smooth share: the envelope alone carries part of the power (the
     // random part has unit mean power and averages to zero, so the shares'
@@ -915,7 +918,10 @@ class Radiation {
   static constexpr float kBeamDb = 4.5f;       // dB per unit of (cos angle - 1) from the beam, fully in
   static constexpr float kFloorDb = 3.f;       // dB toward straight down, 2-6.3 kHz
   static constexpr int kMicEvery = 16;         // control ticks between pattern re-evaluations
-  std::vector<float> coef_;
+  // The patterns' coefficients: most of a radiation's memory, and never changed
+  // once built, so copies share them (a copy made on the audio thread neither
+  // allocates nor frees while the original lives).
+  std::shared_ptr<const std::vector<float>> coef_;
   float yL_[kMaxOrder1 * kMaxOrder1]{}, yR_[kMaxOrder1 * kMaxOrder1]{};
   bool micPending_ = false;
   int micTick_ = 0;

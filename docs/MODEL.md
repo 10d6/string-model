@@ -57,16 +57,43 @@ voice on their channel (§4).
 - **Zones**: a voice added with *Add voice* covers its instrument's range,
   the violin presets G3–G7 (`synth.json` `defaultZone`, each preset's
   `"zone"`) and the cello presets C2–E6.
-- **Start-up**: a multi prepares all 8 voices at once, so what every voice
-  builds the same way is built once per process:
-  - the radiation's modes and calibration (`preparedRadiation`, copied);
+- **Start-up**: a multi prepares a voice when a layout first uses it
+  (synthkit #98; before, all 8 at once), between two blocks of sound in the
+  page. What every voice builds the same way is built once per process:
+  - the radiation's modes and calibration (`preparedRadiation`, copied; the
+    copies share its patterns, "Memory" below);
   - the library-mic responses (`preparedIrs`; each voice's convolvers
     `shareImpulse` them);
   - the room's reverb spaces (the kit shares them, API.md §8b).
 
-  Natively, a multi starts in ~0.2 s, against ~0.9 s building each. In the
-  page, the first sound comes ~230–285 ms after the audio starts, against
-  820–970 ms.
+  Natively, an 8-part multi started in ~0.2 s, against ~0.9 s building each.
+  In the page (Chromium in the workspace) the engine is ready ~170 ms after
+  it is made, against ~245 with all 8 voices prepared at once; each voice
+  added later takes 7-25 ms.
+- **Memory** (the page, 48 kHz; WebAssembly's memory only grows, so the
+  largest multi played sets it):
+
+  | Voices | 1 | 2 | 3 | 4 | 8 |
+  |---|---|---|---|---|---|
+  | Memory, MB (before #116: 192 always) | 44 | 55 | 67 | 79 | 126 |
+
+  What a voice doesn't need of its own, it shares:
+  - **The radiation's patterns** (`Radiation::coef_`: each mode's
+    spherical-harmonic coefficients, 0.25-0.7 MB an instrument) never change
+    once built, so every copy points at the original's: a copy is 0.04 MB.
+  - **The strings' memory** (`StringMemory`: 1 MB an instrument, nearly all
+    delay lines). At most two of a voice's four instruments sound at once,
+    the one playing and the one an Instrument switch is fading out, so they
+    take turns with two sets (`strings_`): at a switch the new one takes the
+    set the old one isn't using (`moveStrings`, no allocation). Both are at
+    rest then: the last fade ended with a `reset`, and a line clears all of
+    its slot when it is prepared, also at half rate. Poly's three extra
+    players can all sound, so each has its own.
+  - **The landing's scratch** (`snapT_`, `snapR_`) is one pair an instrument:
+    a finger's landing uses it only within one call.
+
+  Of the 12 MB a further voice takes, 5.5 are strings (the two sets and
+  Poly's three), about 2 the Library Mic's convolvers and 1.5 its reverb's.
 - **The key check** runs in every voice. The widget hears every voice's
   reports and says which spoke.
 - **The shared room** (the multi's bus, API.md §5b). When it's on, a voice
@@ -199,9 +226,9 @@ player of its own, up to four (`kPoly`), as a small section plays divisi.
   the browser (17× native), four bowing at once 4.3× (7×): each extra
   player adds ~4% of real time in the browser, since the room and the rest
   of the output are shared. The chorale (`tests/poly-chorale.json`) 5.1×.
-  Memory (one instrument per extra player): 32 → 39 MB for a single voice,
-  131 → 184 MB for a multi (an instrument is mostly its strings' delay
-  lines, ~1.35 MB; every type per player was 53 and 298 MB). Start-up to
+  Memory: one instrument per extra player, mostly its strings' delay lines
+  (1.1 MB; every type per player took over twice that; today's totals are
+  under "Memory", above). Start-up to
   the first chord in the browser: 167–230 ms (before Poly 142–203, every
   type per player 234–294; four runs). On GitHub's runners the browser
   test's first chord took 655–854 ms before Poly and 1053–1500+ ms with
@@ -1279,8 +1306,7 @@ research alone, with the violin's player:
   kHz is 160/147: 147 phases; the browser runs at 44.1 kHz, where
   resampling was a third of the start-up): a part starts in 68 ms natively
   at 44.1 or 48 kHz (`main` with two instruments: 98 / 79), renders
-  bit-identical at both rates. An 8-part multi takes 102 MB
-  (83 with two instruments).
+  bit-identical at both rates.
 
 **The double bass** (Phase 11; docs/HISTORY.md "Phase 11";
 research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`,
@@ -1556,8 +1582,7 @@ research: instrument-research `docs/bowed_strings/double_bass_modelling_data.md`
   bit-identical.
 - Cost: start-up natively unchanged (~0.1 s); in the browser, sound 225 ms
   after the first keys (`main` 200); the bass's scenario renders 5.1x real
-  time in the browser (the cello's 5.7x); an 8-part multi takes 124 MB (101
-  with three instruments).
+  time in the browser (the cello's 5.7x).
 
 ## String (KB §6.1, §10)
 

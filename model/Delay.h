@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <vector>
 
 #include "Simd.h"
 
@@ -25,15 +24,27 @@ namespace sm {
 // last write). Read a line before writing it in the same sample; d >= 2.
 class Delay {
  public:
-  void prepare(int maxSamples) {
+  Delay() = default;
+  Delay(const Delay&) = delete;  // (it points into its memory)
+  Delay& operator=(const Delay&) = delete;
+  // The buffer a line of maxSamples needs, samples.
+  static int sizeFor(int maxSamples) {
     int n = 8;
     while (n < maxSamples + 8) n <<= 1;
-    buf_.assign(static_cast<std::size_t>(n), 0.f);
-    mask_ = n - 1;
+    return n;
+  }
+  // In memory lent to it: `slot` samples from mem, at least sizeFor(maxSamples).
+  // The whole slot is cleared, so whoever takes it over finds it at rest.
+  void prepare(int maxSamples, float* mem, int slot) {
+    buf_ = mem;
+    std::fill(mem, mem + slot, 0.f);
+    mask_ = sizeFor(maxSamples) - 1;
     w_ = 0;
   }
+  // Moved to other memory, all zeros; the line must be at rest too (cleared).
+  void moveTo(float* mem) { buf_ = mem; }
   void clear() {
-    for (auto& x : buf_) x = 0.f;
+    for (int i = 0; i <= mask_; ++i) buf_[i] = 0.f;
   }
   void write(float x) {
     w_ = (w_ + 1) & mask_;
@@ -133,8 +144,8 @@ class Delay {
  private:
   // d samples ago, with d counted so that d = 1 is the last write.
   float at(int d) const { return buf_[static_cast<std::size_t>((w_ - d + 1) & mask_)]; }
-  std::vector<float> buf_;
-  int mask_ = 0, w_ = 0;
+  float* buf_ = nullptr;
+  int mask_ = -1, w_ = 0;
 };
 
 // One-pole low-pass y = (1-a) x + a y[-1], used as termination loss.

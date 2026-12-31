@@ -3,6 +3,9 @@
 // through every type, Instrument::prepare and a Radiation copy must not
 // allocate. Nor may String Rate, changed while a note is held (docs/MODEL.md
 // "Lighter strings"), which must also neither click nor lose the note.
+// The instruments of the Instrument switch take turns with two sets of strings'
+// memory (docs/MODEL.md "Memory"): handing it over must not allocate, and must
+// sound exactly as if each had its own.
 // Counts every heap allocation while they run; CI runs it.
 #include <algorithm>
 #include <cmath>
@@ -117,6 +120,50 @@ int main() {
     const bool ok = gAllocs == 0 && finite && took && worst < 4 && stepSwap < 1.5 * stepHeld;
     std::printf("%s  %s: String Rate changed 6 times under a held note: %ld allocations, level back within %.1f dB, largest step %.2f x the note's own\n",
                 ok ? "PASS" : "FAIL", sm::instrumentDef(k).name, gAllocs, worst, stepSwap / stepHeld);
+    failed += !ok;
+  }
+  // Two sets of strings' memory handed round the instruments, each taking the
+  // set the last one isn't using, against instruments with memory of their
+  // own. String Rate changes on the way: at half rate a line uses less of its
+  // memory, and the next at full rate must still find all of it at rest.
+  for (double sr : {48000.0, 192000.0}) {
+    sm::StringMemory mem[2];
+    for (auto& m : mem)
+      for (int k = 0; k < sm::kInstrumentCount; ++k) sm::Instrument::fitMemory(m, sr, sm::instrumentDef(k));
+    sm::Instrument lent[sm::kInstrumentCount], own[sm::kInstrumentCount];
+    for (int k = 0; k < sm::kInstrumentCount; ++k) {
+      lent[k].lendMemory(&mem[0]);
+      lent[k].prepare(sr, sm::instrumentDef(k));
+      own[k].prepare(sr, sm::instrumentDef(k));
+    }
+    sm::PerformerControls pc;
+    sm::InstrumentControls ic;
+    static constexpr int kNote[sm::kInstrumentCount] = {74, 50, 62, 31};
+    long differ = 0;
+    double energy = 0;
+    int set = 0;
+    gAllocs = 0;
+    gCounting = true;
+    for (int turn = 0; turn < 12; ++turn) {
+      const int k = (turn * 3) % sm::kInstrumentCount;
+      set ^= 1;
+      lent[k].moveStrings(mem[set]);
+      for (auto* i : {&lent[k], &own[k]}) i->performer().noteOn(kNote[k], 0.8f, pc);
+      const int n = static_cast<int>(0.4 * sr);
+      for (int i = 0; i < n; ++i) {
+        if (i == n / 2)
+          for (auto* x : {&lent[k], &own[k]}) x->setHalfRate(turn % 3 == 0);
+        const float a = lent[k].process(pc, ic), b = own[k].process(pc, ic);
+        differ += a != b;
+        energy += static_cast<double>(a) * a;
+      }
+      lent[k].reset();
+      own[k].reset();
+    }
+    gCounting = false;
+    const bool ok = gAllocs == 0 && differ == 0 && energy > 0;
+    std::printf("%s  %.0f Hz: instruments taking turns with two sets of memory: %ld allocations, %ld samples differ from their own\n",
+                ok ? "PASS" : "FAIL", sr, gAllocs, differ);
     failed += !ok;
   }
   return failed;
